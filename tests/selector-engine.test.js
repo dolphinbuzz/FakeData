@@ -176,7 +176,8 @@ describe("selector engine", () => {
       <input name="username">
     `;
 
-    expect(Array.from(document.querySelectorAll("input"), inferType)).toEqual(["text", "text", "text"]);
+    // "username" é uma correspondência exata válida; "target" e "hotel" não devem casar por trecho.
+    expect(Array.from(document.querySelectorAll("input"), inferType)).toEqual(["text", "text", "username"]);
   });
 
   it("normaliza texto e escapa atributos difíceis", () => {
