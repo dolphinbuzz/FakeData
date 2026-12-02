@@ -58,6 +58,23 @@ describe("popup app - gerador de dados", () => {
     expect(idade).toBeLessThanOrEqual(80);
   });
 
+  it("registra o histórico e restaura uma geração anterior", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    const primeiraGeracao = getResultFieldValues();
+    const select = document.querySelector("#generation-history");
+    const idPrimeira = select.options[1].value;
+
+    click("#generate-button");
+    const segundaGeracao = getResultFieldValues();
+
+    select.value = idPrimeira;
+    click("#restore-history-button");
+
+    expect(getResultFieldValues()).toEqual(primeiraGeracao);
+    expect(getResultFieldValues()).not.toEqual(segundaGeracao);
+  });
+
   it("gera um lote e copia todos os registros como JSON", async () => {
     click("#generator-tab");
     document.querySelector("#batch-size").value = "3";

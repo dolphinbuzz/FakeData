@@ -21,6 +21,7 @@ export function createChromeMock(overrides = {}) {
     sendMessageResponses = {
       [ACTIONS.SCAN_FIELDS]: { fields: scanFields },
       [ACTIONS.FILL_ALL]: (message) => ({ filled: message.fields?.length || 0, total: message.fields?.length || 0, failed: [] }),
+      [ACTIONS.UNDO_FILL]: { restored: 2, total: 2, failed: [] },
       [ACTIONS.FILL_FIELD]: { filled: true },
       [ACTIONS.MARK_FIELD]: { marked: true },
       [ACTIONS.UNMARK_FIELD]: { unmarked: true },

@@ -98,6 +98,7 @@ export const scannedFields = [
     selectorRule: "id",
     selectorStatus: "stable",
     selectorSuggestion: "",
+    required: true,
     locatorName: "cadastro-cpf-text",
   },
 ];

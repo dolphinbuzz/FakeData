@@ -3,7 +3,7 @@ import { ACTIONS } from "./messages.js";
 import { normalizePageUrl, getBaseUrl } from "./domain/url-utils.js";
 import { escapeHtml } from "./domain/html-utils.js";
 import { sendMessageToTab, findSelectedTab } from "./services/tabs-service.js";
-import { migrateLegacyProfiles } from "./services/profiles-repository.js";
+import { migrateLegacyProfiles, writeProfiles } from "./services/profiles-repository.js";
 import { initPageFieldsPanel } from "./ui/page-fields-panel.js";
 import { initGeneratorPanel } from "./ui/generator-panel.js";
 import { initVehicleCatalogPanel } from "./ui/vehicle-catalog-panel.js";
@@ -29,6 +29,12 @@ const emptyStateTitle = document.querySelector("#empty-state-title");
 const emptyStateSubtitle = document.querySelector("#empty-state-subtitle");
 const remapAllButton = document.querySelector("#remap-all-button");
 const copyAuditButton = document.querySelector("#copy-audit-button");
+const fillDelay = document.querySelector("#fill-delay");
+const undoFillButton = document.querySelector("#undo-fill-button");
+const conditionalRules = document.querySelector("#conditional-rules");
+const exportProfilesButton = document.querySelector("#export-profiles-button");
+const importProfilesButton = document.querySelector("#import-profiles-button");
+const importProfilesInput = document.querySelector("#import-profiles-input");
 const pageFieldsElement = document.querySelector("#page-fields");
 const pageFieldsStatus = document.querySelector("#page-fields-status");
 const monitoredTabSelect = document.querySelector("#monitored-tab-select");
@@ -57,6 +63,8 @@ const generatorPanel = initGeneratorPanel({
     exportCsvButton: document.querySelector("#export-csv-button"),
     exportSqlButton: document.querySelector("#export-sql-button"),
     exportXmlButton: document.querySelector("#export-xml-button"),
+    generationHistory: document.querySelector("#generation-history"),
+    restoreHistoryButton: document.querySelector("#restore-history-button"),
     personOptions: document.querySelector("#person-options"),
     companyOptions: document.querySelector("#company-options"),
     vehicleOptions: document.querySelector("#vehicle-options"),
@@ -177,12 +185,19 @@ pageFieldsPanel = initPageFieldsPanel({
     floatingControlsToggle,
     remapAllButton,
     monitoredTabSelect,
-    copyAuditButton
+    copyAuditButton,
+    fillDelay,
+    undoFillButton,
+    conditionalRules,
+    exportProfilesButton,
+    importProfilesButton,
+    importProfilesInput
   },
   sendToPage,
   getSelectedTab,
   readProfiles: profileControls.readProfiles,
   updateSavedProfiles: profileControls.updateSavedProfiles,
+  writeProfiles,
   getCurrentProfile: profileControls.getCurrentProfile,
   openMappingModal: profileControls.openMappingModal,
   persistPageMapping: profileControls.persistPageMapping,

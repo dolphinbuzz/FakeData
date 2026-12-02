@@ -61,6 +61,9 @@
             </select>
             <button id="rename-mapping-button" class="copy-all-button" type="button">Renomear</button>
             <button id="delete-mapping-button" class="copy-all-button danger-button" type="button">Excluir</button>
+            <button id="export-profiles-button" class="copy-all-button" type="button">Exportar</button>
+            <button id="import-profiles-button" class="copy-all-button" type="button">Importar</button>
+            <input id="import-profiles-input" type="file" accept="application/json,.json" hidden>
           </div>
         </div>
         <div class="mapping-subtabs" role="tablist" aria-label="Modo de mapeamento">
@@ -69,6 +72,11 @@
         </div>
         <div id="automatic-mapping-panel" class="mapping-subpanel" role="tabpanel" aria-labelledby="automatic-mapping-tab">
           <p class="shortcut-help">Atalhos: <kbd>Alt+Shift+S</kbd> escanear, <kbd>Alt+Shift+P</kbd> preencher, <kbd>Alt+Shift+F</kbd> alternar botões, <kbd>Alt+Shift+L</kbd> salvar e <kbd>Alt+Shift+M</kbd> marcar.</p>
+          <details class="conditional-rules">
+            <summary>Preenchimento condicional (JSON)</summary>
+            <textarea id="conditional-rules" rows="3" placeholder='[{"when":{"field":"Estado","equals":"SP"},"then":[{"field":"Cidade","value":"Campinas"}]}]' aria-label="Regras de preenchimento condicional em JSON"></textarea>
+            <p class="options-hint">Regras avaliadas antes do "Preencher todos". Operadores: equals, notEquals, contains, empty, notEmpty.</p>
+          </details>
           <div class="template-controls">
             <label class="saved-mappings-label" for="form-template-select">Template de formulário</label>
             <div class="saved-mappings-controls">
@@ -83,6 +91,11 @@
             <button id="save-mappings-button" class="copy-all-button" type="button" title="Salvar seletores (Alt+Shift+L)" aria-label="Salvar seletores. Atalho: Alt+Shift+L">Salvar seletores</button>
             <button id="remap-all-button" class="copy-all-button" type="button">Remapear todos</button>
             <button id="copy-audit-button" class="copy-all-button" type="button">Copiar JSON</button>
+            <label class="fill-delay-label" title="Intervalo entre preenchimentos para evitar race conditions">
+              <span>Delay (ms)</span>
+              <input id="fill-delay" type="number" min="0" max="2000" step="50" value="0" aria-label="Intervalo entre preenchimentos em milissegundos">
+            </label>
+            <button id="undo-fill-button" class="copy-all-button" type="button" title="Desfazer o último preenchimento">Desfazer</button>
             <button id="fill-all-button" class="generate-button compact-button" type="button" title="Preencher todos (Alt+Shift+P)" aria-label="Preencher todos. Atalho: Alt+Shift+P">Preencher todos</button>
             <button id="clear-all-button" class="clear-all-button" type="button" title="Limpar preenchimentos" aria-label="Limpar preenchimentos. Atalho: Alt+Shift+C">Limpar todos</button>
             <label class="floating-controls-toggle" title="Mostrar ou ocultar botões flutuantes (Alt+Shift+F)">
@@ -240,6 +253,10 @@
           <button id="export-csv-button" class="copy-all-button" type="button">Baixar CSV</button>
           <button id="export-sql-button" class="copy-all-button" type="button">Baixar SQL</button>
           <button id="export-xml-button" class="copy-all-button" type="button">Baixar XML</button>
+        </div>
+        <div class="history-controls">
+          <select id="generation-history" class="option-select" aria-label="Histórico de gerações"></select>
+          <button id="restore-history-button" class="copy-all-button" type="button">Restaurar</button>
         </div>
         <p id="batch-status" class="batch-status" role="status" aria-live="polite"></p>
         <div id="result-fields" class="result-fields"></div>

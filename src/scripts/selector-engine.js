@@ -421,9 +421,16 @@ function captureNextClick(sendResponse) {
   setTimeout(() => document.removeEventListener("click", onClick, true), 30000);
 }
 
+function isRequiredField(element, labelText) {
+  if (element.required || element.getAttribute("aria-required") === "true") return true;
+  const rotulo = labelText == null ? labelsFor(element) : labelText;
+  return /\*/.test(rotulo);
+}
+
 function describe(element, index) {
   const locator = selectorFor(element);
-  const label = labelsFor(element).replace(/\s+/g, " ").trim() ||
+  const labelText = labelsFor(element).replace(/\s+/g, " ").trim();
+  const label = labelText ||
     element.getAttribute("name") || element.getAttribute("placeholder") || `${element.tagName.toLowerCase()} ${index + 1}`;
   return {
     key: `${locator.selector || locator.rule}::${index}`,
@@ -433,7 +440,7 @@ function describe(element, index) {
     tagName: element.tagName.toLowerCase(),
     inputType: element.type || "",
     value: element.value || "",
-    required: Boolean(element.required),
+    required: isRequiredField(element, labelText),
     disabled: Boolean(element.disabled),
     selectorRule: locator.rule,
     selectorStatus: locator.status,

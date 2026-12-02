@@ -2,6 +2,7 @@ import { createGeneratorData, generateMappedValue as generateMappedValuePure, pa
 import { DDDS, ESTADOS } from "../data/estados.js";
 import { escapeHtml } from "../domain/html-utils.js";
 import { parseBatchSize, serializeRecordsAsCsv, serializeRecordsAsJson, serializeRecordsAsSql, serializeRecordsAsXml } from "../domain/batch-export.js";
+import { formatHistoryLabel, getHistoryEntry, pushHistory } from "../domain/generation-history.js";
 import { resolveFieldValue } from "../domain/field-value.js";
 import { resolveVehicleContext } from "../domain/vehicle-context.js";
 
@@ -19,6 +20,8 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     exportCsvButton,
     exportSqlButton,
     exportXmlButton,
+    generationHistory,
+    restoreHistoryButton,
     personOptions,
     companyOptions,
     vehicleOptions,
@@ -58,6 +61,7 @@ export function initGeneratorPanel({ state, refs, copyText }) {
   };
   const data = createGeneratorData(generatorConfig);
   let currentBatch = [];
+  let history = [];
 
   ESTADOS.forEach((estado) => {
     const option = document.createElement("option");
@@ -94,6 +98,51 @@ export function initGeneratorPanel({ state, refs, copyText }) {
   if (exportCsvButton) exportCsvButton.addEventListener("click", () => downloadBatch("csv"));
   if (exportSqlButton) exportSqlButton.addEventListener("click", () => downloadBatch("sql"));
   if (exportXmlButton) exportXmlButton.addEventListener("click", () => downloadBatch("xml"));
+  if (restoreHistoryButton) restoreHistoryButton.addEventListener("click", restoreHistory);
+  renderHistory();
+
+  function renderHistory() {
+    if (!generationHistory) return;
+    generationHistory.innerHTML = [
+      `<option value="">Histórico${history.length ? ` (${history.length})` : ""}</option>`,
+      ...history.map((entry) =>
+        `<option value="${escapeHtml(entry.id)}">${escapeHtml(formatHistoryLabel(entry))}</option>`)
+    ].join("");
+  }
+
+  function restoreHistory() {
+    const entry = getHistoryEntry(history, generationHistory ? generationHistory.value : "");
+    if (!entry) {
+      if (batchStatus) batchStatus.textContent = "Selecione uma geração do histórico.";
+      return;
+    }
+    currentBatch = entry.records.map((record) => ({ ...record }));
+    setBatchActionsEnabled(true);
+    state.currentResult = currentBatch[0];
+    resultTitle.textContent = currentBatch.length > 1
+      ? `${entry.label}: ${currentBatch.length} registros`
+      : entry.label;
+    if (batchStatus) {
+      batchStatus.textContent = currentBatch.length > 1
+        ? `${currentBatch.length} registros restaurados do histórico.`
+        : "Registro restaurado do histórico.";
+    }
+    renderResultFields(Object.keys(currentBatch[0]));
+    resultSection.classList.remove("is-hidden");
+  }
+
+  function renderResultFields(labels) {
+    resultFields.innerHTML = labels.map((label) => `
+      <div class="result-field">
+        <span class="field-label">${escapeHtml(label)}</span>
+        <span class="field-value" title="${escapeHtml(state.currentResult[label])}">${escapeHtml(state.currentResult[label])}</span>
+        <button class="copy-field-button" type="button" aria-label="Copiar ${escapeHtml(label)}" data-value="${escapeHtml(state.currentResult[label])}">⧉</button>
+      </div>
+    `).join("");
+    resultFields.querySelectorAll(".copy-field-button").forEach((button) => {
+      button.addEventListener("click", () => copyText(button.dataset.value, button));
+    });
+  }
 
   function gerarEstadoSelecionado() {
     const selectedUf = ufSelect.value;
@@ -119,20 +168,18 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     setBatchActionsEnabled(true);
     state.currentResult = currentBatch[0];
 
+    history = pushHistory(history, {
+      type: state.selectedType,
+      label: definition.title,
+      records: currentBatch
+    });
+    renderHistory();
+
     resultTitle.textContent = count > 1 ? `${definition.label}: ${count} registros` : definition.title;
     if (batchStatus) batchStatus.textContent = count === 1
       ? "1 registro gerado."
       : `${count} registros gerados.`;
-    resultFields.innerHTML = definition.fields.map(([label]) => `
-      <div class="result-field">
-        <span class="field-label">${escapeHtml(label)}</span>
-        <span class="field-value" title="${escapeHtml(state.currentResult[label])}">${escapeHtml(state.currentResult[label])}</span>
-        <button class="copy-field-button" type="button" aria-label="Copiar ${escapeHtml(label)}" data-value="${escapeHtml(state.currentResult[label])}">⧉</button>
-      </div>
-    `).join("");
-    resultFields.querySelectorAll(".copy-field-button").forEach((button) => {
-      button.addEventListener("click", () => copyText(button.dataset.value, button));
-    });
+    renderResultFields(definition.fields.map(([label]) => label));
     resultSection.classList.remove("is-hidden");
   }
 

@@ -600,6 +600,60 @@ h2 {
   margin: 12px 0;
 }
 
+.conditional-rules {
+  margin: 8px 0 12px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.conditional-rules summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.conditional-rules textarea {
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  resize: vertical;
+}
+
+.fill-delay-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.fill-delay-label input {
+  width: 62px;
+  padding: 5px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+}
+
+.history-controls {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.history-controls select {
+  min-width: 0;
+  flex: 1;
+}
+
 .saved-mappings-label {
   color: var(--muted);
   font-size: 11px;
@@ -839,6 +893,17 @@ h2 {
   cursor: help;
   font-size: 10px;
   font-weight: 800;
+}
+
+.field-required {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #fff3cd;
+  color: #8a6d3b;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  text-transform: uppercase;
 }
 
 .page-field-selector,

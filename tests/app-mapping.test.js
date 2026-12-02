@@ -163,6 +163,13 @@ describe("popup app - mapeamento de campos", () => {
     expect(["Ka", "Ranger"]).toContain(values[1]);
   });
 
+  it("sinaliza campos obrigatórios detectados no escaneamento", () => {
+    const cpfRow = [...document.querySelectorAll(".page-field")]
+      .find((row) => row.querySelector(".page-field-label").textContent === "CPF");
+
+    expect(cpfRow.querySelector(".field-required").textContent).toBe("obrigatório");
+  });
+
   it("aplica templates de formulário sem duplicar campos", () => {
     const select = document.querySelector("#form-template-select");
     const labelsBefore = [...document.querySelectorAll(".page-field-label")].map((el) => el.textContent);
@@ -243,6 +250,46 @@ describe("popup app - preenchimento", () => {
     expect(getPageFieldsStatus()).toBe("2 de 2 campo(s) preenchido(s).");
   });
 
+  it("envia o delay configurado entre preenchimentos", async () => {
+    appUtils.clearSentMessages();
+    document.querySelector("#fill-delay").value = "150";
+    click("#fill-all-button");
+
+    expect(getLastSentMessage(chromeMock, ACTIONS.FILL_ALL).delay).toBe(150);
+  });
+
+  it("aplica regras de preenchimento condicional antes de enviar", async () => {
+    appUtils.clearSentMessages();
+    document.querySelector("#conditional-rules").value = JSON.stringify([
+      {
+        when: { field: "E-mail", operator: "notEmpty" },
+        then: [{ field: "CPF", value: "99999999999" }]
+      }
+    ]);
+    click("#fill-all-button");
+
+    const fillAllMessage = getLastSentMessage(chromeMock, ACTIONS.FILL_ALL);
+    const cpf = fillAllMessage.fields.find((field) => field.selector === "#cpf");
+    expect(cpf.value).toBe("99999999999");
+  });
+
+  it("recusa regras condicionais inválidas sem enviar preenchimento", async () => {
+    appUtils.clearSentMessages();
+    document.querySelector("#conditional-rules").value = "{ json inválido";
+    click("#fill-all-button");
+
+    expect(getLastSentMessage(chromeMock, ACTIONS.FILL_ALL)).toBeUndefined();
+    expect(getPageFieldsStatus()).toContain("JSON malformado");
+  });
+
+  it("envia o desfazer do último preenchimento", async () => {
+    appUtils.clearSentMessages();
+    click("#undo-fill-button");
+
+    expect(expectSentAction(chromeMock, ACTIONS.UNDO_FILL)).toBe(true);
+    expect(getPageFieldsStatus()).toContain("2 de 2 campo(s) restaurado(s)");
+  });
+
   it("preenche um campo individual pelo ícone de colar", async () => {
     appUtils.clearSentMessages();
     click(".page-field [data-action='fill']");
@@ -292,6 +339,41 @@ describe("popup app - salvamento de mapeamentos", () => {
       expect.objectContaining({ elemento: "CPF", seletorGerado: "#cpf", status: "estável" }),
     ]);
     expect(getPageFieldsStatus()).toBe('Mapeamento "Cadastro principal" salvo.');
+  });
+
+  it("exporta os mapeamentos salvos em arquivo JSON", async () => {
+    click("#save-mappings-button");
+    document.querySelector("#mapping-name-input").value = "Cadastro principal";
+    click("#mapping-modal-confirm");
+    await nextTick();
+
+    const originalCreateObjectURL = URL.createObjectURL;
+    const originalRevokeObjectURL = URL.revokeObjectURL;
+    const createObjectURL = vi.fn(() => "blob:perfis");
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: createObjectURL });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    const downloads = [];
+    const createElement = document.createElement.bind(document);
+    const spy = vi.spyOn(document, "createElement").mockImplementation((tagName, options) => {
+      const element = createElement(tagName, options);
+      if (tagName === "a") vi.spyOn(element, "click").mockImplementation(() => downloads.push(element.download));
+      return element;
+    });
+
+    try {
+      click("#export-profiles-button");
+      await nextTick();
+
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      expect(downloads[0]).toMatch(/^fakedata-perfis-.*\.json$/);
+      expect(getPageFieldsStatus()).toContain("perfil(is) exportado(s)");
+    } finally {
+      spy.mockRestore();
+      if (originalCreateObjectURL) Object.defineProperty(URL, "createObjectURL", { configurable: true, value: originalCreateObjectURL });
+      else delete URL.createObjectURL;
+      if (originalRevokeObjectURL) Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: originalRevokeObjectURL });
+      else delete URL.revokeObjectURL;
+    }
   });
 
   it("carrega automaticamente o único perfil da URL e preserva valor fixo", async () => {

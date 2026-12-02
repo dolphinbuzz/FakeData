@@ -344,7 +344,54 @@ describe("content script", () => {
         { selector: "#missing", value: "falha" }
       ]
     });
-    expect(response).toEqual({ filled: 1, total: 2, failed: [] });
+    expect(response.filled).toBe(1);
+    expect(response.total).toBe(2);
+    expect(response.failed).toEqual([
+      { selector: "#missing", error: expect.stringContaining("não encontrado") }
+    ]);
+  });
+
+  it("desfaz o último preenchimento restaurando os valores anteriores", async () => {
+    document.querySelector("#email").value = "antes@example.test";
+    document.querySelector("#cpf").value = "00000000000";
+
+    const preenchido = await sendContentMessage({
+      action: ACTIONS.FILL_ALL,
+      fields: [
+        { selector: "#email", value: "depois@example.test" },
+        { selector: "#cpf", value: "12345678900" }
+      ]
+    });
+    expect(preenchido.filled).toBe(2);
+    expect(document.querySelector("#email").value).toBe("depois@example.test");
+
+    const desfeito = await sendContentMessage({ action: ACTIONS.UNDO_FILL });
+    expect(desfeito.restored).toBe(2);
+    expect(desfeito.failed).toEqual([]);
+    expect(document.querySelector("#email").value).toBe("antes@example.test");
+    expect(document.querySelector("#cpf").value).toBe("00000000000");
+
+    expect(await sendContentMessage({ action: ACTIONS.UNDO_FILL })).toMatchObject({
+      restored: 0,
+      total: 0,
+      error: expect.stringContaining("Nenhum preenchimento")
+    });
+  });
+
+  it("aplica o delay configurado entre preenchimentos", async () => {
+    const setTimeoutSpy = vi.spyOn(globalThis, "setTimeout");
+
+    await sendContentMessage({
+      action: ACTIONS.FILL_ALL,
+      delay: 120,
+      fields: [
+        { selector: "#email", value: "a@example.test" },
+        { selector: "#cpf", value: "123" }
+      ]
+    });
+
+    expect(setTimeoutSpy.mock.calls.some(([, ms]) => ms === 120)).toBe(true);
+    setTimeoutSpy.mockRestore();
   });
 
   it("atualiza o título do botão de campo quando o preenchimento falha", async () => {
