@@ -1,4 +1,4 @@
-import { createGeneratorData, generateMappedValue as generateMappedValuePure, pick } from "../generators.js";
+import { createGeneratorData, generateMappedValue as generateMappedValuePure, parseAgeRange, pick } from "../generators.js";
 import { DDDS, ESTADOS } from "../data/estados.js";
 import { escapeHtml } from "../domain/html-utils.js";
 import { parseBatchSize, serializeRecordsAsCsv, serializeRecordsAsJson } from "../domain/batch-export.js";
@@ -26,6 +26,13 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     cnpjFormatted,
     cnpjAlphanumeric,
     renavamFormatted,
+    ageRange,
+    pixType,
+    passwordLength,
+    passwordUpper,
+    passwordLower,
+    passwordDigits,
+    passwordSymbols,
     typeButtons
   } = refs;
 
@@ -36,7 +43,16 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     getCnpjFormatted: () => cnpjFormatted ? cnpjFormatted.checked : true,
     getCnpjAlphanumeric: () => cnpjAlphanumeric ? cnpjAlphanumeric.checked : false,
     getRenavamFormatted: () => renavamFormatted ? renavamFormatted.checked : false,
-    getVehicleCatalog: () => state.vehicleCatalog
+    getVehicleCatalog: () => state.vehicleCatalog,
+    getAgeRange: () => parseAgeRange(ageRange ? ageRange.value : "all"),
+    getPixType: () => pixType ? pixType.value : "aleatoria",
+    getPasswordRules: () => ({
+      length: passwordLength ? Number(passwordLength.value) : 12,
+      upper: passwordUpper ? passwordUpper.checked : true,
+      lower: passwordLower ? passwordLower.checked : true,
+      digits: passwordDigits ? passwordDigits.checked : true,
+      symbols: passwordSymbols ? passwordSymbols.checked : true
+    })
   };
   const data = createGeneratorData(generatorConfig);
   let currentBatch = [];

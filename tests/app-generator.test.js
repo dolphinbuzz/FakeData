@@ -3,6 +3,7 @@ import { createChromeMock } from "./fixtures/chrome-mock.js";
 import { createPopupDOM, scannedFields } from "./fixtures/dom-factory.js";
 import { loadApp, nextTick } from "./helpers/app-loader.js";
 import { click, getResultFieldValues } from "./helpers/interaction.js";
+import { validarCPF } from "../src/scripts/generators.js";
 
 let dom;
 let chromeMock;
@@ -30,6 +31,31 @@ describe("popup app - gerador de dados", () => {
     expect(labels).toContain("Nome");
     expect(labels).toContain("CPF");
     expect(labels).toContain("E-mail");
+  });
+
+  it("aplica as regras de senha e o tipo de chave Pix configurados", () => {
+    click("#generator-tab");
+    click("[data-type='person']");
+    document.querySelector("#password-length").value = "8";
+    document.querySelector("#password-upper").checked = false;
+    document.querySelector("#password-digits").checked = false;
+    document.querySelector("#password-symbols").checked = false;
+    document.querySelector("#pix-type").value = "cpf";
+    document.querySelector("#age-range").value = "60-80";
+    click("#generate-button");
+
+    const labels = [...document.querySelectorAll("#result-fields .field-label")].map((el) => el.textContent);
+    const values = getResultFieldValues();
+    const valueFor = (label) => values[labels.indexOf(label)];
+
+    expect(valueFor("Senha")).toMatch(/^[a-z]{8}$/);
+    expect(validarCPF(valueFor("Chave Pix"))).toBe(true);
+    const [dia, mes, ano] = valueFor("Data nasc.").split("/").map(Number);
+    const hoje = new Date();
+    let idade = hoje.getFullYear() - ano;
+    if (hoje.getMonth() + 1 < mes || (hoje.getMonth() + 1 === mes && hoje.getDate() < dia)) idade -= 1;
+    expect(idade).toBeGreaterThanOrEqual(60);
+    expect(idade).toBeLessThanOrEqual(80);
   });
 
   it("gera um lote e copia todos os registros como JSON", async () => {

@@ -12,7 +12,10 @@ describe("mapping-types", () => {
   });
 
   it("filtra por rótulo ou chave sem diferenciar caixa e acentos", () => {
-    expect(filterMappingTypes("ENDERECO")).toEqual([["address", "Endereço"]]);
+    expect(filterMappingTypes("ENDERECO")).toEqual([
+      ["address", "Endereço"],
+      ["ip", "Endereço IP"]
+    ]);
     expect(filterMappingTypes("BIRTHdate")).toEqual([["birthDate", "Data de nascimento"]]);
   });
 

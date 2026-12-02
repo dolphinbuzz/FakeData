@@ -1,5 +1,11 @@
 import { DDDS, ESTADOS } from "./data/estados.js";
+import {
+  BANCOS, CARTAO_BANDEIRAS, CNH_CATEGORIAS, ESTADOS_CIVIS,
+  NACIONALIDADES, PIX_CHAVE_ALEATORIA_ALPHABET, PIX_TIPOS,
+  TIPOS_SANGUINEOS, TITULO_UF_CODES, USER_AGENTS
+} from "./data/person-data.js";
 import { pickModelYear, pickVehicle } from "./data/vehicle-catalog.js";
+import { random } from "./domain/random-source.js";
 
 const DEFAULT_PROVIDERS = ["gmail.com", "outlook.com", "hotmail.com", "yahoo.com", "icloud.com"];
 const VIN_ALPHABET = "ABCDEFGHJKLMNPRSTUVWXYZ0123456789";
@@ -50,7 +56,7 @@ function pickDistinct(items, count) {
   const selected = [];
   const selectedKeys = new Set();
   while (selected.length < count && available.length) {
-    const index = Math.floor(Math.random() * available.length);
+    const index = Math.floor(random() * available.length);
     const item = available.splice(index, 1)[0];
     const key = String(item).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
     if (!selectedKeys.has(key)) {
@@ -62,11 +68,11 @@ function pickDistinct(items, count) {
 }
 
 export function pick(items) {
-  return items[Math.floor(Math.random() * items.length)];
+  return items[Math.floor(random() * items.length)];
 }
 
 export function randomInt(min, max) {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
+  return Math.floor(random() * (max - min + 1)) + min;
 }
 
 export function digits(length) {
@@ -135,7 +141,7 @@ export function gerarTelefoneFixo(estado, ddds = DDDS) {
 }
 
 export function gerarPlaca() {
-  return Math.random() < 0.6
+  return random() < 0.6
     ? `${letters(3)}${digits(1)}${letters(1)}${digits(2)}`   // Mercosul: ABC1D23
     : `${letters(3)}-${digits(4)}`                            // Antiga: ABC-1234
     ;
@@ -151,7 +157,7 @@ export function validarPlaca(value) {
 
 export function gerarAno() {
   const fabricacao = randomInt(2015, 2026);
-  const modelo = fabricacao + (Math.random() < 0.7 ? 0 : 1);
+  const modelo = fabricacao + (random() < 0.7 ? 0 : 1);
   return `${fabricacao}/${modelo}`;
 }
 
@@ -170,6 +176,58 @@ export function gerarChassi() {
   return `${withoutCheckDigit.slice(0, 8)}${vinCheckDigit(withoutCheckDigit)}${withoutCheckDigit.slice(9)}`;
 }
 
+export function gerarUuid() {
+  const hex = Array.from({ length: 32 }, () => Math.floor(random() * 16).toString(16));
+  hex[12] = "4";
+  hex[16] = ((Number.parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);
+  return `${hex.slice(0, 8).join("")}-${hex.slice(8, 12).join("")}-${hex.slice(12, 16).join("")}-${hex.slice(16, 20).join("")}-${hex.slice(20).join("")}`;
+}
+
+export function gerarIp(tipo = "ipv4") {
+  if (String(tipo).toLowerCase() === "ipv6") {
+    return Array.from({ length: 8 }, () => randomInt(0, 0xffff).toString(16).padStart(4, "0")).join(":");
+  }
+  return Array.from({ length: 4 }, () => randomInt(1, 254)).join(".");
+}
+
+export function gerarMacAddress() {
+  return Array.from({ length: 6 }, () => randomInt(0, 255).toString(16).padStart(2, "0").toUpperCase()).join(":");
+}
+
+export function gerarCoordenadas() {
+  const latitude = -33.75 + random() * (5.27 + 33.75);
+  const longitude = -73.99 + random() * (-34.79 + 73.99);
+  return {
+    latitude: latitude.toFixed(6),
+    longitude: longitude.toFixed(6)
+  };
+}
+
+export function gerarSenha({
+  length = 12,
+  upper = true,
+  lower = true,
+  digits: includeDigits = true,
+  symbols = true
+} = {}) {
+  const size = Number.isInteger(length) ? Math.min(64, Math.max(4, length)) : 12;
+  const groups = [];
+  if (upper) groups.push("ABCDEFGHJKLMNPQRSTUVWXYZ");
+  if (lower) groups.push("abcdefghijkmnopqrstuvwxyz");
+  if (includeDigits) groups.push("23456789");
+  if (symbols) groups.push("!@#$%&*?-_=+");
+  const activeGroups = groups.length ? groups : ["abcdefghijkmnopqrstuvwxyz"];
+  const all = activeGroups.join("");
+  const characters = activeGroups.map((group) => pick([...group]));
+  while (characters.length < size) characters.push(pick([...all]));
+  for (let index = characters.length - 1; index > 0; index -= 1) {
+    const target = Math.floor(random() * (index + 1));
+    [characters[index], characters[target]] = [characters[target], characters[index]];
+  }
+  return characters.join("");
+}
+
+
 export function validarChassi(value) {
   const normalized = String(value || "").toUpperCase();
   if (normalized.length !== 17 || !new RegExp(`^[${VIN_ALPHABET}]{17}$`).test(normalized)) return false;
@@ -187,7 +245,7 @@ export function cpf(formatado = true) {
     const resto = soma % 11;
     return resto < 2 ? 0 : 11 - resto;
   };
-  const numeros = Array.from({ length: 9 }, () => Math.floor(Math.random() * 10));
+  const numeros = Array.from({ length: 9 }, () => Math.floor(random() * 10));
   const dv1 = calcularDigito(numeros);
   const dv2 = calcularDigito([...numeros, dv1]);
   const numeroCompleto = [...numeros, dv1, dv2].join("");
@@ -267,6 +325,275 @@ export function validarRenavam(valor) {
   return dv === dvInformado;
 }
 
+function formatarData(data) {
+  return `${pad(data.getDate())}/${pad(data.getMonth() + 1)}/${data.getFullYear()}`;
+}
+
+function dataAleatoria({ minAnosAtras = 0, maxAnosAtras = 10 } = {}) {
+  const hoje = new Date();
+  const ano = hoje.getFullYear() - randomInt(minAnosAtras, maxAnosAtras);
+  const mes = randomInt(0, 11);
+  const dia = randomInt(1, 28);
+  return new Date(ano, mes, dia);
+}
+
+function adicionarAnos(data, anos) {
+  const resultado = new Date(data.getTime());
+  resultado.setFullYear(resultado.getFullYear() + anos);
+  return resultado;
+}
+
+export function gerarSegundoEmail(nome, sobrenome) {
+  const primeiroNome = normalizar(String(nome || "contato").split(" ")[0]);
+  const sobrenomeNorm = normalizar(String(sobrenome || "teste")).replace(/\s+/g, "");
+  return `${primeiroNome}${randomInt(10, 999)}.${sobrenomeNorm}@${pick(["outlook.com", "hotmail.com", "yahoo.com", "proton.me"])}`;
+}
+
+export function gerarWhatsapp(estado, ddds = DDDS) {
+  return gerarTelefoneCelular(estado, ddds);
+}
+
+export function gerarNacionalidade() {
+  return pick(NACIONALIDADES);
+}
+
+export function gerarNaturalidade(estado) {
+  const uf = estado && estado.sigla ? estado.sigla : pick(ESTADOS).sigla;
+  const cidades = estado && Array.isArray(estado.cidades) && estado.cidades.length
+    ? estado.cidades
+    : pick(ESTADOS).cidades;
+  return `${pick(cidades)} - ${uf}`;
+}
+
+export function gerarEstadoCivil() {
+  return pick(ESTADOS_CIVIS);
+}
+
+export function gerarTipoSanguineo() {
+  return pick(TIPOS_SANGUINEOS);
+}
+
+export function gerarPesoAltura() {
+  const peso = randomInt(45, 120);
+  const altura = (1.5 + random() * 0.45).toFixed(2).replace(".", ",");
+  return `${peso} kg / ${altura} m`;
+}
+
+export function gerarCnh() {
+  const emissao = dataAleatoria({ minAnosAtras: 1, maxAnosAtras: 10 });
+  return {
+    numero: digits(11),
+    categoria: pick(CNH_CATEGORIAS),
+    emissao: formatarData(emissao),
+    validade: formatarData(adicionarAnos(emissao, 10))
+  };
+}
+
+export function gerarPis(formatado = true) {
+  const base = Array.from({ length: 10 }, () => randomInt(0, 9));
+  const pesos = [3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+  const soma = base.reduce((total, digito, index) => total + digito * pesos[index], 0);
+  const resto = soma % 11;
+  const digito = resto < 2 ? 0 : 11 - resto;
+  const numero = [...base, digito].join("");
+  return formatado ? numero.replace(/(\d{3})(\d{5})(\d{2})(\d)/, "$1.$2.$3-$4") : numero;
+}
+
+export function validarPis(valor) {
+  const numeros = String(valor || "").replace(/\D/g, "");
+  if (numeros.length !== 11) return false;
+  const base = numeros.slice(0, 10).split("").map(Number);
+  const pesos = [3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+  const soma = base.reduce((total, digito, index) => total + digito * pesos[index], 0);
+  const resto = soma % 11;
+  const digito = resto < 2 ? 0 : 11 - resto;
+  return digito === Number(numeros[10]);
+}
+
+export function gerarCtps() {
+  return `${digits(7)}/${digits(4)}-${digits(1)}`;
+}
+
+export function gerarTituloEleitor(estado) {
+  const uf = estado && TITULO_UF_CODES[estado.sigla]
+    ? TITULO_UF_CODES[estado.sigla]
+    : pick(Object.values(TITULO_UF_CODES));
+  const sequencial = digits(8);
+  const primeiroDigito = calcularDigitoTitulo(sequencial.split("").map(Number), [2, 3, 4, 5, 6, 7, 8, 9]);
+  const segundoDigito = calcularDigitoTitulo(
+    `${sequencial}${uf}`.split("").map(Number),
+    [7, 8, 9, 1, 2, 3, 4, 5, 6, 7]
+  );
+  const numero = `${sequencial}${uf}${primeiroDigito}${segundoDigito}`;
+  return numero.replace(/(\d{4})(\d{4})(\d{4})/, "$1 $2 $3");
+}
+
+function calcularDigitoTitulo(digitos, pesos) {
+  const soma = digitos.reduce((total, digito, index) => total + digito * pesos[index], 0);
+  const resto = soma % 11;
+  return resto === 10 ? 0 : resto;
+}
+
+export function validarTituloEleitor(valor) {
+  const numeros = String(valor || "").replace(/\D/g, "");
+  if (numeros.length !== 12 || /^(\d)\1{11}$/.test(numeros)) return false;
+  const sequencial = numeros.slice(0, 8).split("").map(Number);
+  const primeiroDigito = calcularDigitoTitulo(sequencial, [2, 3, 4, 5, 6, 7, 8, 9]);
+  const segundoDigito = calcularDigitoTitulo(
+    numeros.slice(0, 10).split("").map(Number),
+    [7, 8, 9, 1, 2, 3, 4, 5, 6, 7]
+  );
+  return numeros[10] === String(primeiroDigito) && numeros[11] === String(segundoDigito);
+}
+
+export function gerarDataAdmissao() {
+  return formatarData(dataAleatoria({ minAnosAtras: 0, maxAnosAtras: 10 }));
+}
+
+export function gerarDataNascimento({ minAge = 18, maxAge = 80 } = {}) {
+  // Intervalo fechado de idades: o limite superior é "hoje - minAge" e o
+  // inferior é "hoje - (maxAge + 1) + 1 dia", garantindo idade entre min e max.
+  const menor = Math.max(0, Math.min(minAge, maxAge));
+  const maior = Math.max(menor, Math.max(minAge, maxAge));
+  const hoje = new Date();
+  const limiteSuperior = new Date(hoje.getFullYear() - menor, hoje.getMonth(), hoje.getDate());
+  const limiteInferior = new Date(hoje.getFullYear() - maior - 1, hoje.getMonth(), hoje.getDate());
+  limiteInferior.setDate(limiteInferior.getDate() + 1);
+  const intervalo = Math.max(0, limiteSuperior.getTime() - limiteInferior.getTime());
+  return formatarData(new Date(limiteInferior.getTime() + random() * intervalo));
+}
+
+export function gerarDadosBancarios() {
+  return {
+    banco: pick(BANCOS),
+    agencia: `${digits(4)}-${digits(1)}`,
+    conta: `${digits(7)}-${digits(1)}`,
+    saldo: `R$ ${randomInt(0, 250000).toLocaleString("pt-BR")},${digits(2)}`
+  };
+}
+
+export function gerarChavePix(tipo, context = {}) {
+  const tipoEscolhido = PIX_TIPOS.includes(tipo) ? tipo : pick(PIX_TIPOS);
+  if (tipoEscolhido === "cpf") return cpf(false);
+  if (tipoEscolhido === "cnpj") return cnpj(false);
+  if (tipoEscolhido === "email") {
+    return gerarEmailPessoa(context.nome || "contato", context.sobrenome || "teste");
+  }
+  if (tipoEscolhido === "telefone") {
+    const ddd = context.estado && context.estado.ddds ? pick(context.estado.ddds) : pick(DDDS);
+    return `+55${ddd}9${digits(8)}`;
+  }
+  return Array.from({ length: 32 }, () => pick([...PIX_CHAVE_ALEATORIA_ALPHABET])).join("");
+}
+
+function luhnCheckDigit(parcial) {
+  const numeros = String(parcial).split("").map(Number).reverse();
+  const soma = numeros.reduce((total, digito, index) =>
+    total + (index % 2 === 0 ? (digito * 2 > 9 ? digito * 2 - 9 : digito * 2) : digito), 0);
+  return String((10 - (soma % 10)) % 10);
+}
+
+export function validarLuhn(numero) {
+  const texto = String(numero || "").replace(/\D/g, "");
+  if (texto.length < 12) return false;
+  let soma = 0;
+  let dobrar = false;
+  for (let index = texto.length - 1; index >= 0; index -= 1) {
+    let digito = Number(texto[index]);
+    if (dobrar) {
+      digito *= 2;
+      if (digito > 9) digito -= 9;
+    }
+    soma += digito;
+    dobrar = !dobrar;
+  }
+  return soma % 10 === 0;
+}
+
+export function gerarCartaoCredito() {
+  const bandeira = pick(CARTAO_BANDEIRAS);
+  let base = pick(bandeira.prefixos);
+  while (base.length < bandeira.tamanho - 1) base += String(randomInt(0, 9));
+  const numero = `${base}${luhnCheckDigit(base)}`;
+  const validade = `${pad(randomInt(1, 12))}/${String(new Date().getFullYear() + randomInt(1, 5)).slice(-2)}`;
+  return {
+    numero: numero.replace(/(\d{4})(?=\d)/g, "$1 ").trim(),
+    bandeira: bandeira.nome,
+    validade,
+    cvv: digits(bandeira.cvv)
+  };
+}
+
+export function cpfInvalido(formatado = true) {
+  const numeros = cpf(false).split("");
+  numeros[10] = String((Number(numeros[10]) + randomInt(1, 9)) % 10);
+  const valor = numeros.join("");
+  return formatado ? valor.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4") : valor;
+}
+
+export function cnpjInvalido(formatado = true) {
+  const numeros = cnpj(false).split("");
+  numeros[13] = String((Number(numeros[13]) + randomInt(1, 9)) % 10);
+  const valor = numeros.join("");
+  return formatado ? valor.replace(/(.{2})(.{3})(.{3})(.{4})(.{2})/, "$1.$2.$3/$4-$5") : valor;
+}
+
+export function gerarTokenJwt() {
+  const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const header = encode({ alg: "HS256", typ: "JWT" });
+  const payload = encode({
+    sub: gerarUuid(),
+    name: pick(PERSON_FIRST_NAMES),
+    iat: Math.floor(Date.now() / 1000),
+    exp: Math.floor(Date.now() / 1000) + 3600
+  });
+  const signature = Array.from({ length: 43 }, () => pick([...PIX_CHAVE_ALEATORIA_ALPHABET, ...PIX_CHAVE_ALEATORIA_ALPHABET.toUpperCase()])).join("");
+  return `${header}.${payload}.${signature}`;
+}
+
+export function gerarApiKey() {
+  return `sk_test_${Array.from({ length: 32 }, () => pick([...PIX_CHAVE_ALEATORIA_ALPHABET, ...PIX_CHAVE_ALEATORIA_ALPHABET.toUpperCase()])).join("")}`;
+}
+
+export function gerarUserAgent() {
+  return pick(USER_AGENTS);
+}
+
+export function gerarNomeUsuario(nome, sobrenome) {
+  const primeiro = normalizar(String(nome || "user").split(" ")[0]).replace(/[^a-z0-9]/g, "");
+  const ultimo = normalizar(String(sobrenome || "teste").split(" ")[0]).replace(/[^a-z0-9]/g, "");
+  return `${primeiro}.${ultimo}${randomInt(1, 999)}`;
+}
+
+const PROFISSOES = [
+  "Analista de QA", "Desenvolvedor(a)", "Designer", "Gerente de projetos",
+  "Contador(a)", "Enfermeiro(a)", "Professor(a)", "Advogado(a)", "Arquiteto(a)",
+  "Administrador(a)", "Jornalista", "Engenheiro(a)", "Vendedor(a)",
+  "Nutricionista", "Fotógrafo(a)"
+];
+
+function normalizarSexo(value) {
+  const texto = normalizar(String(value || "")).trim();
+  if (!texto) return "";
+  if (["f", "feminino", "female", "mulher"].includes(texto)) return "Feminino";
+  if (["m", "masculino", "male", "homem"].includes(texto)) return "Masculino";
+  return "";
+}
+
+export function parseAgeRange(value) {
+  if (value && typeof value === "object") {
+    const minAge = Number(value.minAge);
+    const maxAge = Number(value.maxAge);
+    if (Number.isFinite(minAge) && Number.isFinite(maxAge)) return { minAge, maxAge };
+    return { minAge: 18, maxAge: 80 };
+  }
+  const texto = String(value || "").trim();
+  if (!texto || texto === "all" || texto === "todas") return { minAge: 18, maxAge: 80 };
+  const match = texto.match(/^(\d{1,3})\s*[-–]\s*(\d{1,3})$/);
+  if (!match) return { minAge: 18, maxAge: 80 };
+  return { minAge: Number(match[1]), maxAge: Number(match[2]) };
+}
+
 export function createGeneratorData({
   getState = () => pick(ESTADOS),
   ddds = DDDS,
@@ -274,26 +601,42 @@ export function createGeneratorData({
   getCnpjFormatted = () => true,
   getCnpjAlphanumeric = () => false,
   getRenavamFormatted = () => true,
-  getVehicleCatalog = () => []
+  getVehicleCatalog = () => [],
+  getGender = () => "",
+  getAgeRange = () => ({ minAge: 18, maxAge: 80 }),
+  getCity = () => "",
+  getPixType = () => "aleatoria",
+  getPasswordRules = () => ({ length: 12, upper: true, lower: true, digits: true, symbols: true })
 } = {}) {
+  function personContext() {
+    const nome = pick(PERSON_FIRST_NAMES);
+    const sobrenome = pickDistinct(PERSON_SURNAMES, 2).join(" ");
+    const sexo = normalizarSexo(getGender()) || pick(["Feminino", "Masculino"]);
+    const estado = getState();
+    const cidadeInformada = String(getCity() || "").trim();
+    const cidade = cidadeInformada
+      ? estado.cidades.find((item) => normalizar(item) === normalizar(cidadeInformada)) || cidadeInformada
+      : pick(estado.cidades);
+    return {
+      nome, sobrenome, sexo, mae: gerarNomeFiliacao(), pai: gerarNomeFiliacao(),
+      cep: `${digits(5)}-${digits(3)}`,
+      endereco: pick(["Rua das Flores", "Avenida Brasil", "Rua das Acácias", "Avenida Central", "Rua do Comércio"]),
+      numero: String(randomInt(10, 1999)),
+      bairro: pick(["Centro", "Jardim América", "Vila Nova", "Bela Vista", "Jardim Paulista"]),
+      cidade, estado,
+      dataNascimento: gerarDataNascimento(parseAgeRange(getAgeRange())),
+      cnh: gerarCnh(),
+      banco: gerarDadosBancarios(),
+      cartao: gerarCartaoCredito(),
+      coordenadas: gerarCoordenadas()
+    };
+  }
+
   return {
     person: {
       title: "Pessoa gerada",
       label: "Pessoa",
-      context: () => {
-        const nome = pick(PERSON_FIRST_NAMES);
-        const sobrenome = pickDistinct(PERSON_SURNAMES, 2).join(" ");
-        const sexo = pick(["Feminino", "Masculino"]);
-        const estado = getState();
-        return {
-          nome, sobrenome, sexo, mae: gerarNomeFiliacao(), pai: gerarNomeFiliacao(),
-          cep: `${digits(5)}-${digits(3)}`,
-          endereco: pick(["Rua das Flores", "Avenida Brasil", "Rua das Acácias", "Avenida Central", "Rua do Comércio"]),
-          numero: String(randomInt(10, 1999)),
-          bairro: pick(["Centro", "Jardim América", "Vila Nova", "Bela Vista", "Jardim Paulista"]),
-          cidade: pick(estado.cidades), estado
-        };
-      },
+      context: personContext,
       fields: [
         ["Nome", (ctx) => `${ctx.nome} ${ctx.sobrenome}`],
         ["CPF", () => cpf(getCpfFormatted())],
@@ -301,12 +644,44 @@ export function createGeneratorData({
         ["Sexo", (ctx) => ctx.sexo],
         ["E-mail", (ctx) => gerarEmailPessoa(ctx.nome, ctx.sobrenome)],
         ["Telefone", (ctx) => gerarTelefoneCelular(ctx.estado, ddds)],
-        ["Data nasc.", () => `${pad(randomInt(1, 28))}/${pad(randomInt(1, 12))}/${randomInt(1970, 2003)}`],
+        ["Data nasc.", (ctx) => ctx.dataNascimento],
         ["Mãe", (ctx) => ctx.mae], ["Pai", (ctx) => ctx.pai], ["CEP", (ctx) => ctx.cep],
         ["Endereço", (ctx) => ctx.endereco], ["Número", (ctx) => ctx.numero], ["Bairro", (ctx) => ctx.bairro],
         ["Cidade", (ctx) => ctx.cidade], ["Estado", (ctx) => `${ctx.estado.sigla} - ${ctx.estado.nome}`],
-        ["Profissão", () => pick(["Analista de QA", "Desenvolvedor(a)", "Designer", "Gerente de projetos", "Contador(a)", "Enfermeiro(a)", "Professor(a)", "Advogado(a)", "Arquiteto(a)", "Administrador(a)", "Jornalista", "Engenheiro(a)", "Vendedor(a)", "Nutricionista", "Fotógrafo(a)"])],
-        ["Renda mensal", () => `R$ ${randomInt(1800, 18000).toLocaleString("pt-BR")},00`]
+        ["Profissão", () => pick(PROFISSOES)],
+        ["Renda mensal", () => `R$ ${randomInt(1800, 18000).toLocaleString("pt-BR")},00`],
+        ["Telefone fixo", (ctx) => gerarTelefoneFixo(ctx.estado, ddds)],
+        ["WhatsApp", (ctx) => gerarWhatsapp(ctx.estado, ddds)],
+        ["Segundo e-mail", (ctx) => gerarSegundoEmail(ctx.nome, ctx.sobrenome)],
+        ["Nacionalidade", () => gerarNacionalidade()],
+        ["Naturalidade", (ctx) => gerarNaturalidade(ctx.estado)],
+        ["Estado civil", () => gerarEstadoCivil()],
+        ["Tipo sanguíneo", () => gerarTipoSanguineo()],
+        ["Peso / Altura", () => gerarPesoAltura()],
+        ["CNH", (ctx) => (ctx.cnh || gerarCnh()).numero],
+        ["Categoria CNH", (ctx) => (ctx.cnh || gerarCnh()).categoria],
+        ["Emissão CNH", (ctx) => (ctx.cnh || gerarCnh()).emissao],
+        ["Validade CNH", (ctx) => (ctx.cnh || gerarCnh()).validade],
+        ["PIS/PASEP", () => gerarPis()],
+        ["CTPS", () => gerarCtps()],
+        ["Título de eleitor", (ctx) => gerarTituloEleitor(ctx.estado)],
+        ["Data de admissão", () => gerarDataAdmissao()],
+        ["Banco", (ctx) => (ctx.banco || gerarDadosBancarios()).banco],
+        ["Agência", (ctx) => (ctx.banco || gerarDadosBancarios()).agencia],
+        ["Conta", (ctx) => (ctx.banco || gerarDadosBancarios()).conta],
+        ["Saldo", (ctx) => (ctx.banco || gerarDadosBancarios()).saldo],
+        ["Chave Pix", (ctx) => gerarChavePix(getPixType(), ctx)],
+        ["Cartão (teste)", (ctx) => (ctx.cartao || gerarCartaoCredito()).numero],
+        ["Bandeira", (ctx) => (ctx.cartao || gerarCartaoCredito()).bandeira],
+        ["Validade cartão", (ctx) => (ctx.cartao || gerarCartaoCredito()).validade],
+        ["CVV", (ctx) => (ctx.cartao || gerarCartaoCredito()).cvv],
+        ["Senha", () => gerarSenha(getPasswordRules())],
+        ["UUID", () => gerarUuid()],
+        ["IP", () => gerarIp("ipv4")],
+        ["MAC", () => gerarMacAddress()],
+        ["Latitude", (ctx) => (ctx.coordenadas || gerarCoordenadas()).latitude],
+        ["Longitude", (ctx) => (ctx.coordenadas || gerarCoordenadas()).longitude],
+        ["CPF inválido", () => cpfInvalido(getCpfFormatted())]
       ]
     },
     vehicle: {
@@ -349,7 +724,7 @@ export function createGeneratorData({
 }
 
 export function generateMappedValue(type, context, inputType = "", options = {}) {
-  if (inputType === "checkbox") return Math.random() >= 0.35;
+  if (inputType === "checkbox") return random() >= 0.35;
   if (inputType === "radio") return true;
   const data = createGeneratorData(options);
   const resolvedContext = context || data.person.context();
@@ -358,19 +733,58 @@ export function generateMappedValue(type, context, inputType = "", options = {})
   const ano = vehicle.ano ?? pickModelYear(vehicle.marca, vehicle.modelo, pick);
   const year = ano === undefined ? gerarAno() : `${ano}/${ano + 1}`;
   const [vehicleColor, vehicleColorValue] = pick(VEHICLE_COLORS);
+  const cnh = resolvedContext.cnh || gerarCnh();
+  const banco = resolvedContext.banco || gerarDadosBancarios();
+  const cartao = resolvedContext.cartao || gerarCartaoCredito();
+  const coordenadas = resolvedContext.coordenadas || gerarCoordenadas();
+  const birthDate = resolvedContext.dataNascimento ||
+    gerarDataNascimento(parseAgeRange(options.getAgeRange ? options.getAgeRange() : ""));
   const personValues = {
     name: `${resolvedContext.nome} ${resolvedContext.sobrenome}`,
     cpf: cpf(options.getCpfFormatted ? options.getCpfFormatted() : true),
     rg: gerarRG(),
     email: gerarEmailPessoa(resolvedContext.nome, resolvedContext.sobrenome),
     phone: gerarTelefoneCelular(resolvedContext.estado, options.ddds || []),
-    birthDate: `${pad(randomInt(1, 28))}/${pad(randomInt(1, 12))}/${randomInt(1970, 2003)}`,
-    gender: pick(["Feminino", "Masculino"]), mother: resolvedContext.mae, father: resolvedContext.pai,
+    fixedPhone: gerarTelefoneFixo(resolvedContext.estado, options.ddds || []),
+    whatsapp: gerarWhatsapp(resolvedContext.estado, options.ddds || []),
+    secondaryEmail: gerarSegundoEmail(resolvedContext.nome, resolvedContext.sobrenome),
+    nationality: gerarNacionalidade(),
+    birthPlace: gerarNaturalidade(resolvedContext.estado),
+    birthDate,
+    gender: resolvedContext.sexo || pick(["Feminino", "Masculino"]),
+    maritalStatus: gerarEstadoCivil(),
+    bloodType: gerarTipoSanguineo(),
+    weightHeight: gerarPesoAltura(),
+    mother: resolvedContext.mae, father: resolvedContext.pai,
     cep: resolvedContext.cep, address: resolvedContext.endereco, number: resolvedContext.numero,
     neighborhood: resolvedContext.bairro, city: resolvedContext.cidade,
     state: `${resolvedContext.estado.sigla} - ${resolvedContext.estado.nome}`,
-    profession: pick(["Analista de QA", "Desenvolvedor(a)", "Designer", "Gerente de projetos", "Contador(a)", "Professor(a)", "Engenheiro(a)"]),
+    profession: pick(PROFISSOES),
     income: `R$ ${randomInt(1800, 18000).toLocaleString("pt-BR")},00`,
+    cnh: cnh.numero,
+    cnhCategory: cnh.categoria,
+    cnhIssueDate: cnh.emissao,
+    cnhExpiryDate: cnh.validade,
+    pis: gerarPis(),
+    ctps: gerarCtps(),
+    voterId: gerarTituloEleitor(resolvedContext.estado),
+    admissionDate: gerarDataAdmissao(),
+    bank: banco.banco,
+    bankAgency: banco.agencia,
+    bankAccount: banco.conta,
+    bankBalance: banco.saldo,
+    pixKey: gerarChavePix(options.getPixType ? options.getPixType() : "aleatoria", resolvedContext),
+    creditCard: cartao.numero,
+    cardBrand: cartao.bandeira,
+    cardExpiry: cartao.validade,
+    cardCvv: cartao.cvv,
+    password: gerarSenha(options.getPasswordRules ? options.getPasswordRules() : undefined),
+    uuid: gerarUuid(),
+    ip: gerarIp("ipv4"),
+    mac: gerarMacAddress(),
+    latitude: coordenadas.latitude,
+    longitude: coordenadas.longitude,
+    invalidCpf: cpfInvalido(options.getCpfFormatted ? options.getCpfFormatted() : true),
     company: `${pick(["Horizonte", "Norte", "Ponto", "Viva", "Nexo", "Aurora", "Integra", "Prisma", "Conecta", "Aliança", "Pleno", "Vértice"])} Tecnologia Ltda.`,
     cnpj: cnpj(options.getCnpjFormatted ? options.getCnpjFormatted() : true, options.getCnpjAlphanumeric ? options.getCnpjAlphanumeric() : false),
     brand: vehicle.marca, model: vehicle.modelo, year,

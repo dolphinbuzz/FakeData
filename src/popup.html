@@ -149,6 +149,45 @@
             <input id="cpf-formatted" type="checkbox" checked>
             <span>Com pontuação</span>
           </label>
+          <label class="options-label" for="age-range">Faixa etária</label>
+          <select id="age-range" class="option-select">
+            <option value="all">Todas as idades</option>
+            <option value="18-24">18 a 24 anos</option>
+            <option value="25-34">25 a 34 anos</option>
+            <option value="35-44">35 a 44 anos</option>
+            <option value="45-59">45 a 59 anos</option>
+            <option value="60-80">60 a 80 anos</option>
+          </select>
+          <label class="options-label" for="pix-type">Tipo de chave Pix</label>
+          <select id="pix-type" class="option-select">
+            <option value="aleatoria">Aleatória</option>
+            <option value="cpf">CPF</option>
+            <option value="cnpj">CNPJ</option>
+            <option value="email">E-mail</option>
+            <option value="telefone">Telefone</option>
+          </select>
+          <span class="options-label">Regras da senha</span>
+          <label class="checkbox-option option-number">
+            <span>Tamanho</span>
+            <input id="password-length" type="number" min="4" max="64" value="12" inputmode="numeric">
+          </label>
+          <label class="checkbox-option">
+            <input id="password-upper" type="checkbox" checked>
+            <span>Maiúsculas</span>
+          </label>
+          <label class="checkbox-option">
+            <input id="password-lower" type="checkbox" checked>
+            <span>Minúsculas</span>
+          </label>
+          <label class="checkbox-option">
+            <input id="password-digits" type="checkbox" checked>
+            <span>Números</span>
+          </label>
+          <label class="checkbox-option">
+            <input id="password-symbols" type="checkbox" checked>
+            <span>Símbolos</span>
+          </label>
+          <p class="options-hint">Cartão de crédito e demais dados são fictícios e destinam-se apenas a ambientes de teste.</p>
         </div>
 
         <div id="company-options" class="format-options is-hidden">

@@ -54,7 +54,7 @@ describe("popup app - mapeamento de campos", () => {
     firstSearch.dispatchEvent(new Event("input", { bubbles: true }));
 
     expect([...rows[0].querySelectorAll(".page-field-type-option")].map((option) => option.value))
-      .toEqual(["address"]);
+      .toEqual(["address", "ip"]);
     expect(firstType.value).toBe(originalType);
     expect(rows[1].querySelectorAll(".page-field-type-option")).toHaveLength(secondOptions.length);
 
@@ -120,7 +120,7 @@ describe("popup app - mapeamento de campos", () => {
     trigger.click();
     search.value = "phone";
     search.dispatchEvent(new Event("input", { bubbles: true }));
-    search.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    control.querySelector('.page-field-type-option[value="phone"]').click();
     expect(trigger.value).toBe("phone");
     expect(menu.hidden).toBe(true);
 

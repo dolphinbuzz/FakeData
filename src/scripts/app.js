@@ -62,6 +62,13 @@ const generatorPanel = initGeneratorPanel({
     cnpjFormatted: document.querySelector("#cnpj-formatted"),
     cnpjAlphanumeric: document.querySelector("#cnpj-alphanumeric"),
     renavamFormatted: document.querySelector("#renavam-formatted"),
+    ageRange: document.querySelector("#age-range"),
+    pixType: document.querySelector("#pix-type"),
+    passwordLength: document.querySelector("#password-length"),
+    passwordUpper: document.querySelector("#password-upper"),
+    passwordLower: document.querySelector("#password-lower"),
+    passwordDigits: document.querySelector("#password-digits"),
+    passwordSymbols: document.querySelector("#password-symbols"),
     typeButtons: [...document.querySelectorAll(".type-button")]
   },
   copyText
