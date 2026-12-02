@@ -4,7 +4,6 @@ import { createPopupDOM, scannedFields } from "./fixtures/dom-factory.js";
 import { loadApp, nextTick } from "./helpers/app-loader.js";
 import { click, getResultFieldValues } from "./helpers/interaction.js";
 import { validarCPF } from "../src/scripts/generators.js";
-
 let dom;
 let chromeMock;
 let appUtils;
@@ -56,6 +55,40 @@ describe("popup app - gerador de dados", () => {
     if (hoje.getMonth() + 1 < mes || (hoje.getMonth() + 1 === mes && hoje.getDate() < dia)) idade -= 1;
     expect(idade).toBeGreaterThanOrEqual(60);
     expect(idade).toBeLessThanOrEqual(80);
+  });
+
+  it("respeita sexo, cidade e máscara customizada", () => {
+    click("#generator-tab");
+    click("[data-type='person']");
+    const ufSelect = document.querySelector("#uf-select");
+    ufSelect.value = "SP";
+    ufSelect.dispatchEvent(new Event("change"));
+    document.querySelector("#gender-select").value = "Feminino";
+    document.querySelector("#city-input").value = "Campinas";
+    document.querySelector("#custom-mask").value = "##.##-###";
+    click("#generate-button");
+
+    const labels = [...document.querySelectorAll("#result-fields .field-label")].map((el) => el.textContent);
+    const values = getResultFieldValues();
+    const valueFor = (label) => values[labels.indexOf(label)];
+
+    expect(valueFor("Sexo")).toBe("Feminino");
+    expect(valueFor("Cidade")).toBe("Campinas");
+    expect(valueFor("Valor com máscara")).toMatch(/^\d{2}\.\d{2}-\d{3}$/);
+  });
+
+  it("reproduz os mesmos dados com a mesma seed", () => {
+    click("#generator-tab");
+    document.querySelector("#seed-value").value = "qa-2026";
+    click("#generate-button");
+    const primeira = getResultFieldValues();
+
+    click("#generate-button");
+    expect(getResultFieldValues()).toEqual(primeira);
+
+    document.querySelector("#seed-value").value = "outra-seed";
+    click("#generate-button");
+    expect(getResultFieldValues()).not.toEqual(primeira);
   });
 
   it("registra o histórico e restaura uma geração anterior", () => {

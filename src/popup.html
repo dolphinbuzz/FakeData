@@ -178,6 +178,16 @@
             <option value="45-59">45 a 59 anos</option>
             <option value="60-80">60 a 80 anos</option>
           </select>
+          <label class="options-label" for="gender-select">Sexo</label>
+          <select id="gender-select" class="option-select">
+            <option value="">Aleatório</option>
+            <option value="Feminino">Feminino</option>
+            <option value="Masculino">Masculino</option>
+          </select>
+          <label class="options-label" for="city-input">Cidade específica</label>
+          <input id="city-input" class="option-select" type="text" placeholder="Opcional (ex.: Campinas)" autocomplete="off">
+          <label class="options-label" for="custom-mask">Máscara customizada</label>
+          <input id="custom-mask" class="option-select" type="text" value="###.###.###-##" autocomplete="off">
           <label class="options-label" for="pix-type">Tipo de chave Pix</label>
           <select id="pix-type" class="option-select">
             <option value="aleatoria">Aleatória</option>
@@ -237,6 +247,10 @@
         <div class="batch-controls">
           <label for="batch-size">Quantidade de registros (1–100)</label>
           <input id="batch-size" type="number" min="1" max="100" step="1" value="1" inputmode="numeric">
+        </div>
+        <div class="batch-controls">
+          <label for="seed-value">Seed (vazio = aleatório)</label>
+          <input id="seed-value" type="text" placeholder="ex.: qa-2026" autocomplete="off">
         </div>
       </section>
 

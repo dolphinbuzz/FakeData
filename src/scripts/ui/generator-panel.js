@@ -3,6 +3,7 @@ import { DDDS, ESTADOS } from "../data/estados.js";
 import { escapeHtml } from "../domain/html-utils.js";
 import { parseBatchSize, serializeRecordsAsCsv, serializeRecordsAsJson, serializeRecordsAsSql, serializeRecordsAsXml } from "../domain/batch-export.js";
 import { formatHistoryLabel, getHistoryEntry, pushHistory } from "../domain/generation-history.js";
+import { withSeed } from "../domain/random-source.js";
 import { resolveFieldValue } from "../domain/field-value.js";
 import { resolveVehicleContext } from "../domain/vehicle-context.js";
 
@@ -32,6 +33,10 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     cnpjAlphanumeric,
     renavamFormatted,
     ageRange,
+    genderSelect,
+    cityInput,
+    customMask,
+    seedValue,
     pixType,
     passwordLength,
     passwordUpper,
@@ -49,6 +54,9 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     getCnpjAlphanumeric: () => cnpjAlphanumeric ? cnpjAlphanumeric.checked : false,
     getRenavamFormatted: () => renavamFormatted ? renavamFormatted.checked : false,
     getVehicleCatalog: () => state.vehicleCatalog,
+    getGender: () => (genderSelect ? genderSelect.value : ""),
+    getCity: () => (cityInput ? cityInput.value : ""),
+    getCustomMask: () => (customMask && customMask.value ? customMask.value : "###.###.###-##"),
     getAgeRange: () => parseAgeRange(ageRange ? ageRange.value : "all"),
     getPixType: () => pixType ? pixType.value : "aleatoria",
     getPasswordRules: () => ({
@@ -161,10 +169,11 @@ export function initGeneratorPanel({ state, refs, copyText }) {
       if (batchStatus) batchStatus.textContent = error.message;
       return;
     }
-    currentBatch = Array.from({ length: count }, () => {
+    const seed = seedValue ? seedValue.value : "";
+    currentBatch = withSeed(seed, () => Array.from({ length: count }, () => {
       const context = definition.context ? definition.context() : {};
       return Object.fromEntries(definition.fields.map(([label, create]) => [label, create(context)]));
-    });
+    }));
     setBatchActionsEnabled(true);
     state.currentResult = currentBatch[0];
 

@@ -286,6 +286,7 @@ describe("pessoa física - contexto e opções", () => {
       cardExpiry: /^\d{2}\/\d{2}$/,
       cardCvv: /^\d{3,4}$/,
       password: /^.{12}$/,
+      maskedValue: /^\d{3}\.\d{3}\.\d{3}-\d{2}$/,
       uuid: /^[0-9a-f-]{36}$/,
       ip: /^(\d{1,3}\.){3}\d{1,3}$/,
       mac: /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/,

@@ -10,6 +10,7 @@ import {
 } from "./data/company-data.js";
 import { pickModelYear, pickVehicle } from "./data/vehicle-catalog.js";
 import { random } from "./domain/random-source.js";
+import { generateMaskedValue } from "./domain/mask.js";
 
 const DEFAULT_PROVIDERS = ["gmail.com", "outlook.com", "hotmail.com", "yahoo.com", "icloud.com"];
 const VIN_ALPHABET = "ABCDEFGHJKLMNPRSTUVWXYZ0123456789";
@@ -697,6 +698,10 @@ export function gerarUserAgent() {
   return pick(USER_AGENTS);
 }
 
+export function gerarValorMascarado(mask) {
+  return generateMaskedValue(mask, random);
+}
+
 export function gerarNomeUsuario(nome, sobrenome) {
   const primeiro = normalizar(String(nome || "user").split(" ")[0]).replace(/[^a-z0-9]/g, "");
   const ultimo = normalizar(String(sobrenome || "teste").split(" ")[0]).replace(/[^a-z0-9]/g, "");
@@ -744,7 +749,8 @@ export function createGeneratorData({
   getAgeRange = () => ({ minAge: 18, maxAge: 80 }),
   getCity = () => "",
   getPixType = () => "aleatoria",
-  getPasswordRules = () => ({ length: 12, upper: true, lower: true, digits: true, symbols: true })
+  getPasswordRules = () => ({ length: 12, upper: true, lower: true, digits: true, symbols: true }),
+  getCustomMask = () => "###.###.###-##"
 } = {}) {
   function personContext() {
     const nome = pick(PERSON_FIRST_NAMES);
@@ -819,6 +825,7 @@ export function createGeneratorData({
         ["Token JWT", () => gerarTokenJwt()],
         ["API key", () => gerarApiKey()],
         ["User agent", () => gerarUserAgent()],
+        ["Valor com máscara", () => gerarValorMascarado(getCustomMask())],
         ["UUID", () => gerarUuid()],
         ["IP", () => gerarIp("ipv4")],
         ["MAC", () => gerarMacAddress()],
@@ -987,6 +994,7 @@ export function generateMappedValue(type, context, inputType = "", options = {})
     jwt: gerarTokenJwt(),
     apiKey: gerarApiKey(),
     userAgent: gerarUserAgent(),
+    maskedValue: gerarValorMascarado(options.getCustomMask ? options.getCustomMask() : "###.###.###-##"),
     uuid: gerarUuid(),
     ip: gerarIp("ipv4"),
     mac: gerarMacAddress(),

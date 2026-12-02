@@ -75,6 +75,7 @@ export const MAPPING_TYPES = [
   ["jwt", "Token JWT"],
   ["apiKey", "API key"],
   ["userAgent", "User agent"],
+  ["maskedValue", "Valor com máscara"],
   ["uuid", "UUID / GUID"],
   ["ip", "Endereço IP"],
   ["mac", "MAC address"],

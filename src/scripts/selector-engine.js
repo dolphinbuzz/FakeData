@@ -128,6 +128,7 @@ const INFERENCE_RULES = [
   inferenceRule("jwt", ["token jwt", "jwt", "bearer token", "access token"]),
   inferenceRule("apiKey", ["api key", "apikey", "chave de api", "api secret"]),
   inferenceRule("userAgent", ["user agent", "useragent", "navegador", "browser"]),
+  inferenceRule("maskedValue", ["valor com mascara", "valor mascarado", "mascara customizada", "custom mask", "masked value"]),
   inferenceRule("uuid", ["uuid", "guid"]),
   inferenceRule("ip", ["endereco ip", "ipv4", "ipv6", "ip"]),
   inferenceRule("mac", ["mac address", "endereco mac", "mac"]),
