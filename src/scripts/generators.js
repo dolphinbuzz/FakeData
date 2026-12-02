@@ -4,6 +4,10 @@ import {
   NACIONALIDADES, PIX_CHAVE_ALEATORIA_ALPHABET, PIX_TIPOS,
   TIPOS_SANGUINEOS, TITULO_UF_CODES, USER_AGENTS
 } from "./data/person-data.js";
+import {
+  CNAES, FUNCIONARIOS_POR_PORTE, NOME_FANTASIA_SUFIXOS,
+  PORTES_EMPRESA, REGIMES_TRIBUTARIOS, STATUS_CADASTRAL
+} from "./data/company-data.js";
 import { pickModelYear, pickVehicle } from "./data/vehicle-catalog.js";
 import { random } from "./domain/random-source.js";
 
@@ -96,8 +100,8 @@ export function normalizar(texto) {
 }
 
 export function gerarEmailPessoa(nome, sobrenome) {
-  const primeiroNome = normalizar(nome.split(" ")[0]);
-  const sobrenomeNorm = normalizar(sobrenome).replace(/\s+/g, ".");
+  const primeiroNome = normalizar(String(nome || "contato").split(" ")[0]);
+  const sobrenomeNorm = normalizar(String(sobrenome || "teste")).replace(/\s+/g, ".");
   return `${primeiroNome}.${sobrenomeNorm}${randomInt(1, 999)}@${pick(DEFAULT_PROVIDERS)}`;
 }
 
@@ -620,6 +624,58 @@ export function cnpjInvalido(formatado = true) {
   return formatado ? valor.replace(/(.{2})(.{3})(.{3})(.{4})(.{2})/, "$1.$2.$3/$4-$5") : valor;
 }
 
+export function gerarNomeFantasia(nome) {
+  const base = String(nome || pick(["Horizonte", "Norte", "Ponto", "Viva", "Nexo", "Aurora"])).trim();
+  return `${base} ${pick(NOME_FANTASIA_SUFIXOS)}`;
+}
+
+export function gerarCnae() {
+  const cnae = pick(CNAES);
+  return `${cnae.codigo} - ${cnae.descricao}`;
+}
+
+export function gerarRegimeTributario() {
+  return pick(REGIMES_TRIBUTARIOS);
+}
+
+export function gerarPorte() {
+  return pick(PORTES_EMPRESA);
+}
+
+export function gerarCapitalSocial() {
+  return `R$ ${randomInt(10000, 5000000).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+export function gerarNumeroFuncionarios(porte) {
+  const faixa = FUNCIONARIOS_POR_PORTE[porte] || FUNCIONARIOS_POR_PORTE.ME;
+  return String(randomInt(faixa[0], faixa[1]));
+}
+
+export function gerarInscricaoMunicipal() {
+  return `${digits(7)}-${digits(1)}`;
+}
+
+export function gerarAlvaraFuncionamento() {
+  return `ALV-${randomInt(2000, new Date().getFullYear())}-${digits(6)}`;
+}
+
+export function gerarStatusCadastral() {
+  return pick(STATUS_CADASTRAL);
+}
+
+export function gerarSocios() {
+  const quantidade = randomInt(1, 3);
+  const nomes = Array.from({ length: quantidade }, () => gerarNomeFiliacao());
+  let restante = 100;
+  return nomes.map((nome, index) => {
+    const participacao = index === nomes.length - 1
+      ? restante
+      : randomInt(1, restante - (nomes.length - index - 1));
+    restante -= participacao;
+    return { nome, participacao };
+  });
+}
+
 export function gerarTokenJwt() {
   const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const header = encode({ alg: "HS256", typ: "JWT" });
@@ -814,11 +870,24 @@ export function createGeneratorData({
         const nome = pick(["Horizonte", "Norte", "Ponto", "Viva", "Nexo", "Aurora", "Integra", "Prisma", "Conecta", "Aliança", "Pleno", "Vértice", "Origem", "Soma", "Mosaico"]);
         const segmento = pick(COMPANY_SEGMENTS);
         const estado = getState();
+        const porte = gerarPorte();
+        const socios = gerarSocios();
         return {
           nome, segmento, estado, cidade: pick(estado.cidades),
           endereco: pick(["Rua das Flores", "Avenida Brasil", "Rua das Acácias", "Avenida Central", "Rua do Comércio"]),
           numero: String(randomInt(10, 1999)), bairro: pick(["Centro", "Jardim América", "Vila Nova", "Bela Vista", "Jardim Paulista"]),
-          cep: `${digits(5)}-${digits(3)}`
+          cep: `${digits(5)}-${digits(3)}`,
+          nomeFantasia: gerarNomeFantasia(nome),
+          cnae: gerarCnae(),
+          regimeTributario: gerarRegimeTributario(),
+          porte,
+          capitalSocial: gerarCapitalSocial(),
+          funcionarios: gerarNumeroFuncionarios(porte),
+          inscricaoMunicipal: gerarInscricaoMunicipal(),
+          alvara: gerarAlvaraFuncionamento(),
+          statusCadastral: gerarStatusCadastral(),
+          socios,
+          responsavelLegal: socios[0].nome
         };
       },
       fields: [
@@ -829,7 +898,19 @@ export function createGeneratorData({
         ["Telefone", (ctx) => gerarTelefoneFixo(ctx.estado, ddds)], ["Segmento", (ctx) => ctx.segmento],
         ["CEP", (ctx) => ctx.cep], ["Endereço", (ctx) => ctx.endereco], ["Número", (ctx) => ctx.numero],
         ["Bairro", (ctx) => ctx.bairro], ["Cidade", (ctx) => ctx.cidade],
-        ["Estado", (ctx) => `${ctx.estado.sigla} - ${ctx.estado.nome}`]
+        ["Estado", (ctx) => `${ctx.estado.sigla} - ${ctx.estado.nome}`],
+        ["Nome fantasia", (ctx) => ctx.nomeFantasia],
+        ["CNAE", (ctx) => ctx.cnae],
+        ["Regime tributário", (ctx) => ctx.regimeTributario],
+        ["Porte", (ctx) => ctx.porte],
+        ["Capital social", (ctx) => ctx.capitalSocial],
+        ["Funcionários", (ctx) => ctx.funcionarios],
+        ["Inscrição municipal", (ctx) => ctx.inscricaoMunicipal],
+        ["Alvará de funcionamento", (ctx) => ctx.alvara],
+        ["Status cadastral", (ctx) => ctx.statusCadastral],
+        ["Sócios", (ctx) => ctx.socios.map((socio) => `${socio.nome} (${socio.participacao}%)`).join("; ")],
+        ["Responsável legal", (ctx) => ctx.responsavelLegal],
+        ["CNPJ inválido", () => cnpjInvalido(getCnpjFormatted())]
       ]
     }
   };
@@ -839,7 +920,11 @@ export function generateMappedValue(type, context, inputType = "", options = {})
   if (inputType === "checkbox") return random() >= 0.35;
   if (inputType === "radio") return true;
   const data = createGeneratorData(options);
-  const resolvedContext = context || data.person.context();
+  // Contextos de empresa/veículo não têm todos os campos de pessoa; completa
+  // apenas o que falta para os tipos mapeáveis continuarem disponíveis.
+  const resolvedContext = context
+    ? { ...data.person.context(), ...context }
+    : data.person.context();
   const vehicle = options.vehicleContext ||
     pickVehicle(options.getVehicleCatalog ? options.getVehicleCatalog() : [], pick);
   const ano = vehicle.ano ?? pickModelYear(vehicle.marca, vehicle.modelo, pick);
@@ -900,6 +985,21 @@ export function generateMappedValue(type, context, inputType = "", options = {})
     longitude: coordenadas.longitude,
     invalidCpf: cpfInvalido(options.getCpfFormatted ? options.getCpfFormatted() : true),
     company: `${pick(["Horizonte", "Norte", "Ponto", "Viva", "Nexo", "Aurora", "Integra", "Prisma", "Conecta", "Aliança", "Pleno", "Vértice"])} Tecnologia Ltda.`,
+    tradeName: gerarNomeFantasia(resolvedContext.nome),
+    cnae: gerarCnae(),
+    taxRegime: gerarRegimeTributario(),
+    companySize: gerarPorte(),
+    shareCapital: gerarCapitalSocial(),
+    employeeCount: (() => {
+      const porte = gerarPorte();
+      return gerarNumeroFuncionarios(porte);
+    })(),
+    municipalRegistration: gerarInscricaoMunicipal(),
+    businessLicense: gerarAlvaraFuncionamento(),
+    registrationStatus: gerarStatusCadastral(),
+    partners: gerarSocios().map((socio) => `${socio.nome} (${socio.participacao}%)`).join("; "),
+    legalRepresentative: gerarSocios()[0].nome,
+    invalidCnpj: cnpjInvalido(options.getCnpjFormatted ? options.getCnpjFormatted() : true),
     cnpj: cnpj(options.getCnpjFormatted ? options.getCnpjFormatted() : true, options.getCnpjAlphanumeric ? options.getCnpjAlphanumeric() : false),
     brand: vehicle.marca, model: vehicle.modelo, year,
     fuel: gerarCombustivel(vehicle),

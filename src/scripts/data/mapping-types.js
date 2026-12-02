@@ -77,6 +77,18 @@ export const MAPPING_TYPES = [
   ["latitude", "Latitude"],
   ["longitude", "Longitude"],
   ["invalidCpf", "CPF inválido"],
+  ["tradeName", "Nome fantasia"],
+  ["cnae", "CNAE"],
+  ["taxRegime", "Regime tributário"],
+  ["companySize", "Porte da empresa"],
+  ["shareCapital", "Capital social"],
+  ["employeeCount", "Número de funcionários"],
+  ["municipalRegistration", "Inscrição municipal"],
+  ["businessLicense", "Alvará de funcionamento"],
+  ["registrationStatus", "Status cadastral"],
+  ["partners", "Sócios"],
+  ["legalRepresentative", "Responsável legal"],
+  ["invalidCnpj", "CNPJ inválido"],
   ["text", "Texto"]
 ].sort(([, firstLabel], [, secondLabel]) => collator.compare(firstLabel, secondLabel));
 

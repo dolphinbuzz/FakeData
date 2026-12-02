@@ -212,7 +212,19 @@ describe("geradores", () => {
       "Número",
       "Bairro",
       "Cidade",
-      "Estado"
+      "Estado",
+      "Nome fantasia",
+      "CNAE",
+      "Regime tributário",
+      "Porte",
+      "Capital social",
+      "Funcionários",
+      "Inscrição municipal",
+      "Alvará de funcionamento",
+      "Status cadastral",
+      "Sócios",
+      "Responsável legal",
+      "CNPJ inválido"
     ]);
   });
 
@@ -291,7 +303,19 @@ describe("geradores", () => {
       "Primeiro licenciamento": "firstLicenseDate",
       IPVA: "ipva",
       DPVAT: "dpvat",
-      Seguro: "insurance"
+      Seguro: "insurance",
+      "Nome fantasia": "tradeName",
+      CNAE: "cnae",
+      "Regime tributário": "taxRegime",
+      Porte: "companySize",
+      "Capital social": "shareCapital",
+      Funcionários: "employeeCount",
+      "Inscrição municipal": "municipalRegistration",
+      "Alvará de funcionamento": "businessLicense",
+      "Status cadastral": "registrationStatus",
+      Sócios: "partners",
+      "Responsável legal": "legalRepresentative",
+      "CNPJ inválido": "invalidCnpj"
     };
     const data = createGeneratorData();
 
