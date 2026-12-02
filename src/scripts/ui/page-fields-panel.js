@@ -1,6 +1,7 @@
 // Painel de campos da página: escaneamento, renderização, ações por campo,
 // marcação, preenchimento e limpeza. Extraído do `app.js` na Fase 2.
 import { filterMappingTypes, MAPPING_TYPES } from "../data/mapping-types.js";
+import { buildTemplateFields, FORM_TEMPLATES } from "../data/form-templates.js";
 import { ACTIONS } from "../messages.js";
 import { escapeHtml } from "../domain/html-utils.js";
 import { mergeScannedFields } from "../domain/field-merge.js";
@@ -38,6 +39,8 @@ export function initPageFieldsPanel({
     scanFieldsButton,
     emptyStateScanButton,
     addSelectorButton,
+    formTemplateSelect,
+    applyTemplateButton,
     markAllButton,
     saveMappingsButton,
     fillAllButton,
@@ -234,7 +237,7 @@ export function initPageFieldsPanel({
             <span class="page-field-label" title="${escapeHtml(field.label)}">${escapeHtml(field.label)}</span>
             <input class="page-field-label-editor" type="text" aria-label="Nome do campo mapeado" value="${escapeHtml(field.label)}" hidden>
             <button type="button" class="page-field-edit-label" title="Editar nome do campo" aria-label="Editar nome do campo">✎</button>
-            ${field.selectorStatus !== "stable" || field.selectorSuggestion ? `<span class="field-warning" title="${escapeHtml(field.selectorSuggestion || "Este campo possui um problema no mapeamento.")}" aria-label="${escapeHtml(field.selectorSuggestion || "Este campo possui um problema no mapeamento.")}">!</span>` : ""}
+            ${field.selector && (field.selectorStatus !== "stable" || field.selectorSuggestion) ? `<span class="field-warning" title="${escapeHtml(field.selectorSuggestion || "Este campo possui um problema no mapeamento.")}" aria-label="${escapeHtml(field.selectorSuggestion || "Este campo possui um problema no mapeamento.")}">!</span>` : ""}
             <span class="muted">${escapeHtml(field.inputType || field.tagName)}</span>
           </div>
           <div class="page-field-type-control">
@@ -537,6 +540,35 @@ export function initPageFieldsPanel({
       })),
       visible: state.floatingControlsVisible
     }, () => {});
+  }
+
+  if (formTemplateSelect) {
+    formTemplateSelect.innerHTML = FORM_TEMPLATES
+      .map((template) => `<option value="${escapeHtml(template.id)}">${escapeHtml(template.label)}</option>`)
+      .join("");
+  }
+
+  if (applyTemplateButton) {
+    applyTemplateButton.addEventListener("click", () => {
+      const templateId = formTemplateSelect ? formTemplateSelect.value : "";
+      let fields;
+      try {
+        fields = buildTemplateFields(templateId);
+      } catch (error) {
+        if (pageFieldsStatus) pageFieldsStatus.textContent = "Selecione um template válido.";
+        return;
+      }
+      const existentes = new Set(state.pageFields.map((field) => `${field.label}::${field.dataType}`));
+      const novos = fields.filter((field) => !existentes.has(`${field.label}::${field.dataType}`));
+      state.pageFields = state.pageFields.concat(novos);
+      renderPageFields();
+      updateMarkAllButton();
+      if (pageFieldsStatus) {
+        pageFieldsStatus.textContent = novos.length
+          ? `Template aplicado: ${novos.length} campo(s) adicionado(s). Informe os seletores reais.`
+          : "Todos os campos do template já estão mapeados.";
+      }
+    });
   }
 
   function addNewSelector() {

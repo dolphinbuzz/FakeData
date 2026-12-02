@@ -594,6 +594,12 @@ h2 {
   margin-top: 12px;
 }
 
+.template-controls {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+
 .saved-mappings-label {
   color: var(--muted);
   font-size: 11px;

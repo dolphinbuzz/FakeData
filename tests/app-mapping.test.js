@@ -163,6 +163,42 @@ describe("popup app - mapeamento de campos", () => {
     expect(["Ka", "Ranger"]).toContain(values[1]);
   });
 
+  it("aplica templates de formulário sem duplicar campos", () => {
+    const select = document.querySelector("#form-template-select");
+    const labelsBefore = [...document.querySelectorAll(".page-field-label")].map((el) => el.textContent);
+
+    select.value = "checkout";
+    click("#apply-template-button");
+
+    const labels = [...document.querySelectorAll(".page-field-label")].map((el) => el.textContent);
+    const adicionados = labels.slice(labelsBefore.length);
+    expect(adicionados).toContain("Número do cartão");
+    expect(adicionados).toContain("CVV");
+    expect(document.querySelector("#page-fields-status").textContent).toContain("campo(s) adicionado(s)");
+
+    click("#apply-template-button");
+    expect([...document.querySelectorAll(".page-field-label")]).toHaveLength(labels.length);
+    expect(document.querySelector("#page-fields-status").textContent).toContain("já estão mapeados");
+  });
+
+  it("mantém coerência entre UF, cidade e DDD do telefone", () => {
+    const ufSelect = document.querySelector("#uf-select");
+    ufSelect.value = "SP";
+    ufSelect.dispatchEvent(new Event("change"));
+
+    for (let i = 0; i < 5; i++) {
+      click("#generate-button");
+      const values = Object.fromEntries(
+        [...document.querySelectorAll("#result-fields .result-field")].map((row) => [
+          row.querySelector(".field-label").textContent,
+          row.querySelector(".field-value").textContent
+        ])
+      );
+      expect(["São Paulo", "Campinas", "Santos", "Ribeirão Preto"]).toContain(values.Cidade);
+      expect(values.Telefone).toMatch(/^\(1[1-9]\) 9\d{4}-\d{4}$/);
+    }
+  });
+
   it("respeita a UF selecionada", async () => {
     const ufSelect = document.querySelector("#uf-select");
     ufSelect.value = "SP";
