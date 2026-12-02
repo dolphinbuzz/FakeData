@@ -14,6 +14,7 @@ import {
   gerarDataAdmissao,
   gerarDataNascimento,
   gerarDadosBancarios,
+  gerarEmailPessoa,
   gerarIp,
   gerarMacAddress,
   gerarNacionalidade,
@@ -125,6 +126,8 @@ describe("pessoa física - geradores", () => {
     expect(parseAgeRange("18-24")).toEqual({ minAge: 18, maxAge: 24 });
     expect(parseAgeRange("todas")).toEqual({ minAge: 18, maxAge: 80 });
     expect(parseAgeRange("inválido")).toEqual({ minAge: 18, maxAge: 80 });
+    expect(parseAgeRange({ minAge: 20, maxAge: 30 })).toEqual({ minAge: 20, maxAge: 30 });
+    expect(parseAgeRange({ minAge: "x", maxAge: 30 })).toEqual({ minAge: 18, maxAge: 80 });
   });
 
   it("gera dados bancários coerentes e saldo formatado", () => {
@@ -225,6 +228,61 @@ describe("pessoa física - contexto e opções", () => {
     expect(values.Senha).toMatch(/^[a-z]{6}$/);
   });
 
+  it("normaliza o sexo informado e sorteia quando o valor é inválido", () => {
+    const sexoPara = (getGender) => createGeneratorData({ getGender }).person.context().sexo;
+
+    expect(sexoPara(() => "Masculino")).toBe("Masculino");
+    expect(sexoPara(() => "m")).toBe("Masculino");
+    expect(sexoPara(() => "male")).toBe("Masculino");
+    expect(sexoPara(() => "female")).toBe("Feminino");
+    expect(["Feminino", "Masculino"]).toContain(sexoPara(() => "outro"));
+    expect(["Feminino", "Masculino"]).toContain(sexoPara(() => ""));
+  });
+
+  it("respeita cidade informada mesmo fora da lista do estado", () => {
+    const comCidade = (getCity) => createGeneratorData({
+      getState: () => ({ sigla: "SP", nome: "São Paulo", cidades: ["Campinas"], ddds: ["11"] }),
+      getCity
+    }).person.context().cidade;
+
+    expect(comCidade(() => "campinas")).toBe("Campinas");
+    expect(comCidade(() => "Santos")).toBe("Santos");
+  });
+
+  it("preenche valores derivados quando o contexto parcial não os informa", () => {
+    const data = createGeneratorData();
+    const ctx = {
+      nome: "Ana",
+      sobrenome: "Silva",
+      estado: { sigla: "SP", nome: "São Paulo", cidades: ["São Paulo"], ddds: ["11"] },
+      mae: "Maria",
+      pai: "José",
+      cep: "00000-000",
+      endereco: "Rua X",
+      numero: "1",
+      bairro: "Centro",
+      cidade: "São Paulo",
+      dataNascimento: "01/01/1990",
+      usuario: ""
+    };
+    const values = Object.fromEntries(data.person.fields.map(([label, create]) => [label, create(ctx)]));
+
+    expect(values.CNH).toMatch(/^\d{11}$/);
+    expect(values.Banco).toEqual(expect.any(String));
+    expect(values["Cartão (teste)"]).toMatch(/^\d{4} /);
+    expect(values.Usuário).toMatch(/^[a-z]+\.[a-z]+\d{1,3}$/);
+    expect(values.Latitude).toMatch(/^-?\d+\.\d{6}$/);
+  });
+
+  it("aplica valores padrão em geradores com entradas vazias", () => {
+    expect(gerarEmailPessoa()).toMatch(/^contato\.teste\d+@/);
+    expect(gerarSegundoEmail()).toMatch(/^contato\d+\.teste@/);
+    expect(gerarNaturalidade()).toMatch(/ - [A-Z]{2}$/);
+    expect(gerarTituloEleitor()).toMatch(/^\d{4} \d{4} \d{4}$/);
+    expect(parseAgeRange(undefined)).toEqual({ minAge: 18, maxAge: 80 });
+    expect(gerarSenha({ length: "inválido" })).toHaveLength(12);
+  });
+
   it("mantém CNH, banco, cartão e coordenadas coerentes entre campos", () => {
     const ctx = contexto();
     const data = createGeneratorData();
@@ -299,6 +357,8 @@ describe("pessoa física - contexto e opções", () => {
       expect(String(generateMappedValue(type, ctx))).toMatch(pattern);
     });
     expect(validarCPF(generateMappedValue("invalidCpf", ctx))).toBe(false);
+    expect(generateMappedValue("maskedValue", ctx, "", { getCustomMask: () => "##-##" }))
+      .toMatch(/^\d{2}-\d{2}$/);
   });
 
   it("reproduz exatamente os mesmos dados com a mesma seed", () => {
