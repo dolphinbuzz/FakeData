@@ -81,10 +81,12 @@ describe("popup app - gerador de dados", () => {
     expect(document.querySelector("#batch-status").textContent).toContain("entre 1 e 100");
     expect(document.querySelector("#export-json-button").disabled).toBe(true);
     expect(document.querySelector("#export-csv-button").disabled).toBe(true);
+    expect(document.querySelector("#export-sql-button").disabled).toBe(true);
+    expect(document.querySelector("#export-xml-button").disabled).toBe(true);
     expect(document.querySelector("#copy-json-button").disabled).toBe(true);
   });
 
-  it("exporta o lote atual como arquivos JSON e CSV", () => {
+  it("exporta o lote atual como arquivos JSON, CSV, SQL e XML", () => {
     const originalCreateObjectURL = URL.createObjectURL;
     const originalRevokeObjectURL = URL.revokeObjectURL;
     const createObjectURL = vi.fn(() => "blob:fakedata-test");
@@ -107,11 +109,20 @@ describe("popup app - gerador de dados", () => {
       click("#generate-button");
       click("#export-json-button");
       click("#export-csv-button");
+      click("#export-sql-button");
+      click("#export-xml-button");
 
-      expect(createObjectURL).toHaveBeenCalledTimes(2);
+      expect(createObjectURL).toHaveBeenCalledTimes(4);
       expect(createObjectURL.mock.calls[0][0].type).toContain("application/json");
       expect(createObjectURL.mock.calls[1][0].type).toContain("text/csv");
-      expect(downloads).toEqual(["fakedata-person-2.json", "fakedata-person-2.csv"]);
+      expect(createObjectURL.mock.calls[2][0].type).toContain("application/sql");
+      expect(createObjectURL.mock.calls[3][0].type).toContain("application/xml");
+      expect(downloads).toEqual([
+        "fakedata-person-2.json",
+        "fakedata-person-2.csv",
+        "fakedata-person-2.sql",
+        "fakedata-person-2.xml"
+      ]);
     } finally {
       createElementSpy.mockRestore();
       if (originalCreateObjectURL) {

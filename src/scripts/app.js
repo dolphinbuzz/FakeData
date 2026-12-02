@@ -53,6 +53,8 @@ const generatorPanel = initGeneratorPanel({
     batchStatus: document.querySelector("#batch-status"),
     exportJsonButton: document.querySelector("#export-json-button"),
     exportCsvButton: document.querySelector("#export-csv-button"),
+    exportSqlButton: document.querySelector("#export-sql-button"),
+    exportXmlButton: document.querySelector("#export-xml-button"),
     personOptions: document.querySelector("#person-options"),
     companyOptions: document.querySelector("#company-options"),
     vehicleOptions: document.querySelector("#vehicle-options"),

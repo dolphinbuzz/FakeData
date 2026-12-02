@@ -38,3 +38,55 @@ export function serializeRecordsAsCsv(records) {
   }));
   return `\uFEFF${[headers, ...rows].map((row) => row.map(quoteCsvCell).join(",")).join("\r\n")}`;
 }
+
+function normalizeTableName(table) {
+  const texto = String(table || "fakedata").trim();
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(texto)) {
+    throw new RangeError("Informe um nome de tabela SQL válido.");
+  }
+  return texto;
+}
+
+function quoteSqlValue(value) {
+  if (value == null) return "NULL";
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
+  return `'${String(value).replace(/'/g, "''")}'`;
+}
+
+function quoteSqlIdentifier(name) {
+  return `"${String(name).replace(/"/g, '""')}"`;
+}
+
+export function serializeRecordsAsSql(records, { table = "fakedata" } = {}) {
+  assertRecords(records);
+  const nomeTabela = normalizeTableName(table);
+  const headers = Object.keys(records[0]);
+  const colunas = headers.map(quoteSqlIdentifier).join(", ");
+  return records
+    .map((record) => {
+      const valores = headers.map((header) => quoteSqlValue(record[header])).join(", ");
+      return `INSERT INTO ${nomeTabela} (${colunas}) VALUES (${valores});`;
+    })
+    .join("\n");
+}
+
+function escapeXml(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+export function serializeRecordsAsXml(records) {
+  assertRecords(records);
+  const linhas = records.map((record) => {
+    const campos = Object.entries(record).map(([key, value]) =>
+      `    <campo nome="${escapeXml(key)}">${value == null ? "" : escapeXml(value)}</campo>`
+    );
+    return `  <registro>\n${campos.join("\n")}\n  </registro>`;
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<registros>\n${linhas.join("\n")}\n</registros>`;
+}

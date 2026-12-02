@@ -1,7 +1,7 @@
 import { createGeneratorData, generateMappedValue as generateMappedValuePure, parseAgeRange, pick } from "../generators.js";
 import { DDDS, ESTADOS } from "../data/estados.js";
 import { escapeHtml } from "../domain/html-utils.js";
-import { parseBatchSize, serializeRecordsAsCsv, serializeRecordsAsJson } from "../domain/batch-export.js";
+import { parseBatchSize, serializeRecordsAsCsv, serializeRecordsAsJson, serializeRecordsAsSql, serializeRecordsAsXml } from "../domain/batch-export.js";
 import { resolveFieldValue } from "../domain/field-value.js";
 import { resolveVehicleContext } from "../domain/vehicle-context.js";
 
@@ -17,6 +17,8 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     batchStatus,
     exportJsonButton,
     exportCsvButton,
+    exportSqlButton,
+    exportXmlButton,
     personOptions,
     companyOptions,
     vehicleOptions,
@@ -90,6 +92,8 @@ export function initGeneratorPanel({ state, refs, copyText }) {
   ));
   if (exportJsonButton) exportJsonButton.addEventListener("click", () => downloadBatch("json"));
   if (exportCsvButton) exportCsvButton.addEventListener("click", () => downloadBatch("csv"));
+  if (exportSqlButton) exportSqlButton.addEventListener("click", () => downloadBatch("sql"));
+  if (exportXmlButton) exportXmlButton.addEventListener("click", () => downloadBatch("xml"));
 
   function gerarEstadoSelecionado() {
     const selectedUf = ufSelect.value;
@@ -133,7 +137,7 @@ export function initGeneratorPanel({ state, refs, copyText }) {
   }
 
   function setBatchActionsEnabled(enabled) {
-    [copyJsonButton, exportJsonButton, exportCsvButton].forEach((button) => {
+    [copyJsonButton, exportJsonButton, exportCsvButton, exportSqlButton, exportXmlButton].forEach((button) => {
       if (button) button.disabled = !enabled;
     });
   }
@@ -143,17 +147,20 @@ export function initGeneratorPanel({ state, refs, copyText }) {
       if (batchStatus) batchStatus.textContent = "Gere registros válidos antes de exportar.";
       return;
     }
-    const isJson = format === "json";
-    const extension = isJson ? "json" : "csv";
-    const mimeType = isJson ? "application/json;charset=utf-8" : "text/csv;charset=utf-8";
+    const config = {
+      json: { extension: "json", mimeType: "application/json;charset=utf-8", serialize: serializeRecordsAsJson },
+      csv: { extension: "csv", mimeType: "text/csv;charset=utf-8", serialize: serializeRecordsAsCsv },
+      sql: { extension: "sql", mimeType: "application/sql;charset=utf-8", serialize: (records) => serializeRecordsAsSql(records) },
+      xml: { extension: "xml", mimeType: "application/xml;charset=utf-8", serialize: serializeRecordsAsXml }
+    }[format] || {
+      extension: "json", mimeType: "application/json;charset=utf-8", serialize: serializeRecordsAsJson
+    };
     try {
-      const content = isJson
-        ? serializeRecordsAsJson(currentBatch)
-        : serializeRecordsAsCsv(currentBatch);
-      const url = URL.createObjectURL(new Blob([content], { type: mimeType }));
+      const content = config.serialize(currentBatch);
+      const url = URL.createObjectURL(new Blob([content], { type: config.mimeType }));
       const link = document.createElement("a");
       link.href = url;
-      link.download = `fakedata-${state.selectedType}-${currentBatch.length}.${extension}`;
+      link.download = `fakedata-${state.selectedType}-${currentBatch.length}.${config.extension}`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 0);
     } catch (error) {
