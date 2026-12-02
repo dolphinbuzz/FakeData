@@ -182,7 +182,18 @@ describe("geradores", () => {
       "Ano",
       "Renavam",
       "Cor",
-      "UF"
+      "UF",
+      "Combustível",
+      "Câmbio",
+      "Portas",
+      "Motorização",
+      "Quilometragem",
+      "Valor FIPE",
+      "Data de fabricação",
+      "Primeiro licenciamento",
+      "IPVA",
+      "DPVAT",
+      "Seguro"
     ]);
 
     expect(data.company.title).toBe("Empresa gerada");
@@ -269,7 +280,18 @@ describe("geradores", () => {
       MAC: "mac",
       Latitude: "latitude",
       Longitude: "longitude",
-      "CPF inválido": "invalidCpf"
+      "CPF inválido": "invalidCpf",
+      "Combustível": "fuel",
+      "Câmbio": "transmission",
+      Portas: "doors",
+      "Motorização": "engine",
+      Quilometragem: "mileage",
+      "Valor FIPE": "fipeValue",
+      "Data de fabricação": "manufactureDate",
+      "Primeiro licenciamento": "firstLicenseDate",
+      IPVA: "ipva",
+      DPVAT: "dpvat",
+      Seguro: "insurance"
     };
     const data = createGeneratorData();
 

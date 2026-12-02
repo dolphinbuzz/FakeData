@@ -135,6 +135,17 @@ const INFERENCE_RULES = [
   inferenceRule("state", ["state", "estado", "province", "uf"]),
   inferenceRule("address", ["street", "address", "endereco", "endereço", "logradouro", "avenida", "rua"]),
   inferenceRule("number", ["number", "numero", "número", "house"], ["number"]),
+  inferenceRule("fuel", ["combustivel", "fuel", "gasolina", "etanol", "diesel"]),
+  inferenceRule("transmission", ["cambio", "transmissao", "transmission", "gear"]),
+  inferenceRule("doors", ["numero de portas", "portas", "doors"]),
+  inferenceRule("engine", ["motorizacao", "cilindrada", "engine size", "engine"]),
+  inferenceRule("mileage", ["quilometragem", "odometro", "mileage", "km rodados"]),
+  inferenceRule("fipeValue", ["valor fipe", "tabela fipe", "fipe", "valor do veiculo", "vehicle value"]),
+  inferenceRule("manufactureDate", ["data de fabricacao", "fabricacao", "manufacture date", "build date"]),
+  inferenceRule("firstLicenseDate", ["primeiro licenciamento", "licenciamento", "first license", "registration date"]),
+  inferenceRule("ipva", ["ipva"]),
+  inferenceRule("dpvat", ["dpvat", "seguro obrigatorio", "seguro dpvat"]),
+  inferenceRule("insurance", ["seguro", "insurance", "apolice"]),
   inferenceRule("plate", ["plate", "placa", "license plate"]),
   inferenceRule("chassi", ["chassi", "vin", "vehicle identification number"]),
   inferenceRule("brand", ["brand", "marca", "montadora"]),
@@ -159,6 +170,16 @@ const SELECT_INFERENCE_RULES = [
   {
     type: "bloodType",
     matches: (options) => options.filter((option) => /^(a|b|ab|o)[+-]$/.test(option)).length >= 2
+  },
+  {
+    type: "fuel",
+    matches: (options) => options.filter((option) =>
+      ["gasolina", "etanol", "flex", "diesel", "eletrico"].includes(option)).length >= 2
+  },
+  {
+    type: "transmission",
+    matches: (options) => options.filter((option) =>
+      ["manual", "automatico", "cvt"].includes(option)).length >= 2
   },
   {
     type: "gender",

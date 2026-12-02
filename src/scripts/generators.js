@@ -161,6 +161,88 @@ export function gerarAno() {
   return `${fabricacao}/${modelo}`;
 }
 
+const COMBUSTIVEIS = ["Gasolina", "Etanol", "Flex", "Diesel", "Elétrico"];
+const CAMBIOS = ["Manual", "Automático", "CVT"];
+const MOTORIZACOES = ["1.0", "1.3", "1.4", "1.6", "2.0", "2.5", "3.0"];
+const FIPE_BASE = {
+  Toyota: 130000, Volkswagen: 110000, Chevrolet: 100000, Honda: 125000,
+  Fiat: 85000, Hyundai: 95000, Nissan: 105000, Renault: 80000,
+  Ford: 140000, Jeep: 160000, Kia: 150000, BYD: 180000
+};
+
+function ehVeiculoEletrico(veiculo = {}) {
+  const texto = normalizar(`${veiculo.marca || ""} ${veiculo.modelo || ""}`);
+  return texto.includes("byd") || texto.includes("dolphin") || texto.includes("eletrico");
+}
+
+export function gerarCombustivel(veiculo = {}) {
+  if (ehVeiculoEletrico(veiculo)) return "Elétrico";
+  if (/diesel/i.test(String(veiculo.modelo || "")) || /ranger|hilux|amarok/i.test(String(veiculo.modelo || ""))) {
+    return "Diesel";
+  }
+  return pick(COMBUSTIVEIS.filter((item) => item !== "Elétrico"));
+}
+
+export function gerarCambio() {
+  return pick(CAMBIOS);
+}
+
+export function gerarPortas() {
+  return pick([2, 3, 4, 5]);
+}
+
+export function gerarMotorizacao(veiculo = {}) {
+  if (ehVeiculoEletrico(veiculo)) return "Elétrico";
+  if (/ranger|hilux|amarok|compass/i.test(String(veiculo.modelo || ""))) return pick(["2.0", "2.5", "3.0"]);
+  return pick(MOTORIZACOES.slice(0, 5));
+}
+
+export function gerarQuilometragem(ano) {
+  const anoBase = Number.isInteger(Number(ano)) && Number(ano) > 1900 ? Number(ano) : new Date().getFullYear();
+  const idade = Math.max(0, new Date().getFullYear() - anoBase);
+  const quilometragem = idade * randomInt(8000, 20000) + randomInt(0, 5000);
+  return `${quilometragem.toLocaleString("pt-BR")} km`;
+}
+
+export function gerarValorFipe(veiculo = {}) {
+  const base = FIPE_BASE[veiculo.marca] || 90000;
+  const anoBase = Number.isInteger(Number(veiculo.ano)) && Number(veiculo.ano) > 1900
+    ? Number(veiculo.ano)
+    : new Date().getFullYear();
+  const idade = Math.max(0, new Date().getFullYear() - anoBase);
+  const fator = Math.max(0.45, 1 - idade * 0.07);
+  const valor = Math.round((base * fator + randomInt(0, 8000)) / 100) * 100;
+  return `R$ ${valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+export function gerarDataFabricacao(ano) {
+  const anoBase = Number.isInteger(Number(ano)) && Number(ano) > 1900 ? Number(ano) : new Date().getFullYear();
+  return formatarData(new Date(anoBase, randomInt(0, 11), randomInt(1, 28)));
+}
+
+export function gerarDataLicenciamento(ano) {
+  const anoBase = Math.min(
+    new Date().getFullYear(),
+    Number.isInteger(Number(ano)) && Number(ano) > 1900 ? Number(ano) : new Date().getFullYear()
+  );
+  return formatarData(new Date(anoBase, randomInt(0, 11), randomInt(1, 28)));
+}
+
+export function gerarIpva(valorFipe) {
+  const numeros = String(valorFipe || "").replace(/\D/g, "");
+  const base = numeros ? Number(numeros) / 100 : randomInt(30000, 180000);
+  const valor = Math.round(base * 0.04);
+  return `R$ ${valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+export function gerarDpvat() {
+  return `R$ ${randomInt(100, 220).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+export function gerarSeguro() {
+  return `R$ ${randomInt(1200, 6500).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 function vinCheckDigit(value) {
   const total = [...value].reduce((sum, character, index) =>
     sum + VIN_VALUES[character] * VIN_WEIGHTS[index], 0);
@@ -686,14 +768,44 @@ export function createGeneratorData({
     },
     vehicle: {
       title: "Veículo gerado", label: "Veículo",
-      context: () => ({ estado: getState(), ...pickVehicle(getVehicleCatalog(), pick) }),
+      context: () => {
+        const estado = getState();
+        const veiculo = pickVehicle(getVehicleCatalog(), pick);
+        const anoBase = Number.isInteger(veiculo.ano) ? veiculo.ano : new Date().getFullYear();
+        const valorFipe = gerarValorFipe({ ...veiculo, ano: anoBase });
+        return {
+          estado, ...veiculo,
+          combustivel: gerarCombustivel(veiculo),
+          cambio: gerarCambio(),
+          portas: gerarPortas(),
+          motorizacao: gerarMotorizacao(veiculo),
+          quilometragem: gerarQuilometragem(anoBase),
+          valorFipe,
+          fabricacao: gerarDataFabricacao(anoBase),
+          licenciamento: gerarDataLicenciamento(anoBase),
+          ipva: gerarIpva(valorFipe),
+          dpvat: gerarDpvat(),
+          seguro: gerarSeguro()
+        };
+      },
       fields: [
         ["Marca", (ctx) => ctx.marca],
         ["Modelo", (ctx) => ctx.modelo],
         ["Placa", () => gerarPlaca()], ["Chassi", () => gerarChassi()], ["Ano", (ctx) => ctx.ano ? `${ctx.ano}/${ctx.ano + 1}` : gerarAno()],
         ["Renavam", () => gerarRenavam(getRenavamFormatted())],
         ["Cor", () => pick(VEHICLE_COLORS)[0]],
-        ["UF", (ctx) => `${ctx.estado.sigla} - ${ctx.estado.nome}`]
+        ["UF", (ctx) => `${ctx.estado.sigla} - ${ctx.estado.nome}`],
+        ["Combustível", (ctx) => ctx.combustivel],
+        ["Câmbio", (ctx) => ctx.cambio],
+        ["Portas", (ctx) => String(ctx.portas)],
+        ["Motorização", (ctx) => ctx.motorizacao],
+        ["Quilometragem", (ctx) => ctx.quilometragem],
+        ["Valor FIPE", (ctx) => ctx.valorFipe],
+        ["Data de fabricação", (ctx) => ctx.fabricacao],
+        ["Primeiro licenciamento", (ctx) => ctx.licenciamento],
+        ["IPVA", (ctx) => ctx.ipva],
+        ["DPVAT", (ctx) => ctx.dpvat],
+        ["Seguro", (ctx) => ctx.seguro]
       ]
     },
     company: {
@@ -732,6 +844,8 @@ export function generateMappedValue(type, context, inputType = "", options = {})
     pickVehicle(options.getVehicleCatalog ? options.getVehicleCatalog() : [], pick);
   const ano = vehicle.ano ?? pickModelYear(vehicle.marca, vehicle.modelo, pick);
   const year = ano === undefined ? gerarAno() : `${ano}/${ano + 1}`;
+  const vehicleYear = ano === undefined ? new Date().getFullYear() : ano;
+  const fipeValue = gerarValorFipe({ ...vehicle, ano: vehicleYear });
   const [vehicleColor, vehicleColorValue] = pick(VEHICLE_COLORS);
   const cnh = resolvedContext.cnh || gerarCnh();
   const banco = resolvedContext.banco || gerarDadosBancarios();
@@ -788,6 +902,17 @@ export function generateMappedValue(type, context, inputType = "", options = {})
     company: `${pick(["Horizonte", "Norte", "Ponto", "Viva", "Nexo", "Aurora", "Integra", "Prisma", "Conecta", "Aliança", "Pleno", "Vértice"])} Tecnologia Ltda.`,
     cnpj: cnpj(options.getCnpjFormatted ? options.getCnpjFormatted() : true, options.getCnpjAlphanumeric ? options.getCnpjAlphanumeric() : false),
     brand: vehicle.marca, model: vehicle.modelo, year,
+    fuel: gerarCombustivel(vehicle),
+    transmission: gerarCambio(),
+    doors: String(gerarPortas()),
+    engine: gerarMotorizacao(vehicle),
+    mileage: gerarQuilometragem(vehicleYear),
+    fipeValue,
+    manufactureDate: gerarDataFabricacao(vehicleYear),
+    firstLicenseDate: gerarDataLicenciamento(vehicleYear),
+    ipva: gerarIpva(fipeValue),
+    dpvat: gerarDpvat(),
+    insurance: gerarSeguro(),
     plate: gerarPlaca(), chassi: gerarChassi(), renavam: gerarRenavam(false),
     website: gerarSite(pick(["Horizonte", "Norte", "Ponto", "Viva", "Nexo", "Aurora", "Integra", "Prisma"])),
     color: inputType === "color" ? vehicleColorValue : vehicleColor,
