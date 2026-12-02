@@ -51,6 +51,26 @@ describe("dados de acesso / rede - geradores", () => {
     expect(partes[2]).toMatch(/^[A-Za-z0-9_-]{43}$/);
   });
 
+  it("gera JWT e valores mapeados sem depender de Buffer (ambiente do navegador)", () => {
+    const bufferOriginal = globalThis.Buffer;
+    let token;
+    let cpf;
+    try {
+      // O popup e o content script rodam no navegador, onde Buffer não existe.
+      globalThis.Buffer = undefined;
+      token = gerarTokenJwt();
+      cpf = generateMappedValue("cpf", {});
+    } finally {
+      globalThis.Buffer = bufferOriginal;
+    }
+
+    const partes = token.split(".");
+    expect(partes).toHaveLength(3);
+    expect(decodificar(partes[0])).toEqual({ alg: "HS256", typ: "JWT" });
+    expect(decodificar(partes[1]).sub).toMatch(/^[0-9a-f-]{36}$/);
+    expect(cpf).toMatch(/^\d{3}\.\d{3}\.\d{3}-\d{2}$/);
+  });
+
   it("gera API key no formato de ambiente de teste", () => {
     const chave = gerarApiKey();
 

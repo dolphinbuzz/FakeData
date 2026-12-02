@@ -359,17 +359,20 @@ describe("content script", () => {
       action: ACTIONS.FILL_ALL,
       fields: [
         { selector: "#email", value: "depois@example.test" },
-        { selector: "#cpf", value: "12345678900" }
+        { selector: "#cpf", value: "12345678900" },
+        { selector: "#uf", value: "SP" }
       ]
     });
-    expect(preenchido.filled).toBe(2);
+    expect(preenchido.filled).toBe(3);
     expect(document.querySelector("#email").value).toBe("depois@example.test");
+    expect(document.querySelector("#uf").value).toBe("SP");
 
     const desfeito = await sendContentMessage({ action: ACTIONS.UNDO_FILL });
-    expect(desfeito.restored).toBe(2);
+    expect(desfeito.restored).toBe(3);
     expect(desfeito.failed).toEqual([]);
     expect(document.querySelector("#email").value).toBe("antes@example.test");
     expect(document.querySelector("#cpf").value).toBe("00000000000");
+    expect(document.querySelector("#uf").value).toBe("");
 
     expect(await sendContentMessage({ action: ACTIONS.UNDO_FILL })).toMatchObject({
       restored: 0,

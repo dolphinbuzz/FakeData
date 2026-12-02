@@ -141,10 +141,19 @@
   }
 
   function fillSelect(element, value) {
+    const wanted = selectorEngine.normalize(value);
+    // Valor vazio (ex.: desfazer um select que estava no placeholder): as opções
+    // vazias são filtradas para o preenchimento normal, mas precisam ser
+    // restauradas no undo.
+    if (wanted === "") {
+      element.value = "";
+      element.dispatchEvent(new Event("input", { bubbles: true }));
+      element.dispatchEvent(new Event("change", { bubbles: true }));
+      return Promise.resolve(true);
+    }
     return waitForSelectOptions(element).then((options) => {
       if (!options.length) return false;
 
-      const wanted = selectorEngine.normalize(value);
       const matchingOption = options.find((option) =>
         selectorEngine.normalize(option.value) === wanted || selectorEngine.normalize(option.textContent) === wanted ||
         selectorEngine.normalize(option.textContent).includes(wanted) || wanted.includes(selectorEngine.normalize(option.textContent))

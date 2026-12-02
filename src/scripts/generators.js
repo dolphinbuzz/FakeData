@@ -677,10 +677,29 @@ export function gerarSocios() {
   });
 }
 
+const BASE64URL_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+// Base64url sem `Buffer`: o popup e o content script rodam no navegador, onde
+// `Buffer` não existe. Usado pelo JWT, que é montado a partir de JSON UTF-8.
+function base64UrlEncode(value) {
+  const bytes = new TextEncoder().encode(JSON.stringify(value));
+  let encoded = "";
+  for (let index = 0; index < bytes.length; index += 3) {
+    const first = bytes[index];
+    const second = index + 1 < bytes.length ? bytes[index + 1] : 0;
+    const third = index + 2 < bytes.length ? bytes[index + 2] : 0;
+    const chunk = (first << 16) | (second << 8) | third;
+    encoded += BASE64URL_ALPHABET[(chunk >> 18) & 63];
+    encoded += BASE64URL_ALPHABET[(chunk >> 12) & 63];
+    if (index + 1 < bytes.length) encoded += BASE64URL_ALPHABET[(chunk >> 6) & 63];
+    if (index + 2 < bytes.length) encoded += BASE64URL_ALPHABET[chunk & 63];
+  }
+  return encoded;
+}
+
 export function gerarTokenJwt() {
-  const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
-  const header = encode({ alg: "HS256", typ: "JWT" });
-  const payload = encode({
+  const header = base64UrlEncode({ alg: "HS256", typ: "JWT" });
+  const payload = base64UrlEncode({
     sub: gerarUuid(),
     name: pick(PERSON_FIRST_NAMES),
     iat: Math.floor(Date.now() / 1000),
