@@ -375,6 +375,39 @@ describe("popup app - salvamento de mapeamentos", () => {
     }
   });
 
+  it("importa perfis pelo seletor de arquivo, grava no storage e lista no popup", async () => {
+    const arquivo = new File([JSON.stringify({
+      version: 1,
+      profiles: [{
+        id: "importado-1",
+        name: "Perfil importado",
+        pageUrl: "https://sistema.example.test/cadastro",
+        fields: [{ label: "E-mail", selector: "#email", dataType: "email" }]
+      }]
+    })], "perfis.json", { type: "application/json" });
+    const input = document.querySelector("#import-profiles-input");
+    Object.defineProperty(input, "files", { configurable: true, value: [arquivo] });
+
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await vi.waitFor(() => expect(getPageFieldsStatus()).toBe("1 perfil(is) importado(s)."));
+
+    const salvos = chromeMock.__testUtils.getStorageData()["fakedata-field-mappings"]["https://sistema.example.test"].pages;
+    expect(salvos.map((perfil) => perfil.name)).toContain("Perfil importado");
+    const opcoes = [...document.querySelectorAll("#saved-mappings-select option")].map((opcao) => opcao.textContent);
+    expect(opcoes.some((texto) => texto.includes("Perfil importado"))).toBe(true);
+  });
+
+  it("mostra o erro do arquivo inválido no status do popup sem gravar", async () => {
+    const antes = chromeMock.__testUtils.getStorageData()["fakedata-field-mappings"];
+    const input = document.querySelector("#import-profiles-input");
+    Object.defineProperty(input, "files", { configurable: true, value: [new File(["{ quebrado"], "perfis.json")] });
+
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await vi.waitFor(() => expect(getPageFieldsStatus()).toBe("Arquivo de perfis inválido: JSON malformado."));
+
+    expect(chromeMock.__testUtils.getStorageData()["fakedata-field-mappings"]).toEqual(antes);
+  });
+
   it("carrega automaticamente o único perfil da URL e preserva valor fixo", async () => {
     appUtils.cleanup();
     chromeMock = createChromeMock({
