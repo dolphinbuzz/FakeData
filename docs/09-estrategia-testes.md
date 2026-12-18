@@ -325,7 +325,7 @@ Relatório HTML em `reports/mutation/index.html` (ignorado pelo git).
 | Job | Descrição |
 |---|---|
 | **test** | Node 22, `npm ci`, `npm run test:coverage`, upload do coverage |
-| **mutation** | Node 22, `npm ci`, `npm run test:mutation`, upload de `reports/` — executado em push para `main` e `workflow_dispatch` |
+| **mutation** | Node 22, `npm ci`, `npm run test:mutation`, upload de `reports/` — executado semanalmente (domingo 06:00 UTC) e por `workflow_dispatch`; não roda em push nem em PR |
 | **lint** | `npm run lint --if-present` (no-op: não há script lint definido) |
 | **manifest-validation** | `npm run validate-manifest` (script Node + `ajv@8` + schema Chrome) |
 | **version-consistency** | Compara `manifest.json` version vs `package.json` version |
