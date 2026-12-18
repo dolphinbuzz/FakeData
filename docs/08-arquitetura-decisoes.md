@@ -38,7 +38,8 @@ Popup/Side Panel/Tab (extension pages) <---> Content Script (injetado)
 src/scripts/
   app.js              # Composição/bootstrap + ciclo de vida e coordenação global
   content.js          # Content script (IIFE, strict mode) - fila injeção, dispose, guarda vivacidade
-  generators.js       # Pure data generation functions
+  generators.js       # Barrel: reexporta a API pública dos geradores
+  generators/         # Geradores por domínio: core, documents, person, company, vehicle, digital, financial, dataset
   selector-engine.js  # Pure selector logic + DOM scanning + navigation observer (cleanup)
   messages.js         # ACTIONS enum (Object.freeze, 17 actions)
   privacy.js          # Privacy page logic

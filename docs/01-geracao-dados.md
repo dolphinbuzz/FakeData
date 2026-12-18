@@ -85,7 +85,8 @@ generateMappedValue(type, context, inputType, options)
 ```
 
 ## Arquivos Relacionados
-- `src/scripts/generators.js` - Lógica principal (funções puras exportadas)
+- `src/scripts/generators.js` - API pública (barrel)
+- `src/scripts/generators/` - Implementação por domínio (`documents.js` concentra os dígitos verificadores)
 - `src/scripts/data/estados.js` - UFs, cidades, DDDs (27 estados)
 - `src/scripts/data/vehicle-catalog.js` - CRUD catálogo (puro, sem side effects)
 - `src/scripts/data/mapping-types.js` - 33 tipos de mapeamento (MAPPING_TYPES)
