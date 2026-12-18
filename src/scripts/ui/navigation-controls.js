@@ -1,4 +1,4 @@
-export function initNavigationControls({ refs }) {
+export function initNavigationControls({ refs, onSelectorEditionOpen }) {
   const {
     themeToggle,
     openSidepanelButton,
@@ -11,6 +11,8 @@ export function initNavigationControls({ refs }) {
     playgroundMappingTab,
     automaticMappingPanel,
     playgroundMappingPanel,
+    selectorEditionMappingTab,
+    selectorEditionMappingPanel,
     popupHiddenElements,
     shortcuts
   } = refs;
@@ -40,17 +42,22 @@ export function initNavigationControls({ refs }) {
     mappingPanel.hidden = isGenerator;
   }
 
+  // Subabas do mapeamento: Automático, Playground e Selector Edition.
   function activateMappingSubtab(tabName) {
-    const automatic = tabName === "automatic";
-    if (!automaticMappingTab || !playgroundMappingTab || !automaticMappingPanel || !playgroundMappingPanel) return;
-    automaticMappingTab.classList.toggle("active", automatic);
-    playgroundMappingTab.classList.toggle("active", !automatic);
-    automaticMappingTab.setAttribute("aria-selected", String(automatic));
-    playgroundMappingTab.setAttribute("aria-selected", String(!automatic));
-    automaticMappingTab.tabIndex = automatic ? 0 : -1;
-    playgroundMappingTab.tabIndex = automatic ? -1 : 0;
-    automaticMappingPanel.hidden = !automatic;
-    playgroundMappingPanel.hidden = automatic;
+    const subtabs = [
+      ["automatic", automaticMappingTab, automaticMappingPanel],
+      ["playground", playgroundMappingTab, playgroundMappingPanel],
+      ["selector-edition", selectorEditionMappingTab, selectorEditionMappingPanel]
+    ].filter(([, tab, panel]) => tab && panel);
+    if (!subtabs.some(([name]) => name === tabName)) return;
+    subtabs.forEach(([name, tab, panel]) => {
+      const active = name === tabName;
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+      panel.hidden = !active;
+    });
+    if (tabName === "selector-edition" && onSelectorEditionOpen) onSelectorEditionOpen();
   }
 
   function applyPopupMode(isPopup) {
@@ -145,6 +152,7 @@ export function initNavigationControls({ refs }) {
   if (mappingTab) mappingTab.addEventListener("click", () => activateTab("mapping"));
   if (automaticMappingTab) automaticMappingTab.addEventListener("click", () => activateMappingSubtab("automatic"));
   if (playgroundMappingTab) playgroundMappingTab.addEventListener("click", () => activateMappingSubtab("playground"));
+  if (selectorEditionMappingTab) selectorEditionMappingTab.addEventListener("click", () => activateMappingSubtab("selector-edition"));
   document.addEventListener("keydown", handleShortcut);
 
   return { applyPopupMode, detectPopupMode, activateTab, activateMappingSubtab, closeCurrentSidePanel };

@@ -8,6 +8,7 @@ import { initPageFieldsPanel } from "./ui/page-fields-panel.js";
 import { initGeneratorPanel } from "./ui/generator-panel.js";
 import { initVehicleCatalogPanel } from "./ui/vehicle-catalog-panel.js";
 import { initSelectorPlayground } from "./ui/selector-playground.js";
+import { initSelectorEditor } from "./ui/selector-editor.js";
 import { initProfileControls } from "./ui/profile-controls.js";
 import { initNavigationControls } from "./ui/navigation-controls.js";
 
@@ -137,7 +138,22 @@ const selectorPlayground = initSelectorPlayground({
   sendToPage
 });
 
+// Selector Edition: ao salvar, mantém o select "Seletores salvos" e o mapeamento
+// carregado na aba Automático em sincronia com o que foi editado.
+const selectorEditor = initSelectorEditor({
+  refs: {
+    list: document.querySelector("#selector-editor-list"),
+    status: document.querySelector("#selector-editor-status")
+  },
+  onProfilesSaved: ({ baseUrl, profiles, profileId }) => {
+    if (baseUrl !== state.activeBaseUrl) return;
+    profileControls.updateSavedProfiles(profiles);
+    if (state.selectedProfileId === profileId) profileControls.loadSavedProfile(profileId);
+  }
+});
+
 const navigationControls = initNavigationControls({
+  onSelectorEditionOpen: selectorEditor.refresh,
   refs: {
     themeToggle: document.querySelector("#theme-toggle"),
     openSidepanelButton: document.querySelector("#open-sidepanel-button"),
@@ -150,11 +166,15 @@ const navigationControls = initNavigationControls({
     playgroundMappingTab: document.querySelector("#playground-mapping-tab"),
     automaticMappingPanel: document.querySelector("#automatic-mapping-panel"),
     playgroundMappingPanel: document.querySelector("#playground-mapping-panel"),
+    selectorEditionMappingTab: document.querySelector("#selector-edition-mapping-tab"),
+    selectorEditionMappingPanel: document.querySelector("#selector-edition-mapping-panel"),
     popupHiddenElements: [
       document.querySelector("#generator-tab"),
       document.querySelector("#generator-panel"),
       document.querySelector("#playground-mapping-tab"),
       document.querySelector("#playground-mapping-panel"),
+      document.querySelector("#selector-edition-mapping-tab"),
+      document.querySelector("#selector-edition-mapping-panel"),
       addSelectorButton,
       markAllButton,
       saveMappingsButton,

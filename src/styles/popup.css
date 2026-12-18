@@ -629,6 +629,145 @@ h2 {
   padding-top: 10px;
 }
 
+/* Selector Edition: lista de mapeamentos salvos com edição de seletor e tipo. */
+.selector-editor-list {
+  display: grid;
+  gap: 14px;
+}
+
+.selector-editor-group {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.selector-editor-site {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.selector-editor-profile {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.selector-editor-profile.is-open {
+  border-color: var(--accent);
+}
+
+.selector-editor-toggle {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+}
+
+.selector-editor-toggle:hover {
+  background: var(--surface-soft);
+}
+
+.selector-editor-name {
+  font-size: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.selector-editor-meta {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selector-editor-fields {
+  display: grid;
+  gap: 8px;
+  padding: 2px 10px 10px;
+}
+
+.selector-editor-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.selector-editor-field-label {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Seletor CSS e, ao lado, o tipo de dado; em telas estreitas o tipo desce. */
+.selector-editor-field-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.selector-editor-selector,
+.selector-editor-type {
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+}
+
+.selector-editor-selector {
+  flex: 1 1 160px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.selector-editor-type {
+  flex: 0 1 140px;
+}
+
+.selector-editor-selector[aria-invalid="true"] {
+  border-color: #d05c6b;
+}
+
+.selector-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 10px 10px;
+}
+
+.selector-editor-error {
+  margin: 0;
+  padding: 0 10px;
+  color: #d05c6b;
+  font-size: 11px;
+}
+
+.selector-editor-error:empty {
+  display: none;
+}
+
+.selector-editor-empty {
+  margin: 0;
+  padding: 0 10px 10px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .saved-mappings {
   display: grid;
   gap: 6px;

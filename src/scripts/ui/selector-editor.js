@@ -1,0 +1,179 @@
+// Aba "Selector Edition": lista todos os mapeamentos salvos (de todos os sites) e,
+// ao abrir um deles, permite editar o seletor CSS e o tipo de dado de cada campo.
+import { MAPPING_TYPES } from "../data/mapping-types.js";
+import { escapeHtml } from "../domain/html-utils.js";
+import { getMappingAudit } from "../domain/mapping-audit.js";
+import { readAllProfiles, writeProfiles } from "../services/profiles-repository.js";
+
+// Valida só a sintaxe do seletor (o popup não enxerga a página monitorada).
+export function isValidCssSelector(selector) {
+  try {
+    document.createDocumentFragment().querySelector(selector);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function typeOptionsMarkup(selectedType) {
+  const known = MAPPING_TYPES.some(([value]) => value === selectedType);
+  const options = known || !selectedType ? MAPPING_TYPES : [[selectedType, selectedType], ...MAPPING_TYPES];
+  return options.map(([value, label]) =>
+    `<option value="${escapeHtml(value)}"${value === selectedType ? " selected" : ""}>${escapeHtml(label)}</option>`
+  ).join("");
+}
+
+export function initSelectorEditor({ refs, onProfilesSaved }) {
+  const { list, status } = refs;
+  let groups = [];
+  // Mapeamento aberto: { baseUrl, id }. Só um por vez, para a edição não se espalhar.
+  let openProfile = null;
+
+  function setStatus(message) {
+    if (status) status.textContent = message;
+  }
+
+  function findProfile(baseUrl, id) {
+    const group = groups.find((item) => item.baseUrl === baseUrl);
+    return group ? group.profiles.find((profile) => profile.id === id) : null;
+  }
+
+  function fieldsMarkup(profile) {
+    if (!profile.fields || !profile.fields.length) {
+      return '<p class="selector-editor-empty">Este mapeamento não tem campos.</p>';
+    }
+    const rows = profile.fields.map((field, index) => {
+      const label = field.label || field.selector || `Campo ${index + 1}`;
+      return `
+        <div class="selector-editor-field" data-index="${index}">
+          <span class="selector-editor-field-label" title="${escapeHtml(label)}">${escapeHtml(label)}</span>
+          <div class="selector-editor-field-controls">
+            <input class="selector-editor-selector" type="text" value="${escapeHtml(field.selector || "")}" spellcheck="false" autocomplete="off" aria-label="Seletor CSS de ${escapeHtml(label)}">
+            <select class="selector-editor-type" aria-label="Tipo de dado de ${escapeHtml(label)}">${typeOptionsMarkup(field.dataType || "auto")}</select>
+          </div>
+        </div>`;
+    }).join("");
+    return `
+      <div class="selector-editor-fields">${rows}</div>
+      <div class="selector-editor-actions">
+        <button class="generate-button compact-button selector-editor-save" type="button">Salvar alterações</button>
+        <button class="copy-all-button selector-editor-discard" type="button">Descartar</button>
+      </div>
+      <p class="selector-editor-error" role="alert"></p>`;
+  }
+
+  function render() {
+    if (!list) return;
+    if (!groups.length) {
+      list.innerHTML = "";
+      setStatus('Nenhum seletor salvo ainda. Mapeie uma página na aba "Automático" e clique em "Salvar seletores".');
+      return;
+    }
+    const total = groups.reduce((sum, group) => sum + group.profiles.length, 0);
+    setStatus(`${total} mapeamento(s) salvo(s). Clique em um para editar os seletores.`);
+    list.innerHTML = groups.map((group) => `
+      <section class="selector-editor-group">
+        <h3 class="selector-editor-site">${escapeHtml(group.baseUrl)}</h3>
+        ${group.profiles.map((profile) => {
+          const isOpen = openProfile && openProfile.baseUrl === group.baseUrl && openProfile.id === profile.id;
+          const count = (profile.fields || []).length;
+          return `
+            <article class="selector-editor-profile${isOpen ? " is-open" : ""}" data-base-url="${escapeHtml(group.baseUrl)}" data-profile-id="${escapeHtml(profile.id)}">
+              <button class="selector-editor-toggle" type="button" aria-expanded="${isOpen}">
+                <span class="selector-editor-name">${escapeHtml(profile.name || "Sem nome")}</span>
+                <span class="selector-editor-meta">${count} campo(s) · ${escapeHtml(profile.pageUrl || "")}</span>
+              </button>
+              ${isOpen ? fieldsMarkup(profile) : ""}
+            </article>`;
+        }).join("")}
+      </section>`).join("");
+  }
+
+  function refresh() {
+    readAllProfiles((loaded) => {
+      groups = loaded;
+      if (openProfile && !findProfile(openProfile.baseUrl, openProfile.id)) openProfile = null;
+      render();
+    });
+  }
+
+  function toggle(article) {
+    const { baseUrl, profileId } = article.dataset;
+    const alreadyOpen = openProfile && openProfile.baseUrl === baseUrl && openProfile.id === profileId;
+    openProfile = alreadyOpen ? null : { baseUrl, id: profileId };
+    render();
+    if (!alreadyOpen) {
+      const firstInput = list.querySelector(".selector-editor-profile.is-open .selector-editor-selector");
+      if (firstInput) firstInput.focus();
+    }
+  }
+
+  function save(article) {
+    const { baseUrl, profileId } = article.dataset;
+    const profile = findProfile(baseUrl, profileId);
+    const error = article.querySelector(".selector-editor-error");
+    if (!profile) return;
+
+    const rows = [...article.querySelectorAll(".selector-editor-field")];
+    let firstInvalid = null;
+    const fields = profile.fields.map((field, index) => {
+      const row = rows.find((item) => Number(item.dataset.index) === index);
+      if (!row) return field;
+      const input = row.querySelector(".selector-editor-selector");
+      const selector = input.value.trim();
+      const valid = Boolean(selector) && isValidCssSelector(selector);
+      input.setAttribute("aria-invalid", String(!valid));
+      if (!valid && !firstInvalid) firstInvalid = { input, label: field.label || `Campo ${index + 1}`, empty: !selector };
+      const changed = selector !== field.selector;
+      return {
+        ...field,
+        selector,
+        dataType: row.querySelector(".selector-editor-type").value,
+        // Seletor escrito à mão: a regra e a sugestão automáticas não valem mais.
+        ...(changed ? { selectorRule: "manual", selectorSuggestion: "" } : {})
+      };
+    });
+
+    if (firstInvalid) {
+      if (error) {
+        error.textContent = firstInvalid.empty
+          ? `Informe o seletor CSS de "${firstInvalid.label}".`
+          : `Seletor CSS inválido em "${firstInvalid.label}".`;
+      }
+      firstInvalid.input.focus();
+      return;
+    }
+
+    const group = groups.find((item) => item.baseUrl === baseUrl);
+    const updatedProfile = { ...profile, fields, audit: getMappingAudit(fields) };
+    const profiles = group.profiles.map((item) => item.id === profileId ? updatedProfile : item);
+    writeProfiles(baseUrl, profiles, () => {
+      group.profiles = profiles;
+      openProfile = null;
+      render();
+      setStatus(`Seletores de "${updatedProfile.name || "Sem nome"}" salvos.`);
+      if (onProfilesSaved) onProfilesSaved({ baseUrl, profiles, profileId });
+    });
+  }
+
+  if (list) {
+    list.addEventListener("click", (event) => {
+      const article = event.target.closest(".selector-editor-profile");
+      if (!article) return;
+      if (event.target.closest(".selector-editor-toggle")) toggle(article);
+      else if (event.target.closest(".selector-editor-save")) save(article);
+      else if (event.target.closest(".selector-editor-discard")) {
+        openProfile = null;
+        render();
+      }
+    });
+    list.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && event.target.matches(".selector-editor-selector")) {
+        event.preventDefault();
+        save(event.target.closest(".selector-editor-profile"));
+      }
+    });
+  }
+
+  return { refresh };
+}

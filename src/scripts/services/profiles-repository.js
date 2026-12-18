@@ -47,3 +47,15 @@ export function writeProfiles(baseUrl, profiles, callback) {
     chrome.storage.local.set({ "fakedata-field-mappings": stored }, callback);
   });
 }
+
+// Todos os mapeamentos salvos, de todos os sites, agrupados por base URL.
+export function readAllProfiles(callback) {
+  chrome.storage.local.get({ "fakedata-field-mappings": {} }, (result) => {
+    const stored = result["fakedata-field-mappings"] || {};
+    const groups = Object.keys(stored)
+      .filter((baseUrl) => stored[baseUrl] && Array.isArray(stored[baseUrl].pages) && stored[baseUrl].pages.length)
+      .sort((a, b) => a.localeCompare(b))
+      .map((baseUrl) => ({ baseUrl, profiles: stored[baseUrl].pages }));
+    callback(groups);
+  });
+}

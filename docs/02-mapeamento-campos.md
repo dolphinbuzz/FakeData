@@ -17,6 +17,11 @@ Sistema de descoberta, inferência e mapeamento de campos de formulário em pág
 - **Marcar/Desmarcar encontrados**: Highlight visual dos matches
 - **Copiar JSON**: Exporta `locatorName: selector`
 
+### Selector Edition
+- **Lista**: todos os mapeamentos salvos, de todos os sites, agrupados por site
+- **Editar**: ao clicar num mapeamento, cada campo mostra o seletor CSS e, ao lado, o tipo de dado
+- **Salvar**: valida a sintaxe CSS; seletor editado passa a ter `selectorRule: "manual"`
+
 ## Inferência de Tipo (33 tipos + `auto`)
 
 | Categoria | Tipos | Heurística |

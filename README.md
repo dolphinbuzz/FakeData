@@ -117,6 +117,16 @@ Na subaba **Playground**:
 3. Use **🎯** para capturar o seletor de um elemento da página.
 4. Clique em **Marcar encontrados** ou **Desmarcar encontrados**.
 
+### Subaba Selector Edition
+
+Na subaba **Selector Edition** (ao lado de Playground):
+
+1. Veja todos os mapeamentos salvos, de todos os sites, agrupados por site.
+2. Clique em um mapeamento para abrir os campos: cada um mostra o **seletor CSS** e, ao lado, o **tipo de dado** que será preenchido.
+3. Edite o seletor e/ou escolha outro tipo e clique em **Salvar alterações** (ou **Descartar**).
+
+Seletores vazios ou com sintaxe CSS inválida não são salvos. Um seletor editado à mão passa a ter a regra `manual`. Se o mapeamento editado estiver carregado na subaba Automático, ele é atualizado na hora. Como a edição não depende da página aberta, a validação é só de sintaxe: use o Playground para conferir se o seletor encontra o elemento.
+
 Seletores inválidos são sinalizados no próprio campo. O gerador prioriza `id` único, atributos de teste, ARIA/semânticos, `value`, `ng-model`, `name` e `type`; classes e estilos não são usados. Fallbacks estruturais ficam marcados como frágeis. **Copiar JSON**, na subaba Automático, copia somente os pares `locatorName: selector`.
 
 ## Armazenamento e privacidade
