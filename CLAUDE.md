@@ -14,7 +14,7 @@ npm run test:coverage        # com limites de cobertura (vitest.config.js)
 npx vitest run tests/x.test.js
 npm run lint                 # ESLint 9, só regras de correção (sem estilo)
 npm run validate-manifest    # manifest.json contra chrome-manifest-schema.json
-npm run test:mutation        # Stryker nos geradores (lento: ~1h no CI)
+npm run test:mutation        # Stryker nos geradores (lento: 1h a 3h; no CI só semanal ou manual)
 ```
 
 Para testar no navegador: `chrome://extensions` → modo desenvolvedor → "Carregar sem

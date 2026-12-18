@@ -59,15 +59,16 @@ zip -r fakedata-v{X.Y.Z}.zip . \
 | Job | Steps |
 |-----|-------|
 | **test** | Node 22, npm ci, npm run test:coverage, upload coverage artifact |
-| **mutation** | Node 22, npm ci, npm run test:mutation, upload reports/ (push para main e workflow_dispatch) |
+| **mutation** | Node 22, npm ci, npm run test:mutation, upload reports/ (agendamento semanal e workflow_dispatch; limite de 240 min) |
 | **lint** | npm run lint --if-present |
 | **manifest-validation** | npm run validate-manifest (script Node + ajv 8 + schema local) |
 | **version-consistency** | Compara manifest.json version vs package.json version (falha se mismatch) |
 
 ### Triggers
 - Push/PR to main branch
-- `workflow_dispatch` para execução manual (inclui mutation testing)
-- Mutation testing roda apenas fora de pull requests (push para main ou manual)
+- `schedule` semanal (domingo 06:00 UTC, 03:00 em Brasília)
+- `workflow_dispatch` para execução manual (Actions → CI → Run workflow)
+- Mutation testing roda apenas no agendamento semanal ou manualmente (leva de 1h a 3h); não roda em push nem em PR
 
 ## Privacy Policy (LGPD/GDPR)
 
