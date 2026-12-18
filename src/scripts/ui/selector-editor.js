@@ -3,7 +3,7 @@
 import { ACTIONS } from "../messages.js";
 import { MAPPING_TYPES } from "../data/mapping-types.js";
 import { escapeHtml } from "../domain/html-utils.js";
-import { getMappingAudit } from "../domain/mapping-audit.js";
+import { auditJson, getMappingAudit } from "../domain/mapping-audit.js";
 import { readAllProfiles, writeProfiles } from "../services/profiles-repository.js";
 
 // Valida só a sintaxe do seletor (o popup não enxerga a página monitorada).
@@ -24,7 +24,7 @@ function typeOptionsMarkup(selectedType) {
   ).join("");
 }
 
-export function initSelectorEditor({ state, refs, sendToPage, onProfilesSaved, onMarksChanged }) {
+export function initSelectorEditor({ state, refs, sendToPage, copyText, onProfilesSaved, onMarksChanged }) {
   const { list, status } = refs;
   let groups = [];
   // Mapeamento aberto: { baseUrl, id }. Só um por vez, para a edição não se espalhar.
@@ -75,6 +75,7 @@ export function initSelectorEditor({ state, refs, sendToPage, onProfilesSaved, o
       <div class="selector-editor-actions">
         <button class="generate-button compact-button selector-editor-save" type="button" disabled>Salvar alterações</button>
         <button class="copy-all-button selector-editor-discard" type="button" title="Excluir este mapeamento">Descartar</button>
+        <button class="copy-all-button selector-editor-copy-json" type="button" title="Copiar { locator: seletor } do mapeamento salvo">Copiar JSON</button>
       </div>
       <label class="selector-editor-name-field">
         <span class="selector-editor-field-label">Nome do mapeamento</span>
@@ -167,6 +168,23 @@ export function initSelectorEditor({ state, refs, sendToPage, onProfilesSaved, o
       if (groups.length) setStatus(`Mapeamento "${name}" excluído.`);
       if (onProfilesSaved) onProfilesSaved({ baseUrl, profiles, profileId, deleted: true });
     });
+  }
+
+  // JSON { locatorName: seletor } de todo o perfil salvo (não inclui edições ainda não salvas).
+  function copyJson(article) {
+    const profile = findProfile(article.dataset.baseUrl, article.dataset.profileId);
+    if (!profile) return;
+    const fields = profile.fields || [];
+    const json = auditJson(fields);
+    const copied = Object.keys(JSON.parse(json)).length;
+    const skipped = fields.filter((field) => !field.selector || !field.locatorName).length;
+    if (copyText) copyText(json, article.querySelector(".selector-editor-copy-json"));
+    const feedback = article.querySelector(".selector-editor-feedback");
+    if (feedback) {
+      feedback.textContent = `JSON copiado com ${copied} locator(s)` +
+        (skipped ? `; ${skipped} campo(s) sem locator ficaram de fora.` : ".") +
+        (isDirty(article) ? " Alterações não salvas não entram no JSON." : "");
+    }
   }
 
   function save(article) {
@@ -283,6 +301,7 @@ export function initSelectorEditor({ state, refs, sendToPage, onProfilesSaved, o
       else if (event.target.closest(".selector-editor-mark")) toggleMark(event.target.closest(".selector-editor-field"));
       else if (event.target.closest(".selector-editor-save")) save(article);
       else if (event.target.closest(".selector-editor-discard")) remove(article);
+      else if (event.target.closest(".selector-editor-copy-json")) copyJson(article);
     });
     list.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && event.target.matches(".selector-editor-selector, .selector-editor-name-input")) {

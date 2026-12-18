@@ -80,6 +80,7 @@ chrome.windows.getCurrent((win) => {
 - Ações no topo do mapeamento aberto (ocultas com ele fechado); nome do mapeamento editável
 - **Salvar alterações**: desativado até mudar nome, seletor ou tipo
 - **Descartar**: exclui o mapeamento (com `window.confirm`), sincronizando o select de perfis
+- **Copiar JSON**: `auditJson(profile.fields)` do perfil salvo → `{ locatorName: selector }`; ignora edições não salvas e campos sem locator
 - **Marcar/Desmarcar** por campo (na linha `[seletor][tipo][Marcar]`): `MARK_FIELD`/`UNMARK_FIELD` com o seletor digitado; compartilha `state.markedSelectors` com a subaba Automático; desativado se o mapeamento não é do site monitorado (`state.activeBaseUrl`)
 
 ## Perfis (Dropdown)

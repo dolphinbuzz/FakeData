@@ -143,6 +143,7 @@ const selectorPlayground = initSelectorPlayground({
 const selectorEditor = initSelectorEditor({
   state,
   sendToPage,
+  copyText,
   // Marcar/desmarcar aqui reflete nos botões da aba Automático (o estado é o mesmo).
   onMarksChanged: () => {
     pageFieldsPanel.updateMarkAllButton();

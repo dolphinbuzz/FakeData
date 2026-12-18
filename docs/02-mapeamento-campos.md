@@ -22,6 +22,7 @@ Sistema de descoberta, inferência e mapeamento de campos de formulário em pág
 - **Editar**: ao clicar num mapeamento, cada campo mostra o seletor CSS e, ao lado, o tipo de dado
 - **Salvar**: habilita só com alteração (nome, seletor ou tipo); valida a sintaxe CSS; seletor editado passa a ter `selectorRule: "manual"`
 - **Descartar**: exclui o mapeamento, após confirmação
+- **Copiar JSON**: `{ locatorName: seletor }` de todo o perfil salvo
 - **Marcar/Desmarcar**: destaca o elemento na página monitorada, como na subaba Automático
 
 ## Inferência de Tipo (33 tipos + `auto`)

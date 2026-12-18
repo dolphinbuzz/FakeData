@@ -226,6 +226,53 @@ describe("popup app - Selector Edition", () => {
     expect(storedProfile(SITE, "perfil-cadastro").name).toBe("Cadastro de cliente");
   });
 
+  it("Copiar JSON copia { locator: seletor } de todo o perfil salvo", async () => {
+    await setup({
+      profiles: [{
+        ...profile,
+        fields: [
+          ...profile.fields,
+          { key: "#obs::2", selector: "#obs", label: "Observação", dataType: "text" }
+        ]
+      }]
+    });
+    await openSelectorEdition();
+    click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
+    const article = profileArticle("perfil-cadastro");
+    expect([...article.querySelectorAll(".selector-editor-actions button")].map((b) => b.textContent))
+      .toEqual(["Salvar alterações", "Descartar", "Copiar JSON"]);
+
+    // Edição não salva não entra: o JSON vem do perfil salvo.
+    type('.selector-editor-field[data-index="0"] .selector-editor-selector', "#nao-salvo");
+    click(".selector-editor-copy-json");
+    await nextTick();
+
+    const copied = navigator.clipboard.writeText.mock.calls.at(-1)[0];
+    expect(JSON.parse(copied)).toEqual({
+      "cadastro-e-mail-email": "#email",
+      "cadastro-cpf-text": "#cpf"
+    });
+    expect(document.querySelector(".selector-editor-feedback").textContent)
+      .toBe("JSON copiado com 2 locator(s); 1 campo(s) sem locator ficaram de fora. Alterações não salvas não entram no JSON.");
+  });
+
+  it("Copiar JSON usa o perfil recém-salvo", async () => {
+    await setup();
+    await openSelectorEdition();
+    click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
+    type('.selector-editor-field[data-index="1"] .selector-editor-selector', "[data-cy='cpf']");
+    click(".selector-editor-save");
+    await nextTick();
+    click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
+    click(".selector-editor-copy-json");
+    await nextTick();
+    expect(JSON.parse(navigator.clipboard.writeText.mock.calls.at(-1)[0])).toEqual({
+      "cadastro-e-mail-email": "#email",
+      "cadastro-cpf-text": "[data-cy='cpf']"
+    });
+    expect(document.querySelector(".selector-editor-feedback").textContent).toBe("JSON copiado com 2 locator(s).");
+  });
+
   it("Descartar exclui o mapeamento depois de confirmar, mesmo sem alterações", async () => {
     await setup({ extraSites: { [OTHER_SITE]: { pages: [otherProfile] } } });
     const select = document.querySelector("#saved-mappings-select");
