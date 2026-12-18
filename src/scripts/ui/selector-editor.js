@@ -62,13 +62,11 @@ export function initSelectorEditor({ state, refs, sendToPage, onProfilesSaved, o
       const label = field.label || field.selector || `Campo ${index + 1}`;
       return `
         <div class="selector-editor-field" data-index="${index}">
-          <div class="selector-editor-field-header">
-            <span class="selector-editor-field-label" title="${escapeHtml(label)}">${escapeHtml(label)}</span>
-            ${markButtonMarkup(baseUrl, (field.selector || "").trim(), label)}
-          </div>
+          <span class="selector-editor-field-label" title="${escapeHtml(label)}">${escapeHtml(label)}</span>
           <div class="selector-editor-field-controls">
             <input class="selector-editor-selector" type="text" value="${escapeHtml(field.selector || "")}" spellcheck="false" autocomplete="off" aria-label="Seletor CSS de ${escapeHtml(label)}">
             <select class="selector-editor-type" aria-label="Tipo de dado de ${escapeHtml(label)}">${typeOptionsMarkup(field.dataType || "auto")}</select>
+            ${markButtonMarkup(baseUrl, (field.selector || "").trim(), label)}
           </div>
         </div>`;
     }).join("");

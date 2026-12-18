@@ -104,11 +104,9 @@ describe("popup app - Selector Edition", () => {
       { label: "E-mail", selector: "#email", type: "email" },
       { label: "CPF", selector: "#cpf", type: "cpf" }
     ]);
-    // Seletor e tipo ficam lado a lado; o botão Marcar fica ao lado do nome do campo.
+    // Na mesma linha: [seletor][tipo][Marcar].
     const controls = article.querySelector(".selector-editor-field-controls");
-    expect([...controls.children].map((el) => el.className)).toEqual(["selector-editor-selector", "selector-editor-type"]);
-    const header = article.querySelector(".selector-editor-field-header");
-    expect([...header.children].map((el) => el.className)).toEqual(["selector-editor-field-label", "selector-editor-mark"]);
+    expect([...controls.children].map((el) => el.className)).toEqual(["selector-editor-selector", "selector-editor-type", "selector-editor-mark"]);
 
     click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
     expect(profileArticle("perfil-cadastro").querySelector(".selector-editor-field")).toBeNull();

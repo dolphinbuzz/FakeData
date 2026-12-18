@@ -632,11 +632,13 @@ h2 {
 /* Selector Edition: lista de mapeamentos salvos com edição de seletor e tipo. */
 .selector-editor-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
 .selector-editor-group {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   min-width: 0;
 }
@@ -692,21 +694,15 @@ h2 {
 
 .selector-editor-fields {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: 2px 10px 10px;
 }
 
 .selector-editor-field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
-  min-width: 0;
-}
-
-.selector-editor-field-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
   min-width: 0;
 }
 
@@ -719,10 +715,10 @@ h2 {
   white-space: nowrap;
 }
 
-/* Seletor CSS e, ao lado, o tipo de dado; em telas estreitas o tipo desce. */
+/* [seletor CSS][tipo de dado][Marcar] sempre na mesma linha; seletor e tipo encolhem. */
 .selector-editor-field-controls {
   display: flex;
-  flex-wrap: wrap;
+  align-items: stretch;
   gap: 6px;
 }
 
@@ -739,18 +735,18 @@ h2 {
 }
 
 .selector-editor-selector {
-  flex: 1 1 160px;
+  flex: 1 1 120px;
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 
 .selector-editor-type {
-  flex: 0 1 140px;
+  flex: 0 1 108px;
 }
 
 .selector-editor-mark {
   flex: 0 0 auto;
-  min-width: 76px;
-  padding: 4px 8px;
+  min-width: 72px;
+  padding: 5px 6px;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--surface-soft);

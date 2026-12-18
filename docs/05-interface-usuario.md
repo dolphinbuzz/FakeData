@@ -78,7 +78,7 @@ chrome.windows.getCurrent((win) => {
 - **Salvar alterações**: valida sintaxe (`isValidCssSelector`), grava com `writeProfiles`, recalcula a auditoria; seletor alterado vira `selectorRule: "manual"` e perde a `selectorSuggestion`
 - Sincroniza o dropdown de perfis e recarrega o mapeamento aberto na subaba Automático, se for o mesmo
 - **Descartar**: fecha sem gravar
-- **Marcar/Desmarcar** por campo (ao lado do nome): `MARK_FIELD`/`UNMARK_FIELD` com o seletor digitado; compartilha `state.markedSelectors` com a subaba Automático; desativado se o mapeamento não é do site monitorado (`state.activeBaseUrl`)
+- **Marcar/Desmarcar** por campo (na linha `[seletor][tipo][Marcar]`): `MARK_FIELD`/`UNMARK_FIELD` com o seletor digitado; compartilha `state.markedSelectors` com a subaba Automático; desativado se o mapeamento não é do site monitorado (`state.activeBaseUrl`)
 
 ## Perfis (Dropdown)
 - Agrupados por `pageUrl` normalizada (host e caminho; query string e fragmento são ignorados)
