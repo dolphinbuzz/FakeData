@@ -2,12 +2,14 @@
 import { ACTIONS } from "./messages.js";
 import { normalizePageUrl, getBaseUrl } from "./domain/url-utils.js";
 import { escapeHtml } from "./domain/html-utils.js";
+import { auditJson } from "./domain/mapping-audit.js";
 import { sendMessageToTab, findSelectedTab } from "./services/tabs-service.js";
 import { migrateLegacyProfiles, writeProfiles } from "./services/profiles-repository.js";
 import { initPageFieldsPanel } from "./ui/page-fields-panel.js";
 import { initGeneratorPanel } from "./ui/generator-panel.js";
 import { initVehicleCatalogPanel } from "./ui/vehicle-catalog-panel.js";
 import { initSelectorPlayground } from "./ui/selector-playground.js";
+import { initSelectorEditor } from "./ui/selector-editor.js";
 import { initProfileControls } from "./ui/profile-controls.js";
 import { initNavigationControls } from "./ui/navigation-controls.js";
 
@@ -137,7 +139,32 @@ const selectorPlayground = initSelectorPlayground({
   sendToPage
 });
 
+// Selector Edition: ao salvar, mantém o select "Seletores salvos" e o mapeamento
+// carregado na aba Automático em sincronia com o que foi editado.
+const selectorEditor = initSelectorEditor({
+  state,
+  sendToPage,
+  copyMappingJson,
+  // Marcar/desmarcar aqui reflete nos botões da aba Automático (o estado é o mesmo).
+  onMarksChanged: () => {
+    pageFieldsPanel.updateMarkAllButton();
+    pageFieldsPanel.renderPageFields();
+  },
+  refs: {
+    list: document.querySelector("#selector-editor-list"),
+    status: document.querySelector("#selector-editor-status")
+  },
+  onProfilesSaved: ({ baseUrl, profiles, profileId, deleted }) => {
+    if (baseUrl !== state.activeBaseUrl) return;
+    const wasSelected = state.selectedProfileId === profileId;
+    if (deleted && wasSelected) state.selectedProfileId = "";
+    profileControls.updateSavedProfiles(profiles);
+    if (!deleted && wasSelected) profileControls.loadSavedProfile(profileId);
+  }
+});
+
 const navigationControls = initNavigationControls({
+  onSelectorEditionOpen: selectorEditor.refresh,
   refs: {
     themeToggle: document.querySelector("#theme-toggle"),
     openSidepanelButton: document.querySelector("#open-sidepanel-button"),
@@ -150,11 +177,15 @@ const navigationControls = initNavigationControls({
     playgroundMappingTab: document.querySelector("#playground-mapping-tab"),
     automaticMappingPanel: document.querySelector("#automatic-mapping-panel"),
     playgroundMappingPanel: document.querySelector("#playground-mapping-panel"),
+    selectorEditionMappingTab: document.querySelector("#selector-edition-mapping-tab"),
+    selectorEditionMappingPanel: document.querySelector("#selector-edition-mapping-panel"),
     popupHiddenElements: [
       document.querySelector("#generator-tab"),
       document.querySelector("#generator-panel"),
       document.querySelector("#playground-mapping-tab"),
       document.querySelector("#playground-mapping-panel"),
+      document.querySelector("#selector-edition-mapping-tab"),
+      document.querySelector("#selector-edition-mapping-panel"),
       addSelectorButton,
       markAllButton,
       saveMappingsButton,
@@ -209,7 +240,7 @@ pageFieldsPanel = initPageFieldsPanel({
   openMappingModal: profileControls.openMappingModal,
   persistPageMapping: profileControls.persistPageMapping,
   persistFloatingControls: (visible) => chrome.storage.local.set({ "fakedata-floating-controls": visible }),
-  copyText,
+  copyMappingJson,
   generateFieldValue: generatorPanel.generateFieldValue,
   generateAllFieldValues: generatorPanel.generateAllFieldValues
 });
@@ -357,6 +388,11 @@ function sendToPage(message, callback) {
     }
     sendMessageToTab(state.activeTab.id, message, callback, true);
   });
+}
+
+// "Copiar JSON" das subabas Automático e Selector Edition: { locatorName: seletor }.
+function copyMappingJson(fields, button) {
+  return copyText(auditJson(fields), button);
 }
 
 async function copyText(value, button) {

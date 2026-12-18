@@ -70,6 +70,7 @@
         <div class="mapping-subtabs" role="tablist" aria-label="Modo de mapeamento">
           <button id="automatic-mapping-tab" class="mapping-subtab active" type="button" role="tab" aria-selected="true" aria-controls="automatic-mapping-panel">Automático</button>
           <button id="playground-mapping-tab" class="mapping-subtab" type="button" role="tab" aria-selected="false" aria-controls="playground-mapping-panel" tabindex="-1">Playground</button>
+          <button id="selector-edition-mapping-tab" class="mapping-subtab" type="button" role="tab" aria-selected="false" aria-controls="selector-edition-mapping-panel" tabindex="-1">Selector Edition</button>
         </div>
         <div id="automatic-mapping-panel" class="mapping-subpanel" role="tabpanel" aria-labelledby="automatic-mapping-tab">
           <p class="shortcut-help">Atalhos: <kbd>Alt+Shift+S</kbd> escanear, <kbd>Alt+Shift+P</kbd> preencher, <kbd>Alt+Shift+F</kbd> alternar botões, <kbd>Alt+Shift+L</kbd> salvar e <kbd>Alt+Shift+M</kbd> marcar.</p>
@@ -123,6 +124,10 @@
           </div>
           <button id="selector-playground-mark" class="copy-all-button selector-playground-mark" type="button" disabled>Marcar encontrados</button>
         </div>
+        </div>
+        <div id="selector-edition-mapping-panel" class="mapping-subpanel" role="tabpanel" aria-labelledby="selector-edition-mapping-tab" hidden>
+          <p id="selector-editor-status" class="page-fields-status" aria-live="polite">Carregando seletores salvos…</p>
+          <div id="selector-editor-list" class="selector-editor-list"></div>
         </div>
         </div>
       </section>

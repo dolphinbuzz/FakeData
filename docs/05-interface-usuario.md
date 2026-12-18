@@ -17,7 +17,7 @@ chrome.windows.getCurrent((win) => {
   isPopup = win.type === "popup";
 });
 ```
-- Popup: `applyPopupMode(true)` → oculta Generator, Playground, botões extras
+- Popup: `applyPopupMode(true)` → oculta Generator, Playground, Selector Edition, botões extras
 - Side Panel/Tab: Interface completa
 
 ## Estrutura de Abas
@@ -26,13 +26,14 @@ chrome.windows.getCurrent((win) => {
 | Aba | ID | Conteúdo |
 |-----|-----|----------|
 | **Gerar Dados** | `generator-tab` | Pessoa/Veículo/Empresa, opções, resultado |
-| **Mapear Campos** | `mapping-tab` | Automático + Playground |
+| **Mapear Campos** | `mapping-tab` | Automático + Playground + Selector Edition |
 
 ### Sub-abas (Mapping)
 | Sub-aba | ID | Conteúdo |
 |---------|-----|----------|
 | **Automático** | `automatic-mapping-tab` | Scan, lista campos, ações |
 | **Playground** | `playground-mapping-tab` | CSS selector testing |
+| **Selector Edition** | `selector-edition-mapping-tab` | Edita seletor e tipo dos mapeamentos salvos |
 
 ## Gerar Dados (Aba Generator)
 
@@ -70,6 +71,17 @@ chrome.windows.getCurrent((win) => {
 - Marcar/Desmarcar encontrados
 - Validação seletor inválido (borda vermelha)
 - Copiar JSON: `{locatorName: selector}`
+
+### Selector Edition
+- Lista todos os mapeamentos salvos de todos os sites (`readAllProfiles`), agrupados por base URL; relê o storage sempre que a subaba é aberta
+- Clique num mapeamento → um por vez aberto, com seletor CSS (input) e tipo (select com `MAPPING_TYPES`) lado a lado; em telas estreitas o tipo desce
+- **Salvar alterações**: valida sintaxe (`isValidCssSelector`), grava com `writeProfiles`, recalcula a auditoria; seletor alterado vira `selectorRule: "manual"` e perde a `selectorSuggestion`
+- Sincroniza o dropdown de perfis e recarrega o mapeamento aberto na subaba Automático, se for o mesmo
+- Ações no topo do mapeamento aberto (ocultas com ele fechado); nome do mapeamento editável
+- **Salvar alterações**: desativado até mudar nome, seletor ou tipo
+- **Descartar**: exclui o mapeamento (com `window.confirm`), sincronizando o select de perfis
+- **Copiar JSON**: mesma ação do botão da subaba Automático (`copyMappingJson` em `app.js`), aplicada a `profile.fields` do perfil salvo → `{ locatorName: selector }`
+- **Marcar/Desmarcar** por campo (na linha `[seletor][tipo][Marcar]`): `MARK_FIELD`/`UNMARK_FIELD` com o seletor digitado; compartilha `state.markedSelectors` com a subaba Automático; desativado se o mapeamento não é do site monitorado (`state.activeBaseUrl`)
 
 ## Perfis (Dropdown)
 - Agrupados por `pageUrl` normalizada (host e caminho; query string e fragmento são ignorados)
@@ -114,6 +126,7 @@ chrome.windows.getCurrent((win) => {
 - `src/scripts/ui/generator-panel.js` - Gerador, resultado e exportação JSON/CSV
 - `src/scripts/ui/vehicle-catalog-panel.js` - CRUD e modal do catálogo de veículos
 - `src/scripts/ui/selector-playground.js` - Playground de seletores
+- `src/scripts/ui/selector-editor.js` - Subaba Selector Edition (edição de mapeamentos salvos)
 - `src/scripts/ui/profile-controls.js` - Perfis e modal de mapeamento
 - `src/scripts/ui/navigation-controls.js` - Tema, navegação, atalhos e modos popup/aba/painel
 - `src/scripts/ui/page-fields-panel.js` - Lista, scan, preenchimento e ações dos campos

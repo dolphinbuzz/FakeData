@@ -629,6 +629,195 @@ h2 {
   padding-top: 10px;
 }
 
+/* Selector Edition: lista de mapeamentos salvos com edição de seletor e tipo. */
+.selector-editor-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.selector-editor-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+
+.selector-editor-site {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.selector-editor-profile {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.selector-editor-profile.is-open {
+  border-color: var(--accent);
+}
+
+.selector-editor-toggle {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+}
+
+.selector-editor-toggle:hover {
+  background: var(--surface-soft);
+}
+
+.selector-editor-name {
+  font-size: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.selector-editor-meta {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selector-editor-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 2px 10px 10px;
+}
+
+.selector-editor-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  min-width: 0;
+}
+
+.selector-editor-field-label {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* [seletor CSS][tipo de dado][Marcar] sempre na mesma linha; seletor e tipo encolhem. */
+.selector-editor-field-controls {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.selector-editor-name-input,
+.selector-editor-selector,
+.selector-editor-type {
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+}
+
+.selector-editor-selector {
+  flex: 1 1 120px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.selector-editor-type {
+  flex: 0 1 108px;
+}
+
+.selector-editor-mark {
+  flex: 0 0 auto;
+  min-width: 72px;
+  padding: 5px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.selector-editor-mark:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.selector-editor-mark:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+.selector-editor-feedback {
+  margin: 0;
+  padding: 0 10px 10px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.selector-editor-feedback:empty {
+  display: none;
+}
+
+.selector-editor-name-input[aria-invalid="true"],
+.selector-editor-selector[aria-invalid="true"] {
+  border-color: #d05c6b;
+}
+
+.selector-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px 10px 10px;
+}
+
+.selector-editor-actions .generate-button:disabled {
+  cursor: not-allowed;
+  opacity: .45;
+}
+
+.selector-editor-name-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 0 10px 10px;
+}
+
+.selector-editor-error {
+  margin: 0;
+  padding: 0 10px;
+  color: #d05c6b;
+  font-size: 11px;
+}
+
+.selector-editor-error:empty {
+  display: none;
+}
+
+.selector-editor-empty {
+  margin: 0;
+  padding: 0 10px 10px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .saved-mappings {
   display: grid;
   gap: 6px;

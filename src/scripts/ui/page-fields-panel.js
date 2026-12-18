@@ -9,7 +9,6 @@ import { ACTIONS } from "../messages.js";
 import { escapeHtml } from "../domain/html-utils.js";
 import { mergeScannedFields } from "../domain/field-merge.js";
 import { normalizePageUrl, getBaseUrl } from "../domain/url-utils.js";
-import { auditJson } from "../domain/mapping-audit.js";
 
 /**
  * Cria o painel de campos e registra seus listeners.
@@ -30,7 +29,7 @@ export function initPageFieldsPanel({
   openMappingModal,
   persistPageMapping,
   persistFloatingControls,
-  copyText,
+  copyMappingJson,
   generateFieldValue,
   generateAllFieldValues
 }) {
@@ -506,7 +505,7 @@ export function initPageFieldsPanel({
   }
 
   function copyMappingAudit() {
-    copyText(auditJson(state.pageFields), copyAuditButton);
+    copyMappingJson(state.pageFields, copyAuditButton);
   }
 
   function updateMarkAllButton() {
