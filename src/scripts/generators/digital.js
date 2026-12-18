@@ -1,7 +1,7 @@
 // Dados digitais e de rede: UUID, IP, MAC, coordenadas, senhas e tokens.
 import { PIX_CHAVE_ALEATORIA_ALPHABET, USER_AGENTS } from "../data/person-data.js";
 import { generateMaskedValue } from "../domain/mask.js";
-import { random } from "../domain/random-source.js";
+import { isSeeded, random } from "../domain/random-source.js";
 import { pick, randomInt } from "./core.js";
 import { PERSON_FEMALE_FIRST_NAMES, PERSON_MALE_FIRST_NAMES } from "./person.js";
 
@@ -76,13 +76,22 @@ function base64UrlEncode(value) {
   return encoded;
 }
 
+// Com seed, `iat` é o início do dia (UTC) para que a mesma seed reproduza o mesmo token;
+// sem seed, é o instante atual.
+function instanteEmissaoJwt() {
+  const agora = Date.now();
+  const emissao = isSeeded() ? agora - (agora % 86400000) : agora;
+  return Math.floor(emissao / 1000);
+}
+
 export function gerarTokenJwt() {
   const header = base64UrlEncode({ alg: "HS256", typ: "JWT" });
+  const iat = instanteEmissaoJwt();
   const payload = base64UrlEncode({
     sub: gerarUuid(),
     name: pick([...PERSON_FEMALE_FIRST_NAMES, ...PERSON_MALE_FIRST_NAMES]),
-    iat: Math.floor(Date.now() / 1000),
-    exp: Math.floor(Date.now() / 1000) + 3600
+    iat,
+    exp: iat + 3600
   });
   const signature = Array.from({ length: 43 }, () => pick([...PIX_CHAVE_ALEATORIA_ALPHABET, ...PIX_CHAVE_ALEATORIA_ALPHABET.toUpperCase()])).join("");
   return `${header}.${payload}.${signature}`;
