@@ -43,6 +43,19 @@ describe("geradores", () => {
     expect(validarCNPJ("12.345.678/0001-90")).toBe(false);
   });
 
+  it("pontua o CNPJ alfanumérico como XX.XXX.XXX/XXXX-DV (IN RFB 2.229/2024)", () => {
+    // 12 posições alfanuméricas maiúsculas (raiz + ordem) e 2 dígitos verificadores numéricos.
+    const mascara = /^[A-Z0-9]{2}\.[A-Z0-9]{3}\.[A-Z0-9]{3}\/[A-Z0-9]{4}-\d{2}$/;
+    for (let i = 0; i < 200; i += 1) {
+      const formatado = cnpj(true, true);
+      expect(formatado).toMatch(mascara);
+      expect(validarCNPJ(formatado)).toBe(true);
+      const semPontuacao = cnpj(false, true);
+      expect(semPontuacao).toMatch(/^[A-Z0-9]{12}\d{2}$/);
+      expect(validarCNPJ(semPontuacao)).toBe(true);
+    }
+  });
+
   it("cria dados sem depender do DOM", () => {
     const state = { sigla: "SP", nome: "São Paulo", cidades: ["São Paulo"], ddds: ["11"] };
     const data = createGeneratorData({ getState: () => state, ddds: ["11"] });
