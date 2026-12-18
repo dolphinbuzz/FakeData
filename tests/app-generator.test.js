@@ -20,6 +20,29 @@ afterEach(() => {
 });
 
 describe("popup app - gerador de dados", () => {
+  it("agrupa as opções de pessoa num bloco recolhível, fechado por padrão", () => {
+    const details = document.querySelector("#person-options > details");
+    expect(details).not.toBeNull();
+    expect(details.open).toBe(false);
+    expect(details.querySelector(":scope > summary").textContent.trim()).toBe("Opções de CPF");
+    // Todas as opções ficam dentro do bloco, para serem escondidas juntas.
+    for (const id of ["cpf-formatted", "age-range", "gender-select", "city-input", "cep-input",
+      "lookup-cep-button", "custom-mask", "pix-type", "password-length", "password-symbols"]) {
+      expect(details.querySelector(`#${id}`), id).not.toBeNull();
+    }
+  });
+
+  it("respeita as opções de CPF mesmo com o bloco recolhido", () => {
+    click("#generator-tab");
+    click("[data-type='person']");
+    expect(document.querySelector("#person-options > details").open).toBe(false);
+    document.querySelector("#cpf-formatted").checked = false;
+    click("#generate-button");
+
+    const labels = [...document.querySelectorAll("#result-fields .field-label")].map((el) => el.textContent);
+    expect(getResultFieldValues()[labels.indexOf("CPF")]).toMatch(/^\d{11}$/);
+  });
+
   it("gera dados de pessoa", async () => {
     click("#generator-tab");
     click("[data-type='person']");

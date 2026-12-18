@@ -418,6 +418,23 @@ h2 {
   text-transform: uppercase;
 }
 
+/* Bloco recolhível (mesmo comportamento do "Preenchimento condicional"): fechado por padrão. */
+.format-options-collapsible {
+  width: 100%;
+}
+
+.format-options-collapsible summary {
+  cursor: pointer;
+}
+
+.format-options-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px 14px;
+  margin-top: 9px;
+}
+
 .checkbox-option {
   display: flex;
   align-items: center;
