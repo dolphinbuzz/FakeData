@@ -49,6 +49,7 @@ src/scripts/
   domain/             # Helpers puros extraídos do app.js
     url-utils.js      # normalizePageUrl, getBaseUrl
     html-utils.js     # escapeHtml
+    address-api.js    # Contrato, cache e retry da BrasilAPI
     mapping-audit.js  # getMappingAudit, auditJson
     field-merge.js    # mergeScannedFields (mescla scan + perfil salvo)
     field-value.js    # resolveFieldType, resolveFieldValue
@@ -159,7 +160,7 @@ Funções puras = alta cobertura (95%+). Integração = mocks complexos (90%+).
 - CSP Compliant: No inline scripts, no eval, no new Function()
 - Sanitização: escapeHtml() para todo user content no DOM
 - Permissões mínimas: activeTab, scripting, storage, sidePanel
-- Zero rede: Nenhuma chamada externa, tudo local
+- Chamadas externas limitadas ao domínio BrasilAPI para CEP e municípios
 
 ## Performance
 - Lazy Load: Dynamic imports no content script

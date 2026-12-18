@@ -185,7 +185,13 @@
             <option value="Masculino">Masculino</option>
           </select>
           <label class="options-label" for="city-input">Cidade específica</label>
-          <input id="city-input" class="option-select" type="text" placeholder="Opcional (ex.: Campinas)" autocomplete="off">
+          <input id="city-input" class="option-select" type="text" list="city-datalist" placeholder="Opcional (ex.: Campinas)" autocomplete="off">
+          <datalist id="city-datalist"></datalist>
+          <label class="options-label" for="cep-input">CEP</label>
+          <div class="cep-controls">
+            <input id="cep-input" class="option-select" type="text" inputmode="numeric" placeholder="01310-930" autocomplete="postal-code">
+            <button id="lookup-cep-button" class="copy-all-button" type="button">Consultar CEP</button>
+          </div>
           <label class="options-label" for="custom-mask">Máscara customizada</label>
           <input id="custom-mask" class="option-select" type="text" value="###.###.###-##" autocomplete="off">
           <label class="options-label" for="pix-type">Tipo de chave Pix</label>

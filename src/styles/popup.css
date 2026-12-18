@@ -431,6 +431,16 @@ h2 {
   font-size: 12px;
 }
 
+.cep-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cep-controls .option-select {
+  width: 120px;
+}
+
 .options-hint {
   width: 100%;
   margin: 2px 0 0;

@@ -22,18 +22,20 @@ const VIN_VALUES = {
   0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8, 9: 9
 };
 const RENAVAM_WEIGHTS = [3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
-const PERSON_FIRST_NAMES = [
-  "Ana Beatriz", "Carlos Eduardo", "Mariana", "Rafael", "Julia", "Lucas",
-  "Beatriz", "Pedro Henrique", "Camila", "Gustavo", "Larissa", "Felipe",
-  "Isabela", "Thiago", "Aline", "Bruno", "Leticia", "Mateus", "Sofia",
-  "Joao Vitor", "Helena", "Diego", "Manuela", "Vinicius", "Amanda",
-  "Arthur", "Bianca", "Caio", "Daniel", "Eduarda", "Enzo", "Fabiana",
-  "Gabriel", "Giovana", "Henrique", "Igor", "Joaquim", "Karen", "Leonardo",
-  "Livia", "Marcelo", "Nicole", "Otavio", "Priscila", "Rodrigo", "Samuel",
-  "Talita", "Valentina", "Vitoria", "Wesley", "Yasmin", "Alice Maria",
-  "Joao Gabriel", "Maria Clara", "Maria Eduarda", "Luiz Felipe", "Alessandra",
-  "Bernardo", "Cecilia", "Davi", "Emanuel", "Fernando", "Heloisa", "Isadora",
-  "Joana", "Laura", "Miguel", "Nicolas", "Raquel", "Sara", "Theo", "Yuri"
+const PERSON_FEMALE_FIRST_NAMES = [
+  "Ana Beatriz", "Mariana", "Julia", "Beatriz", "Camila", "Larissa", "Isabela",
+  "Aline", "Leticia", "Sofia", "Helena", "Manuela", "Amanda", "Bianca", "Eduarda",
+  "Fabiana", "Giovana", "Karen", "Livia", "Nicole", "Priscila", "Talita",
+  "Valentina", "Vitoria", "Yasmin", "Alice Maria", "Maria Clara", "Maria Eduarda",
+  "Alessandra", "Cecilia", "Heloisa", "Isadora", "Joana", "Laura", "Raquel", "Sara"
+];
+const PERSON_MALE_FIRST_NAMES = [
+  "Carlos Eduardo", "Rafael", "Lucas", "Pedro Henrique", "Gustavo", "Felipe",
+  "Thiago", "Bruno", "Mateus", "Joao Vitor", "Diego", "Vinicius", "Arthur",
+  "Caio", "Daniel", "Enzo", "Gabriel", "Henrique", "Igor", "Joaquim",
+  "Leonardo", "Marcelo", "Otavio", "Rodrigo", "Samuel", "Wesley", "Joao Gabriel",
+  "Luiz Felipe", "Bernardo", "Davi", "Emanuel", "Fernando", "Miguel",
+  "Nicolas", "Theo", "Yuri"
 ];
 const PERSON_SURNAMES = [
   "Ferreira", "Costa", "Ribeiro", "Gomes", "Barbosa", "Moura", "Cardoso",
@@ -701,7 +703,7 @@ export function gerarTokenJwt() {
   const header = base64UrlEncode({ alg: "HS256", typ: "JWT" });
   const payload = base64UrlEncode({
     sub: gerarUuid(),
-    name: pick(PERSON_FIRST_NAMES),
+    name: pick([...PERSON_FEMALE_FIRST_NAMES, ...PERSON_MALE_FIRST_NAMES]),
     iat: Math.floor(Date.now() / 1000),
     exp: Math.floor(Date.now() / 1000) + 3600
   });
@@ -742,6 +744,32 @@ function normalizarSexo(value) {
   return "";
 }
 
+function resolverLocalidadePessoa(estadoSelecionado, cidadeInformada) {
+  const cidadeTexto = String(cidadeInformada || "").trim();
+  if (!cidadeTexto) {
+    return {
+      estado: estadoSelecionado,
+      cidade: pick(estadoSelecionado.cidades)
+    };
+  }
+
+  const cidadeNormalizada = normalizar(cidadeTexto);
+  const estadoDaCidade = ESTADOS.find((estado) =>
+    estado.cidades.some((cidade) => normalizar(cidade) === cidadeNormalizada));
+
+  if (estadoDaCidade) {
+    const cidade = estadoDaCidade.cidades.find((item) => normalizar(item) === cidadeNormalizada);
+    return { estado: estadoDaCidade, cidade };
+  }
+
+  const cidadeDaUf = estadoSelecionado.cidades.find((cidade) =>
+    normalizar(cidade) === cidadeNormalizada);
+  return {
+    estado: estadoSelecionado,
+    cidade: cidadeDaUf || cidadeTexto
+  };
+}
+
 export function parseAgeRange(value) {
   if (value && typeof value === "object") {
     const minAge = Number(value.minAge);
@@ -769,30 +797,40 @@ export function createGeneratorData({
   getCity = () => "",
   getPixType = () => "aleatoria",
   getPasswordRules = () => ({ length: 12, upper: true, lower: true, digits: true, symbols: true }),
-  getCustomMask = () => "###.###.###-##"
+  getCustomMask = () => "###.###.###-##",
+  getAddressOverride = () => null
 } = {}) {
   function personContext() {
-    const nome = pick(PERSON_FIRST_NAMES);
-    const sobrenome = pickDistinct(PERSON_SURNAMES, 2).join(" ");
     const sexo = normalizarSexo(getGender()) || pick(["Feminino", "Masculino"]);
-    const estado = getState();
-    const cidadeInformada = String(getCity() || "").trim();
-    const cidade = cidadeInformada
-      ? estado.cidades.find((item) => normalizar(item) === normalizar(cidadeInformada)) || cidadeInformada
-      : pick(estado.cidades);
+    const nome = pick(sexo === "Feminino" ? PERSON_FEMALE_FIRST_NAMES : PERSON_MALE_FIRST_NAMES);
+    const sobrenome = pickDistinct(PERSON_SURNAMES, 2).join(" ");
+    const estadoSelecionado = getState();
+    const localidade = resolverLocalidadePessoa(estadoSelecionado, getCity());
+    const estado = localidade.estado;
+    const cidade = localidade.cidade;
+    const addressOverride = getAddressOverride();
+    const estadoEndereco = addressOverride && typeof addressOverride.state === "string"
+      ? ESTADOS.find((item) => item.sigla === String(addressOverride.state).toUpperCase()) || estado
+      : estado;
+    const coordenadasEndereco = addressOverride
+      && addressOverride.latitude
+      && addressOverride.longitude
+      ? { latitude: addressOverride.latitude, longitude: addressOverride.longitude }
+      : null;
     return {
       nome, sobrenome, sexo, mae: gerarNomeFiliacao(), pai: gerarNomeFiliacao(),
-      cep: `${digits(5)}-${digits(3)}`,
-      endereco: pick(["Rua das Flores", "Avenida Brasil", "Rua das Acácias", "Avenida Central", "Rua do Comércio"]),
+      cep: addressOverride?.cep || `${digits(5)}-${digits(3)}`,
+      endereco: addressOverride?.street || pick(["Rua das Flores", "Avenida Brasil", "Rua das Acácias", "Avenida Central", "Rua do Comércio"]),
       numero: String(randomInt(10, 1999)),
-      bairro: pick(["Centro", "Jardim América", "Vila Nova", "Bela Vista", "Jardim Paulista"]),
-      cidade, estado,
+      bairro: addressOverride?.neighborhood || pick(["Centro", "Jardim América", "Vila Nova", "Bela Vista", "Jardim Paulista"]),
+      cidade: addressOverride?.city || cidade,
+      estado: estadoEndereco,
       dataNascimento: gerarDataNascimento(parseAgeRange(getAgeRange())),
       usuario: gerarNomeUsuario(nome, sobrenome),
       cnh: gerarCnh(),
       banco: gerarDadosBancarios(),
       cartao: gerarCartaoCredito(),
-      coordenadas: gerarCoordenadas()
+      coordenadas: coordenadasEndereco || gerarCoordenadas()
     };
   }
 

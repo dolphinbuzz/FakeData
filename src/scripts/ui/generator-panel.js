@@ -6,6 +6,7 @@ import { formatHistoryLabel, getHistoryEntry, pushHistory } from "../domain/gene
 import { withSeed } from "../domain/random-source.js";
 import { resolveFieldValue } from "../domain/field-value.js";
 import { resolveVehicleContext } from "../domain/vehicle-context.js";
+import { fetchAddressByCep, fetchMunicipiosByUf } from "../domain/address-api.js";
 
 export function initGeneratorPanel({ state, refs, copyText }) {
   const {
@@ -35,6 +36,9 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     ageRange,
     genderSelect,
     cityInput,
+    cityDatalist,
+    cepInput,
+    lookupCepButton,
     customMask,
     seedValue,
     pixType,
@@ -46,6 +50,8 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     typeButtons
   } = refs;
 
+  let addressOverride = null;
+  let municipalityRequestId = 0;
   const generatorConfig = {
     getState: () => gerarEstadoSelecionado(),
     ddds: DDDS,
@@ -59,6 +65,7 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     getCustomMask: () => (customMask && customMask.value ? customMask.value : "###.###.###-##"),
     getAgeRange: () => parseAgeRange(ageRange ? ageRange.value : "all"),
     getPixType: () => pixType ? pixType.value : "aleatoria",
+    getAddressOverride: () => addressOverride,
     getPasswordRules: () => ({
       length: passwordLength ? Number(passwordLength.value) : 12,
       upper: passwordUpper ? passwordUpper.checked : true,
@@ -78,6 +85,7 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     ufSelect.appendChild(option);
   });
   ufSelect.value = localStorage.getItem("fakedata-uf") || "ALL";
+  loadMunicipios();
 
   typeButtons.forEach((button) => {
     button.addEventListener("click", () => {
@@ -95,9 +103,18 @@ export function initGeneratorPanel({ state, refs, copyText }) {
 
   generateButton.addEventListener("click", generate);
   ufSelect.addEventListener("change", () => {
+    addressOverride = null;
+    loadMunicipios();
     generate();
     localStorage.setItem("fakedata-uf", ufSelect.value);
   });
+  if (cityInput) cityInput.addEventListener("change", () => {
+    addressOverride = null;
+  });
+  if (cepInput) cepInput.addEventListener("change", () => {
+    addressOverride = null;
+  });
+  if (lookupCepButton) lookupCepButton.addEventListener("click", lookupCep);
   copyJsonButton.addEventListener("click", () => copyText(
     currentBatch.length > 1 ? serializeRecordsAsJson(currentBatch) : JSON.stringify(state.currentResult, null, 2),
     copyJsonButton
@@ -152,13 +169,103 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     });
   }
 
+  // No popup a área de resultado costuma ficar abaixo da dobra: sem isso o
+  // usuário clica em "Gerar Veículo/Empresa", os dados são gerados, mas a tela
+  // não muda e parece que o botão não funcionou.
+  function revealResultSection() {
+    if (!resultSection || typeof resultSection.scrollIntoView !== "function") return;
+    const viewportHeight = typeof window !== "undefined" ? Number(window.innerHeight) : 0;
+    if (!viewportHeight || typeof resultSection.getBoundingClientRect !== "function") return;
+    const rect = resultSection.getBoundingClientRect();
+    if (!rect) return;
+    const visibleHeight = Math.min(rect.bottom, viewportHeight) - Math.max(rect.top, 0);
+    // Só rola quando a área de resultado está majoritariamente fora da tela,
+    // para não "pular" a página quando o conteúdo já está visível.
+    if (visibleHeight >= Math.min(rect.height, viewportHeight) * 0.5) return;
+    resultSection.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+
   function gerarEstadoSelecionado() {
     const selectedUf = ufSelect.value;
     if (selectedUf === "ALL") return pick(ESTADOS);
     return ESTADOS.find((estado) => estado.sigla === selectedUf) || pick(ESTADOS);
   }
 
+  async function loadMunicipios() {
+    if (!cityDatalist) return;
+    const requestId = ++municipalityRequestId;
+    const uf = ufSelect ? ufSelect.value : "ALL";
+    if (uf === "ALL") {
+      cityDatalist.innerHTML = ESTADOS
+        .flatMap((estado) => estado.cidades)
+        .filter((cidade, index, cidades) => cidades.indexOf(cidade) === index)
+        .map((cidade) => `<option value="${escapeHtml(cidade)}"></option>`)
+        .join("");
+      return;
+    }
+
+    const localEstado = ESTADOS.find((estado) => estado.sigla === uf);
+    cityDatalist.innerHTML = (localEstado ? localEstado.cidades : [])
+      .map((cidade) => `<option value="${escapeHtml(cidade)}"></option>`)
+      .join("");
+    try {
+      const municipios = await fetchMunicipiosByUf(uf);
+      if (requestId !== municipalityRequestId) return;
+      cityDatalist.innerHTML = municipios
+        .map((municipio) => `<option value="${escapeHtml(municipio.nome)}"></option>`)
+        .join("");
+    } catch (_error) {
+      if (requestId !== municipalityRequestId) return;
+      if (batchStatus) batchStatus.textContent = "Municípios locais usados: API de municípios indisponível.";
+    }
+  }
+
+  async function lookupCep() {
+    if (!cepInput) return;
+    if (batchStatus) batchStatus.textContent = "Consultando CEP...";
+    try {
+      const address = await fetchAddressByCep(cepInput.value);
+      addressOverride = address;
+      if (ufSelect) ufSelect.value = address.state;
+      if (cityInput) cityInput.value = address.city;
+      await loadMunicipios();
+      if (batchStatus) batchStatus.textContent = "Endereço localizado pela API.";
+    } catch (error) {
+      addressOverride = null;
+      if (batchStatus) {
+        batchStatus.textContent = error.code === "CEP_NOT_FOUND"
+          ? "CEP não encontrado. Dados locais serão usados."
+          : "API de CEP indisponível. Dados locais serão usados.";
+      }
+    }
+  }
+
+  async function prepareAddressForGeneration() {
+    if (addressOverride || !cepInput || !String(cepInput.value || "").trim()) return "";
+    try {
+      addressOverride = await fetchAddressByCep(cepInput.value);
+      if (ufSelect) ufSelect.value = addressOverride.state;
+      if (cityInput) cityInput.value = addressOverride.city;
+      return "";
+    } catch (error) {
+      addressOverride = null;
+      return error.code === "CEP_NOT_FOUND"
+        ? "CEP não encontrado; dados locais usados."
+        : "API de CEP indisponível; dados locais usados.";
+    }
+  }
+
   function generate() {
+    if (state.selectedType === "person" && cepInput && String(cepInput.value || "").trim() && !addressOverride) {
+      prepareAddressForGeneration().then((addressFallbackMessage) => {
+        generateRecords(addressFallbackMessage);
+      });
+      return;
+    }
+    generateRecords("");
+  }
+
+  function generateRecords(addressFallbackMessage = "") {
     const definition = data[state.selectedType];
     let count;
     try {
@@ -170,10 +277,28 @@ export function initGeneratorPanel({ state, refs, copyText }) {
       return;
     }
     const seed = seedValue ? seedValue.value : "";
-    currentBatch = withSeed(seed, () => Array.from({ length: count }, () => {
-      const context = definition.context ? definition.context() : {};
-      return Object.fromEntries(definition.fields.map(([label, create]) => [label, create(context)]));
-    }));
+    try {
+      currentBatch = withSeed(seed, () => Array.from({ length: count }, () => {
+        const context = definition.context ? definition.context() : {};
+        return Object.fromEntries(definition.fields.map(([label, create]) => [label, create(context)]));
+      }));
+    } catch (error) {
+      // Sem isso uma exceção nos geradores deixava o botão "sem efeito": nada
+      // mudava na tela e o erro só aparecia no console.
+      currentBatch = [];
+      state.currentResult = null;
+      setBatchActionsEnabled(false);
+      const message = `Não foi possível gerar os dados: ${error && error.message ? error.message : error}`;
+      if (batchStatus) batchStatus.textContent = message;
+      if (typeof console !== "undefined" && typeof console.error === "function") {
+        console.error("[FakeData] Falha ao gerar dados", error);
+      }
+      if (resultSection) {
+        resultSection.classList.remove("is-hidden");
+        revealResultSection();
+      }
+      return;
+    }
     setBatchActionsEnabled(true);
     state.currentResult = currentBatch[0];
 
@@ -185,11 +310,15 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     renderHistory();
 
     resultTitle.textContent = count > 1 ? `${definition.label}: ${count} registros` : definition.title;
-    if (batchStatus) batchStatus.textContent = count === 1
-      ? "1 registro gerado."
-      : `${count} registros gerados.`;
+    if (batchStatus) {
+      const successMessage = count === 1 ? "1 registro gerado." : `${count} registros gerados.`;
+      batchStatus.textContent = addressFallbackMessage
+        ? `${successMessage} ${addressFallbackMessage}`
+        : successMessage;
+    }
     renderResultFields(definition.fields.map(([label]) => label));
-    resultSection.classList.remove("is-hidden");
+    if (resultSection) resultSection.classList.remove("is-hidden");
+    revealResultSection();
   }
 
   function setBatchActionsEnabled(enabled) {

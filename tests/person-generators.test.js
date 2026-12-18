@@ -209,6 +209,61 @@ describe("pessoa física - geradores", () => {
 });
 
 describe("pessoa física - contexto e opções", () => {
+  it("usa endereço externo validado no contexto da Pessoa", () => {
+    const data = createGeneratorData({
+      getAddressOverride: () => ({
+        cep: "89010025",
+        state: "SC",
+        city: "Blumenau",
+        neighborhood: "Centro",
+        street: "Rua Doutor Luiz de Freitas Melro",
+        latitude: "-26.9244749",
+        longitude: "-49.0629788"
+      })
+    });
+
+    const ctx = data.person.context();
+    const values = Object.fromEntries(data.person.fields.map(([label, create]) => [label, create(ctx)]));
+
+    expect(ctx.cep).toBe("89010025");
+    expect(ctx.cidade).toBe("Blumenau");
+    expect(ctx.estado.sigla).toBe("SC");
+    expect(ctx.bairro).toBe("Centro");
+    expect(ctx.endereco).toBe("Rua Doutor Luiz de Freitas Melro");
+    expect(ctx.coordenadas).toEqual({
+      latitude: "-26.9244749",
+      longitude: "-49.0629788"
+    });
+    expect(values.CEP).toBe("89010025");
+    expect(values.Cidade).toBe("Blumenau");
+  });
+
+  it("gera primeiro nome compatível com o sexo selecionado", () => {
+    const nomesFemininos = new Set([
+      "Ana Beatriz", "Mariana", "Julia", "Beatriz", "Camila", "Larissa", "Isabela",
+      "Aline", "Leticia", "Sofia", "Helena", "Manuela", "Amanda", "Bianca",
+      "Eduarda", "Fabiana", "Giovana", "Karen", "Livia", "Nicole", "Priscila",
+      "Talita", "Valentina", "Vitoria", "Yasmin", "Alice Maria", "Maria Clara",
+      "Maria Eduarda", "Alessandra", "Cecilia", "Heloisa",
+      "Isadora", "Joana", "Laura", "Raquel", "Sara"
+    ]);
+    const nomesMasculinos = new Set([
+      "Carlos Eduardo", "Rafael", "Lucas", "Pedro Henrique", "Gustavo", "Felipe",
+      "Thiago", "Bruno", "Mateus", "Joao Vitor", "Diego", "Vinicius", "Arthur",
+      "Caio", "Daniel", "Enzo", "Gabriel", "Henrique", "Igor", "Joaquim",
+      "Leonardo", "Marcelo", "Otavio", "Rodrigo", "Samuel", "Wesley", "Joao Gabriel",
+      "Luiz Felipe", "Bernardo", "Davi", "Emanuel", "Fernando", "Miguel",
+      "Nicolas", "Theo", "Yuri"
+    ]);
+
+    for (let index = 0; index < 20; index++) {
+      const feminino = createGeneratorData({ getGender: () => "Feminino" }).person.context();
+      const masculino = createGeneratorData({ getGender: () => "Masculino" }).person.context();
+      expect(nomesFemininos.has(feminino.nome)).toBe(true);
+      expect(nomesMasculinos.has(masculino.nome)).toBe(true);
+    }
+  });
+
   it("respeita sexo, faixa etária, cidade e regras de senha", () => {
     const data = createGeneratorData({
       getState: () => ({ sigla: "SP", nome: "São Paulo", cidades: ["São Paulo", "Campinas"], ddds: ["11"] }),
@@ -239,14 +294,34 @@ describe("pessoa física - contexto e opções", () => {
     expect(["Feminino", "Masculino"]).toContain(sexoPara(() => ""));
   });
 
-  it("respeita cidade informada mesmo fora da lista do estado", () => {
-    const comCidade = (getCity) => createGeneratorData({
-      getState: () => ({ sigla: "SP", nome: "São Paulo", cidades: ["Campinas"], ddds: ["11"] }),
-      getCity
-    }).person.context().cidade;
+  it("aplica pontuação do CPF ao CPF válido e ao CPF inválido", () => {
+    const formatado = createGeneratorData({ getCpfFormatted: () => true }).person.fields;
+    const semFormatacao = createGeneratorData({ getCpfFormatted: () => false }).person.fields;
+    const ctx = createGeneratorData().person.context();
 
-    expect(comCidade(() => "campinas")).toBe("Campinas");
-    expect(comCidade(() => "Santos")).toBe("Santos");
+    const cpfFormatado = formatado.find(([label]) => label === "CPF")[1](ctx);
+    const cpfInvalidoFormatado = formatado.find(([label]) => label === "CPF inválido")[1](ctx);
+    const cpfSemPontos = semFormatacao.find(([label]) => label === "CPF")[1](ctx);
+    const cpfInvalidoSemPontos = semFormatacao.find(([label]) => label === "CPF inválido")[1](ctx);
+
+    expect(cpfFormatado).toMatch(/^\d{3}\.\d{3}\.\d{3}-\d{2}$/);
+    expect(validarCPF(cpfFormatado)).toBe(true);
+    expect(cpfInvalidoFormatado).toMatch(/^\d{3}\.\d{3}\.\d{3}-\d{2}$/);
+    expect(validarCPF(cpfInvalidoFormatado)).toBe(false);
+    expect(cpfSemPontos).toMatch(/^\d{11}$/);
+    expect(validarCPF(cpfSemPontos)).toBe(true);
+    expect(cpfInvalidoSemPontos).toMatch(/^\d{11}$/);
+    expect(validarCPF(cpfInvalidoSemPontos)).toBe(false);
+  });
+
+  it("resolve cidade conhecida para o estado correspondente", () => {
+    const ctx = createGeneratorData({
+      getState: () => ({ sigla: "SP", nome: "São Paulo", cidades: ["Campinas"], ddds: ["11"] }),
+      getCity: () => "Rio de Janeiro"
+    }).person.context();
+
+    expect(ctx.cidade).toBe("Rio de Janeiro");
+    expect(ctx.estado.sigla).toBe("RJ");
   });
 
   it("preenche valores derivados quando o contexto parcial não os informa", () => {

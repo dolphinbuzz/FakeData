@@ -4,6 +4,7 @@ import { createPopupDOM, scannedFields } from "./fixtures/dom-factory.js";
 import { loadApp, nextTick } from "./helpers/app-loader.js";
 import { click, getResultFieldValues } from "./helpers/interaction.js";
 import { validarCPF } from "../src/scripts/generators.js";
+import { clearAddressApiCache } from "../src/scripts/domain/address-api.js";
 let dom;
 let chromeMock;
 let appUtils;
@@ -16,6 +17,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   appUtils.cleanup();
+  clearAddressApiCache();
 });
 
 describe("popup app - gerador de dados", () => {
@@ -66,6 +68,7 @@ describe("popup app - gerador de dados", () => {
     document.querySelector("#gender-select").value = "Feminino";
     document.querySelector("#city-input").value = "Campinas";
     document.querySelector("#custom-mask").value = "##.##-###";
+    document.querySelector("#cpf-formatted").checked = false;
     click("#generate-button");
 
     const labels = [...document.querySelectorAll("#result-fields .field-label")].map((el) => el.textContent);
@@ -75,6 +78,161 @@ describe("popup app - gerador de dados", () => {
     expect(valueFor("Sexo")).toBe("Feminino");
     expect(valueFor("Cidade")).toBe("Campinas");
     expect(valueFor("Valor com máscara")).toMatch(/^\d{2}\.\d{2}-\d{3}$/);
+    expect(valueFor("CPF")).toMatch(/^\d{11}$/);
+    expect(valueFor("CPF inválido")).toMatch(/^\d{11}$/);
+  });
+
+  it("consulta um CEP e sincroniza UF e cidade", async () => {
+    const originalFetch = globalThis.fetch;
+    const fetchMock = vi.fn((url) => Promise.resolve({
+      ok: true,
+      status: 200,
+      json: async () => String(url).includes("/api/ibge/")
+        ? [{ nome: "Blumenau", codigo_ibge: "4202404" }]
+        : ({
+        cep: "89010025",
+        state: "SC",
+        city: "Blumenau",
+        neighborhood: "Centro",
+        street: "Rua Doutor Luiz de Freitas Melro",
+        location: { coordinates: { latitude: "-26.9244749", longitude: "-49.0629788" } }
+      })
+    }));
+    globalThis.fetch = fetchMock;
+
+    try {
+      click("#generator-tab");
+      click("[data-type='person']");
+      document.querySelector("#cep-input").value = "89010-025";
+      click("#lookup-cep-button");
+      await nextTick();
+
+      expect(document.querySelector("#uf-select").value).toBe("SC");
+      expect(document.querySelector("#city-input").value).toBe("Blumenau");
+      expect(document.querySelector("#batch-status").textContent).toBe("Endereço localizado pela API.");
+      expect(fetchMock).toHaveBeenCalledWith(
+        "https://brasilapi.com.br/api/cep/v2/89010025",
+        expect.objectContaining({ method: "GET", signal: expect.any(AbortSignal) })
+      );
+      expect(fetchMock).toHaveBeenCalledWith(
+        "https://brasilapi.com.br/api/ibge/municipios/v1/SC",
+        expect.objectContaining({ method: "GET", signal: expect.any(AbortSignal) })
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("gera endereço da consulta de CEP informada", async () => {
+    const originalFetch = globalThis.fetch;
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        cep: "89010025",
+        state: "SC",
+        city: "Blumenau",
+        neighborhood: "Centro",
+        street: "Rua Doutor Luiz de Freitas Melro",
+        location: { coordinates: { latitude: "-26.9244749", longitude: "-49.0629788" } }
+      })
+    });
+    globalThis.fetch = fetchMock;
+
+    try {
+      click("#generator-tab");
+      click("[data-type='person']");
+      document.querySelector("#cep-input").value = "89010025";
+      click("#generate-button");
+      await nextTick();
+      await nextTick();
+
+      const labels = [...document.querySelectorAll("#result-fields .field-label")].map((el) => el.textContent);
+      const values = getResultFieldValues();
+      const valueFor = (label) => values[labels.indexOf(label)];
+      expect(valueFor("CEP")).toBe("89010025");
+      expect(valueFor("Cidade")).toBe("Blumenau");
+      expect(valueFor("Estado")).toBe("SC - Santa Catarina");
+      expect(valueFor("Bairro")).toBe("Centro");
+      expect(valueFor("Endereço")).toBe("Rua Doutor Luiz de Freitas Melro");
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock).toHaveBeenCalledWith(
+        "https://brasilapi.com.br/api/cep/v2/89010025",
+        expect.objectContaining({ method: "GET", signal: expect.any(AbortSignal) })
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("não consulta o endpoint de CEP ao gerar sem CEP informado", () => {
+    const originalFetch = globalThis.fetch;
+    const fetchMock = vi.fn();
+    globalThis.fetch = fetchMock;
+
+    try {
+      click("#generator-tab");
+      click("[data-type='person']");
+      click("#generate-button");
+
+      expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/api/cep/v2/"))).toHaveLength(0);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("usa endereço local e informa fallback quando a consulta de CEP falha", async () => {
+    const originalFetch = globalThis.fetch;
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError("rede indisponível"));
+    globalThis.fetch = fetchMock;
+
+    try {
+      click("#generator-tab");
+      click("[data-type='person']");
+      document.querySelector("#cep-input").value = "01310930";
+      click("#generate-button");
+      await nextTick();
+      await nextTick();
+
+      const labels = [...document.querySelectorAll("#result-fields .field-label")].map((el) => el.textContent);
+      const values = getResultFieldValues();
+      const generatedCep = values[labels.indexOf("CEP")];
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(generatedCep).not.toBe("01310930");
+      expect(document.querySelector("#batch-status").textContent)
+        .toContain("API de CEP indisponível; dados locais usados.");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("não repete a consulta de CEP após consulta manual antes da geração", async () => {
+    const originalFetch = globalThis.fetch;
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        cep: "89010025",
+        state: "SC",
+        city: "Blumenau",
+        neighborhood: "Centro",
+        street: "Rua Doutor Luiz de Freitas Melro"
+      })
+    });
+    globalThis.fetch = fetchMock;
+
+    try {
+      click("#generator-tab");
+      click("[data-type='person']");
+      document.querySelector("#cep-input").value = "89010-025";
+      click("#lookup-cep-button");
+      await nextTick();
+      click("#generate-button");
+
+      expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/api/cep/v2/"))).toHaveLength(1);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   it("reproduz os mesmos dados com a mesma seed", () => {
@@ -271,5 +429,95 @@ describe("popup app - gerador de dados", () => {
     vi.advanceTimersByTime(1200);
     expect(copyButton.textContent).toBe(originalText);
     vi.useRealTimers();
+  });
+});
+describe("popup app - feedback da geração", () => {
+  function stubViewport(innerHeight) {
+    const original = Object.getOwnPropertyDescriptor(window, "innerHeight");
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: innerHeight });
+    return () => {
+      if (original) Object.defineProperty(window, "innerHeight", original);
+      else delete window.innerHeight;
+    };
+  }
+
+  function stubResultRect(resultSection, rect) {
+    resultSection.getBoundingClientRect = () => ({
+      top: rect.top,
+      bottom: rect.bottom,
+      height: rect.bottom - rect.top,
+      left: 0,
+      right: 400,
+      width: 400,
+      x: 0,
+      y: rect.top,
+      toJSON: () => rect
+    });
+  }
+
+  it("rola até o resultado quando ele nasce abaixo da dobra do popup", () => {
+    const restoreViewport = stubViewport(600);
+    const resultSection = document.querySelector("#result-section");
+    stubResultRect(resultSection, { top: 630, bottom: 1430 });
+    const scrollSpy = vi.fn();
+    resultSection.scrollIntoView = scrollSpy;
+
+    try {
+      click("#generator-tab");
+      click("[data-type='vehicle']");
+
+      expect(document.querySelector("#result-title").textContent).toBe("Veículo gerado");
+      expect(scrollSpy).toHaveBeenCalledWith({ block: "start", behavior: "smooth" });
+
+      // Mesmo comportamento para empresa, que era o outro botão relatado.
+      scrollSpy.mockClear();
+      click("[data-type='company']");
+      expect(document.querySelector("#result-title").textContent).toBe("Empresa gerada");
+      expect(scrollSpy).toHaveBeenCalledWith({ block: "start", behavior: "smooth" });
+    } finally {
+      delete resultSection.scrollIntoView;
+      restoreViewport();
+    }
+  });
+
+  it("não rola a página quando o resultado já está visível", () => {
+    const restoreViewport = stubViewport(768);
+    const resultSection = document.querySelector("#result-section");
+    stubResultRect(resultSection, { top: 200, bottom: 600 });
+    const scrollSpy = vi.fn();
+    resultSection.scrollIntoView = scrollSpy;
+
+    try {
+      click("#generator-tab");
+      click("[data-type='company']");
+      expect(scrollSpy).not.toHaveBeenCalled();
+    } finally {
+      delete resultSection.scrollIntoView;
+      restoreViewport();
+    }
+  });
+
+  it("mostra o erro da geração em vez de deixar o botão sem efeito", () => {
+    const randomSpy = vi.spyOn(Math, "random").mockImplementation(() => {
+      throw new Error("falha simulada no gerador");
+    });
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      click("#generator-tab");
+      click("[data-type='vehicle']");
+
+      const status = document.querySelector("#batch-status").textContent;
+      expect(status).toContain("Não foi possível gerar os dados");
+      expect(status).toContain("falha simulada no gerador");
+      expect(errorSpy).toHaveBeenCalledWith(
+        "[FakeData] Falha ao gerar dados",
+        expect.objectContaining({ message: "falha simulada no gerador" })
+      );
+      expect(document.querySelector("#result-section").classList.contains("is-hidden")).toBe(false);
+    } finally {
+      randomSpy.mockRestore();
+      errorSpy.mockRestore();
+    }
   });
 });

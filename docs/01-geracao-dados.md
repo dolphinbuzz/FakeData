@@ -55,6 +55,8 @@ Módulo responsável pela geração de dados fictícios realistas para testes de
 
 ## Configurações do Usuário
 - **UF**: 27 opções + "ALL" (persiste em `localStorage.fakedata-uf`)
+- **Cidade**: sugestões por UF carregadas da BrasilAPI, com fallback para a lista local
+- **CEP**: consulta explícita ou consulta automática na geração; endereços externos podem preencher CEP, UF, cidade, bairro e rua
 - **CPF formatado**: Checkbox (persiste via callback `getCpfFormatted`)
 - **CNPJ formatado**: Checkbox (`getCnpjFormatted`)
 - **CNPJ alfanumérico**: Checkbox (`getCnpjAlphanumeric`)

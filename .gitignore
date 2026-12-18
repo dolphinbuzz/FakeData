@@ -172,7 +172,10 @@ plan/*
 # ----------------------------------------------------------------------
 TODO.md
 CODE-REVIEW*.md
+REVIEW_COPILOT.md
+REVIEW_OPENCODE.md
 IMPLEMENTATION-PLAN.md
+REVIEW*.md
 
 # Arquivos que DEVEM ser versionados (exceções explícitas)
 # ----------------------------------------------------------------------

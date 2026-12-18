@@ -130,6 +130,7 @@ interface GeneratorOptions {
   getCnpjFormatted: () => boolean;           // UI checkbox
   getCnpjAlphanumeric: () => boolean;        // UI checkbox
   getVehicleCatalog: () => VehicleCatalogEntry[];
+  getAddressOverride: () => AddressOverride | null;
 }
 ```
 
