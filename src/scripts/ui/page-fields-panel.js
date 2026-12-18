@@ -60,6 +60,10 @@ export function initPageFieldsPanel({
     importProfilesInput
   } = refs;
 
+  function setStatus(message) {
+    if (pageFieldsStatus) pageFieldsStatus.textContent = message;
+  }
+
   function getTypeOptionsMarkup(field, query = "") {
     return filterMappingTypes(query).map(([value, label]) =>
       `<button type="button" class="page-field-type-option" role="option" aria-selected="${field.dataType === value}" value="${escapeHtml(value)}">${escapeHtml(label)}</button>`
@@ -146,14 +150,14 @@ export function initPageFieldsPanel({
 
   function clearAllPageFields() {
     if (!state.pageFields.length) {
-      if (pageFieldsStatus) pageFieldsStatus.textContent = "Nenhum preenchimento para limpar.";
+      setStatus("Nenhum preenchimento para limpar.");
       return;
     }
 
     const selectors = state.pageFields.map((field) => field.selector);
     sendToPage({ action: ACTIONS.CLEAR_PAGE_FIELDS, selectors }, (response, error) => {
       if (error || !response || response.error) {
-        if (pageFieldsStatus) pageFieldsStatus.textContent = "Não foi possível limpar os campos desta página.";
+        setStatus("Não foi possível limpar os campos desta página.");
         return;
       }
       const failed = Array.isArray(response.failed) ? response.failed : [];
@@ -565,7 +569,7 @@ export function initPageFieldsPanel({
       try {
         fields = buildTemplateFields(templateId);
       } catch {
-        if (pageFieldsStatus) pageFieldsStatus.textContent = "Selecione um template válido.";
+        setStatus("Selecione um template válido.");
         return;
       }
       const existentes = new Set(state.pageFields.map((field) => `${field.label}::${field.dataType}`));
@@ -586,15 +590,15 @@ export function initPageFieldsPanel({
       scanPageFields();
       return;
     }
-    if (pageFieldsStatus) pageFieldsStatus.textContent = "Clique no elemento desejado da página para adicionar o seletor...";
+    setStatus("Clique no elemento desejado da página para adicionar o seletor...");
     sendToPage({ action: ACTIONS.CAPTURE_NEXT_CLICK }, (response, error) => {
       if (error || !response || !response.captured || !response.field || !response.field.selector) {
-        if (pageFieldsStatus) pageFieldsStatus.textContent = "Não foi possível adicionar o seletor.";
+        setStatus("Não foi possível adicionar o seletor.");
         return;
       }
       const captured = response.field;
       if (state.pageFields.some((field) => field.selector === captured.selector)) {
-        if (pageFieldsStatus) pageFieldsStatus.textContent = "Esse seletor já está mapeado.";
+        setStatus("Esse seletor já está mapeado.");
         return;
       }
       state.pageFields.push({
@@ -607,7 +611,7 @@ export function initPageFieldsPanel({
       });
       renderPageFields();
       updateMarkAllButton();
-      if (pageFieldsStatus) pageFieldsStatus.textContent = "Seletor adicionado. Salve os seletores para mantê-lo no perfil.";
+      setStatus("Seletor adicionado. Salve os seletores para mantê-lo no perfil.");
     });
   }
 
@@ -626,24 +630,24 @@ export function initPageFieldsPanel({
 
   function exportProfilesFile() {
     if (!state.activeBaseUrl) {
-      if (pageFieldsStatus) pageFieldsStatus.textContent = "Abra uma página para exportar os mapeamentos salvos.";
+      setStatus("Abra uma página para exportar os mapeamentos salvos.");
       return;
     }
     readProfiles(state.activeBaseUrl, (profiles) => {
       if (!profiles.length) {
-        if (pageFieldsStatus) pageFieldsStatus.textContent = "Nenhum mapeamento salvo para exportar.";
+        setStatus("Nenhum mapeamento salvo para exportar.");
         return;
       }
       const carimbo = new Date().toISOString().replace(/[:.]/g, "-");
       downloadJsonFile(serializeProfiles(profiles), `fakedata-perfis-${carimbo}.json`);
-      if (pageFieldsStatus) pageFieldsStatus.textContent = `${profiles.length} perfil(is) exportado(s).`;
+      setStatus(`${profiles.length} perfil(is) exportado(s).`);
     });
   }
 
   function importProfilesFile(file) {
     if (!file) return;
     if (!state.activeBaseUrl) {
-      if (pageFieldsStatus) pageFieldsStatus.textContent = "Abra uma página para importar os mapeamentos.";
+      setStatus("Abra uma página para importar os mapeamentos.");
       return;
     }
     const reader = new FileReader();
@@ -652,21 +656,21 @@ export function initPageFieldsPanel({
       try {
         imported = parseProfilesFile(String(reader.result || ""));
       } catch (error) {
-        if (pageFieldsStatus) pageFieldsStatus.textContent = error.message;
+        setStatus(error.message);
         return;
       }
       readProfiles(state.activeBaseUrl, (existentes) => {
         const merged = mergeProfiles(existentes, imported);
         const finalizar = () => {
           updateSavedProfiles(merged);
-          if (pageFieldsStatus) pageFieldsStatus.textContent = `${imported.length} perfil(is) importado(s).`;
+          setStatus(`${imported.length} perfil(is) importado(s).`);
         };
         if (typeof writeProfiles === "function") writeProfiles(state.activeBaseUrl, merged, finalizar);
         else finalizar();
       });
     };
     reader.onerror = () => {
-      if (pageFieldsStatus) pageFieldsStatus.textContent = "Não foi possível ler o arquivo de perfis.";
+      setStatus("Não foi possível ler o arquivo de perfis.");
     };
     reader.readAsText(file);
   }
@@ -679,19 +683,19 @@ export function initPageFieldsPanel({
 
   function toggleMarkAllFields() {
     if (!state.pageFields.length) {
-      if (pageFieldsStatus) pageFieldsStatus.textContent = "Nenhum campo encontrado para marcar.";
+      setStatus("Nenhum campo encontrado para marcar.");
       return;
     }
     const markableFields = state.pageFields.filter((field) => field.selector);
     if (!markableFields.length) {
-      if (pageFieldsStatus) pageFieldsStatus.textContent = "Nenhum campo possui seletor utilizável para marcar.";
+      setStatus("Nenhum campo possui seletor utilizável para marcar.");
       return;
     }
     const allMarked = markableFields.every((field) => state.markedSelectors.has(field.selector));
     const action = allMarked ? ACTIONS.UNMARK_ALL_FIELDS : ACTIONS.MARK_ALL_FIELDS;
     sendToPage({ action, selectors: markableFields.map((field) => field.selector) }, (response, error) => {
       if (error || !response) {
-        if (pageFieldsStatus) pageFieldsStatus.textContent = "Não foi possível atualizar as marcações.";
+        setStatus("Não foi possível atualizar as marcações.");
         return;
       }
       state.markedSelectors = new Set(allMarked ? [] : (response.selectors || []));
@@ -710,10 +714,10 @@ export function initPageFieldsPanel({
   }
 
   function captureFieldSelector(index) {
-    if (pageFieldsStatus) pageFieldsStatus.textContent = "Clique no elemento desejado da página...";
+    setStatus("Clique no elemento desejado da página...");
     sendToPage({ action: ACTIONS.CAPTURE_NEXT_CLICK }, (response, error) => {
       if (error || !response || !response.captured || !response.field) {
-        if (pageFieldsStatus) pageFieldsStatus.textContent = "Não foi possível capturar um campo.";
+        setStatus("Não foi possível capturar um campo.");
         return;
       }
       state.pageFields[index] = {
@@ -724,13 +728,13 @@ export function initPageFieldsPanel({
         dataType: state.pageFields[index].dataType === "text" ? response.field.inferredType : state.pageFields[index].dataType
       };
       renderPageFields();
-      if (pageFieldsStatus) pageFieldsStatus.textContent = "Seletor capturado. Salve o mapeamento para mantê-lo.";
+      setStatus("Seletor capturado. Salve o mapeamento para mantê-lo.");
     });
   }
 
   function savePageMappings() {
     if (!state.activePageUrl || !state.pageFields.length) {
-      if (pageFieldsStatus) pageFieldsStatus.textContent = "Nenhum mapeamento para salvar.";
+      setStatus("Nenhum mapeamento para salvar.");
       return;
     }
     const selectedProfile = getCurrentProfile(state.savedProfiles);
@@ -769,7 +773,7 @@ export function initPageFieldsPanel({
 
   function fillAllPageFields() {
     if (!state.pageFields.length) {
-      if (pageFieldsStatus) pageFieldsStatus.textContent = "Nenhum campo mapeado.";
+      setStatus("Nenhum campo mapeado.");
       return;
     }
     // P1: só campos fixados participam da escolha do veículo; os demais entram
@@ -781,7 +785,7 @@ export function initPageFieldsPanel({
       const base = state.pageFields.map((field, index) => ({ ...field, value: values[index] }));
       resolved = rules.length ? applyConditionalRules(base, rules) : base;
     } catch (error) {
-      if (pageFieldsStatus) pageFieldsStatus.textContent = error.message;
+      setStatus(error.message);
       return;
     }
     const fields = resolved.map((field) => ({
