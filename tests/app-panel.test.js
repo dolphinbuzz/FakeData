@@ -4,13 +4,12 @@ import { createPopupDOM, scannedFields } from "./fixtures/dom-factory.js";
 import { loadApp, nextTick } from "./helpers/app-loader.js";
 import { click } from "./helpers/interaction.js";
 
-let dom;
 let chromeMock;
 let appUtils;
 let closeSpy;
 
 beforeEach(async () => {
-  dom = createPopupDOM();
+  createPopupDOM();
   chromeMock = createChromeMock({ scanFields: scannedFields });
   appUtils = await loadApp(chromeMock);
   closeSpy = vi.spyOn(window, "close").mockImplementation(() => {});

@@ -5,12 +5,11 @@ import { createPopupDOM, scannedFields } from "./fixtures/dom-factory.js";
 import { loadApp } from "./helpers/app-loader.js";
 import { getLastSentMessage } from "./helpers/interaction.js";
 
-let dom;
 let chromeMock;
 let appUtils;
 
 beforeEach(async () => {
-  dom = createPopupDOM();
+  createPopupDOM();
   chromeMock = createChromeMock({ scanFields: scannedFields });
   appUtils = await loadApp(chromeMock);
 });
@@ -70,7 +69,7 @@ describe("popup app - preenchimento sob demanda do controle flutuante", () => {
         fields: [{ ...scannedFields[0], dataType: "email", fixed: true, fixedValue: "fixo@example.test" }],
       }],
     });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     appUtils.clearSentMessages();

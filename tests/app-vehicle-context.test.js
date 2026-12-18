@@ -37,12 +37,11 @@ const vehicleCatalog = [
   { marca: "Toyota", modelos: ["Corolla"] },
 ];
 
-let dom;
 let chromeMock;
 let appUtils;
 
 beforeEach(async () => {
-  dom = createPopupDOM();
+  createPopupDOM();
   chromeMock = createChromeMock({ scanFields: vehicleFields, vehicleCatalog });
   appUtils = await loadApp(chromeMock);
 });
@@ -131,7 +130,7 @@ describe("popup app - coerência de marca e modelo no preenchimento individual",
         ],
       }],
     });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     const rows = document.querySelectorAll(".page-field");

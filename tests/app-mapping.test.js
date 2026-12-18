@@ -5,12 +5,11 @@ import { createPopupDOM, scannedFields } from "./fixtures/dom-factory.js";
 import { loadApp, nextTick } from "./helpers/app-loader.js";
 import { click, pressShortcut, expectSentAction, getLastSentMessage, getPageFieldsStatus, getMappedFields, getResultFieldValues } from "./helpers/interaction.js";
 
-let dom;
 let chromeMock;
 let appUtils;
 
 beforeEach(async () => {
-  dom = createPopupDOM();
+  createPopupDOM();
   chromeMock = createChromeMock({ scanFields: scannedFields });
   appUtils = await loadApp(chromeMock);
 });
@@ -150,7 +149,7 @@ describe("popup app - mapeamento de campos", () => {
       scanFields: scannedFields,
       vehicleCatalog: [{ marca: "Ford", modelos: ["Ka", "Ranger"] }],
     });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     click("[data-type='vehicle']");
@@ -387,7 +386,7 @@ describe("popup app - salvamento de mapeamentos", () => {
         fields: [{ ...scannedFields[0], dataType: "email", fixed: true, fixedValue: "fixo@example.test" }],
       }],
     });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     expect(document.querySelector("#saved-mappings-select").value).toBe("profile-1");
@@ -431,7 +430,7 @@ describe("popup app - salvamento de mapeamentos", () => {
         fields: [{ ...scannedFields[0], dataType: "email", fixed: true, fixedValue: "fixo@example.test" }],
       }],
     });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     appUtils.clearSentMessages();

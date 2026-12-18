@@ -38,6 +38,8 @@ const importProfilesInput = document.querySelector("#import-profiles-input");
 const pageFieldsElement = document.querySelector("#page-fields");
 const pageFieldsStatus = document.querySelector("#page-fields-status");
 const monitoredTabSelect = document.querySelector("#monitored-tab-select");
+// Atribuído em initPageFieldsPanel (mais abaixo); lido por funções declaradas antes.
+// eslint-disable-next-line prefer-const
 let pageFieldsPanel;
 
 function loadFloatingControlsPreference(callback) {

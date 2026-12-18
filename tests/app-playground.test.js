@@ -1,16 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ACTIONS } from "../src/scripts/messages.js";
 import { createChromeMock } from "./fixtures/chrome-mock.js";
 import { createPopupDOM, scannedFields } from "./fixtures/dom-factory.js";
-import { loadApp, nextTick } from "./helpers/app-loader.js";
-import { click, expectSentAction, getLastSentMessage, getPageFieldsStatus } from "./helpers/interaction.js";
+import { loadApp } from "./helpers/app-loader.js";
+import { click, getPageFieldsStatus } from "./helpers/interaction.js";
 
-let dom;
 let chromeMock;
 let appUtils;
 
 beforeEach(async () => {
-  dom = createPopupDOM();
+  createPopupDOM();
   chromeMock = createChromeMock({ scanFields: scannedFields });
   appUtils = await loadApp(chromeMock);
 });
@@ -95,7 +94,7 @@ describe("popup app - playground de seletores", () => {
       scanFields: scannedFields,
       openTabs: [{ id: 1, url: "chrome://settings/", active: true }],
     });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     click("#playground-mapping-tab");

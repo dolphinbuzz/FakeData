@@ -564,7 +564,7 @@ export function initPageFieldsPanel({
       let fields;
       try {
         fields = buildTemplateFields(templateId);
-      } catch (error) {
+      } catch {
         if (pageFieldsStatus) pageFieldsStatus.textContent = "Selecione um template válido.";
         return;
       }

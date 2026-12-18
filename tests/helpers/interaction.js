@@ -1,4 +1,4 @@
-import { vi } from "vitest";
+import {  } from "vitest";
 
 /**
  * Clica em um elemento via seletor.

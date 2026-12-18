@@ -5,12 +5,11 @@ import { loadApp, nextTick } from "./helpers/app-loader.js";
 import { click, getResultFieldValues } from "./helpers/interaction.js";
 import { validarCPF } from "../src/scripts/generators.js";
 import { clearAddressApiCache } from "../src/scripts/domain/address-api.js";
-let dom;
 let chromeMock;
 let appUtils;
 
 beforeEach(async () => {
-  dom = createPopupDOM();
+  createPopupDOM();
   chromeMock = createChromeMock({ scanFields: scannedFields });
   appUtils = await loadApp(chromeMock);
 });

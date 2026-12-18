@@ -264,7 +264,7 @@ function hasAngularAttributes(element) {
 function uniqueCandidate(element, selector) {
   try {
     return document.querySelectorAll(selector).length === 1 && document.querySelector(selector) === element;
-  } catch (error) {
+  } catch {
     return false;
   }
 }
@@ -485,7 +485,7 @@ function scan() {
 function currentPageUrl() {
   try {
     return window.location.href;
-  } catch (error) {
+  } catch {
     return null;
   }
 }

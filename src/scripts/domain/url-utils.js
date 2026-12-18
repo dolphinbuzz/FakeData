@@ -39,7 +39,7 @@ export function normalizePageUrl(url) {
     parsed.hash = "";
     parsed.search = "";
     return parsed.toString();
-  } catch (error) {
+  } catch {
     return url;
   }
 }
@@ -59,7 +59,7 @@ export function getBaseUrl(url) {
     }
     const port = parsed.port ? `:${parsed.port}` : "";
     return `${parsed.protocol}//${domain}${port}`;
-  } catch (error) {
+  } catch {
     return "";
   }
 }
