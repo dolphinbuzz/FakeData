@@ -32,6 +32,33 @@ describe("popup app - gerador de dados", () => {
     }
   });
 
+  it("agrupa as opções de empresa num bloco recolhível, fechado por padrão", () => {
+    const details = document.querySelector("#company-options > details");
+    expect(details).not.toBeNull();
+    expect(details.open).toBe(false);
+    expect(details.querySelector(":scope > summary").textContent.trim()).toBe("Opções de CNPJ");
+    expect(details.querySelector("#cnpj-alphanumeric")).not.toBeNull();
+    expect(details.querySelector("#cnpj-formatted")).not.toBeNull();
+  });
+
+  it("respeita as opções de CNPJ mesmo com o bloco recolhido", () => {
+    click("#generator-tab");
+    click("[data-type='company']");
+    expect(document.querySelector("#company-options > details").open).toBe(false);
+    const cnpjValue = () => {
+      const labels = [...document.querySelectorAll("#result-fields .field-label")].map((el) => el.textContent);
+      return getResultFieldValues()[labels.indexOf("CNPJ")];
+    };
+
+    document.querySelector("#cnpj-formatted").checked = false;
+    click("#generate-button");
+    expect(cnpjValue()).toMatch(/^\d{14}$/);
+
+    document.querySelector("#cnpj-formatted").checked = true;
+    click("#generate-button");
+    expect(cnpjValue()).toMatch(/^\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}$/);
+  });
+
   it("respeita as opções de CPF mesmo com o bloco recolhido", () => {
     click("#generator-tab");
     click("[data-type='person']");

@@ -232,15 +232,19 @@
         </div>
 
         <div id="company-options" class="format-options is-hidden">
-          <span class="options-label">Opções de CNPJ</span>
-          <label class="checkbox-option">
-            <input id="cnpj-alphanumeric" type="checkbox">
-            <span>Alfanumérico</span>
-          </label>
-          <label class="checkbox-option">
-            <input id="cnpj-formatted" type="checkbox" checked>
-            <span>Com pontuação</span>
-          </label>
+          <details class="format-options-collapsible">
+            <summary class="options-label">Opções de CNPJ</summary>
+            <div class="format-options-body">
+              <label class="checkbox-option">
+                <input id="cnpj-alphanumeric" type="checkbox">
+                <span>Alfanumérico</span>
+              </label>
+              <label class="checkbox-option">
+                <input id="cnpj-formatted" type="checkbox" checked>
+                <span>Com pontuação</span>
+              </label>
+            </div>
+          </details>
         </div>
 
         <button id="generate-button" class="generate-button" type="button">
