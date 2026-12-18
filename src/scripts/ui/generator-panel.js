@@ -27,13 +27,11 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     restoreHistoryButton,
     personOptions,
     companyOptions,
-    vehicleOptions,
     openVehicleCatalogButton,
     ufSelect,
     cpfFormatted,
     cnpjFormatted,
     cnpjAlphanumeric,
-    renavamFormatted,
     ageRange,
     genderSelect,
     cityInput,
@@ -59,7 +57,6 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     getCpfFormatted: () => cpfFormatted ? cpfFormatted.checked : true,
     getCnpjFormatted: () => cnpjFormatted ? cnpjFormatted.checked : true,
     getCnpjAlphanumeric: () => cnpjAlphanumeric ? cnpjAlphanumeric.checked : false,
-    getRenavamFormatted: () => renavamFormatted ? renavamFormatted.checked : false,
     getVehicleCatalog: () => state.vehicleCatalog,
     getGender: () => (genderSelect ? genderSelect.value : ""),
     getCity: () => (cityInput ? cityInput.value : ""),
@@ -96,7 +93,6 @@ export function initGeneratorPanel({ state, refs, copyText }) {
       generateLabel.textContent = data[state.selectedType].label;
       personOptions.classList.toggle("is-hidden", state.selectedType !== "person");
       companyOptions.classList.toggle("is-hidden", state.selectedType !== "company");
-      vehicleOptions.classList.toggle("is-hidden", state.selectedType !== "vehicle");
       if (openVehicleCatalogButton) openVehicleCatalogButton.hidden = state.selectedType !== "vehicle";
       generate();
     });

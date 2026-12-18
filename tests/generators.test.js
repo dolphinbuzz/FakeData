@@ -397,24 +397,18 @@ describe("geradores", () => {
     expect(validarChassi("1M8GDM9A0KP042788")).toBe(false);
   });
 
-  it("gera RENAVAMs válidos com dígito verificador módulo 11", () => {
-    const renavams = Array.from({ length: 30 }, gerarRenavam);
-    const renavamsSemFormatacao = Array.from({ length: 30 }, () => gerarRenavam(false));
+  it("gera RENAVAMs válidos: 11 dígitos, sem pontuação, DV módulo 11", () => {
+    const renavams = Array.from({ length: 30 }, () => gerarRenavam());
 
     expect(renavams.every(validarRenavam)).toBe(true);
-    expect(renavamsSemFormatacao.every(validarRenavam)).toBe(true);
-    expect(renavams.every((v) => /^\d{3}\.\d{3}\.\d{3}-\d{2}$/.test(v))).toBe(true);
-    expect(renavamsSemFormatacao.every((v) => /^\d{11}$/.test(v))).toBe(true);
+    expect(renavams.every((v) => /^\d{11}$/.test(v))).toBe(true);
     expect(validarRenavam("12345678901")).toBe(false);
-    expect(validarRenavam("123.456.789-01")).toBe(false);
   });
 
-  it("mantém a opção de formatação do Renavam na ficha de veículo", () => {
-    const gerarCampoRenavam = (options) =>
-      createGeneratorData(options).vehicle.fields.find(([label]) => label === "Renavam")[1]();
-
-    expect(gerarCampoRenavam({ getRenavamFormatted: () => true })).toMatch(/^\d{3}\.\d{3}\.\d{3}-\d{2}$/);
-    expect(gerarCampoRenavam({ getRenavamFormatted: () => false })).toMatch(/^\d{11}$/);
+  it("gera o Renavam da ficha de veículo sempre sem pontuação", () => {
+    const renavam = createGeneratorData({}).vehicle.fields.find(([label]) => label === "Renavam")[1]();
+    expect(renavam).toMatch(/^\d{11}$/);
+    expect(validarRenavam(renavam)).toBe(true);
   });
 
   it("rejeita documentos inválidos e aceita entradas mascaradas", () => {
@@ -448,8 +442,7 @@ describe("geradores", () => {
     expect(generateMappedValue("unknown", context)).toMatch(/^(acme|qa-lab|teste|sandbox|exemplo)\d{2}$/);
     expect(generateMappedValue("chassi", context)).toMatch(/^[A-HJ-NPR-Z0-9]{17}$/);
     expect(generateMappedValue("renavam", context)).toMatch(/^\d{11}$/);
-    expect(generateMappedValue("renavam", context, "", { getRenavamFormatted: () => true })).toMatch(/^\d{11}$/);
-    expect(generateMappedValue("renavam", context, "", { getRenavamFormatted: () => false })).toMatch(/^\d{11}$/);
+    expect(generateMappedValue("renavam", context)).toMatch(/^\d{11}$/);
     expect(generateMappedValue("brand", context, "", {
       getVehicleCatalog: () => [{ marca: "Ford", modelos: ["Ka"] }]
     })).toBe("Ford");

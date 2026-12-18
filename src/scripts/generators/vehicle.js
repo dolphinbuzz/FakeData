@@ -152,19 +152,20 @@ export function validarChassi(value) {
   return normalized[8] === vinCheckDigit(normalized);
 }
 
-export function gerarRenavam(formatado = true) {
+// Renavam (Portaria DENATRAN 27/2013): 11 dígitos numéricos, sem pontuação. Os 10 primeiros
+// recebem os pesos 3,2,9,8,7,6,5,4,3,2; o DV é 11 − (soma mod 11), e resto 0 ou 1 → 0.
+export function gerarRenavam() {
   const base = Array.from({ length: 10 }, () => randomInt(0, 9));
   if (todosIguais(base.join(""))) base[9] = (base[9] + 1) % 10;
   const soma = base.reduce((acc, digito, i) => acc + digito * RENAVAM_WEIGHTS[i], 0);
   const resto = soma % 11;
   const dv = resto < 2 ? 0 : 11 - resto;
-  const numeroCompleto = [...base, dv].join("");
-  return formatado ? numeroCompleto.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4") : numeroCompleto;
+  return [...base, dv].join("");
 }
 
 export function validarRenavam(valor) {
-  const numeros = String(valor).replace(/\D/g, "");
-  if (numeros.length !== 11 || todosIguais(numeros)) return false;
+  const numeros = String(valor ?? "").trim();
+  if (!/^\d{11}$/.test(numeros) || todosIguais(numeros)) return false;
   const base = numeros.slice(0, 10).split("").map(Number);
   const dvInformado = Number(numeros[10]);
   const soma = base.reduce((acc, digito, i) => acc + digito * RENAVAM_WEIGHTS[i], 0);

@@ -64,14 +64,23 @@ describe("CNPJ", () => {
 });
 
 describe("Renavam", () => {
+  // Portaria DENATRAN 27/2013: 11 dígitos numéricos; DV módulo 11 com pesos
+  // 3,2,9,8,7,6,5,4,3,2 sobre os 10 primeiros (resto 0 ou 1 → 0).
+  it("aceita Renavam de referência e exige só dígitos, sem pontuação", () => {
+    expect(validarRenavam("00639884962")).toBe(true);
+    expect(validarRenavam("00639884963")).toBe(false);
+    expect(validarRenavam("006.398.849-62")).toBe(false);
+    expect(validarRenavam("0063988496-2")).toBe(false);
+    expect(validarRenavam("639884962")).toBe(false);
+  });
+
   it("rejeita sequências de um único dígito repetido", () => {
     expect(validarRenavam("00000000000")).toBe(false);
-    expect(validarRenavam("000.000.000-00")).toBe(false);
   });
 
   it("nunca gera Renavam com todos os dígitos iguais", () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
-    const gerado = gerarRenavam(false);
+    const gerado = gerarRenavam();
     expect(gerado).not.toBe("00000000000");
     expect(validarRenavam(gerado)).toBe(true);
   });
