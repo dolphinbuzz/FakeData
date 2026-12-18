@@ -31,6 +31,7 @@
   const markedFields = new Map();
   const pageControls = new Map();
   let pageControlFields = [];
+  let lastFillSnapshot = null;
   const controlStyle = document.createElement("style");
   controlStyle.id = "fakedata-page-control-style";
   controlStyle.textContent = `
@@ -140,10 +141,19 @@
   }
 
   function fillSelect(element, value) {
+    const wanted = selectorEngine.normalize(value);
+    // Valor vazio (ex.: desfazer um select que estava no placeholder): as opções
+    // vazias são filtradas para o preenchimento normal, mas precisam ser
+    // restauradas no undo.
+    if (wanted === "") {
+      element.value = "";
+      element.dispatchEvent(new Event("input", { bubbles: true }));
+      element.dispatchEvent(new Event("change", { bubbles: true }));
+      return Promise.resolve(true);
+    }
     return waitForSelectOptions(element).then((options) => {
       if (!options.length) return false;
 
-      const wanted = selectorEngine.normalize(value);
       const matchingOption = options.find((option) =>
         selectorEngine.normalize(option.value) === wanted || selectorEngine.normalize(option.textContent) === wanted ||
         selectorEngine.normalize(option.textContent).includes(wanted) || wanted.includes(selectorEngine.normalize(option.textContent))
@@ -235,6 +245,24 @@
   function supportsIncrementalTyping(element) {
     return element.tagName === "TEXTAREA" ||
       (element.tagName === "INPUT" && ["text", "email", "password", "search", "tel", "url"].includes(element.type));
+  }
+
+  function wait(milliseconds) {
+    return new Promise((resolve) => setTimeout(resolve, milliseconds));
+  }
+
+  function snapshotField(selector) {
+    try {
+      const mappedElement = find(selector);
+      const element = select2NativeField(mappedElement) || mappedElement;
+      if (!element) return null;
+      if (element.type === "checkbox" || element.type === "radio") {
+        return { selector, checked: Boolean(element.checked) };
+      }
+      return { selector, value: element.value == null ? "" : String(element.value) };
+    } catch (error) {
+      return null;
+    }
   }
 
   async function fill(selector, value) {
@@ -551,11 +579,22 @@
     }
     if (message.action === actions.FILL_ALL) {
       const fields = message.fields || [];
+      const delay = Math.min(2000, Math.max(0, Number(message.delay) || 0));
       const failed = [];
-      fields.reduce((chain, item) => chain.then(async (results) => {
+      const snapshot = [];
+      lastFillSnapshot = null;
+      fields.reduce((chain, item, index) => chain.then(async (results) => {
+        // O snapshot precisa refletir o estado anterior ao preenchimento para
+        // permitir desfazer exatamente o que a extensão alterou.
+        const anterior = snapshotField(item.selector);
+        if (anterior) snapshot.push(anterior);
+        if (index > 0 && delay > 0) await wait(delay);
         try {
           const filled = await fill(item.selector, item.value);
           results.push(filled);
+          if (!filled) {
+            failed.push({ selector: item.selector, error: "Campo não encontrado, desabilitado ou não preenchível." });
+          }
         } catch (error) {
           failed.push({ selector: item.selector, error: String(error && error.message || error) });
           results.push(false);
@@ -563,7 +602,32 @@
         return results;
       }), Promise.resolve([])).then((results) => {
         closeCustomMenus();
+        if (snapshot.length) lastFillSnapshot = snapshot;
         sendResponse({ filled: results.filter(Boolean).length, total: results.length, failed });
+      });
+    }
+    if (message.action === actions.UNDO_FILL) {
+      if (!lastFillSnapshot || !lastFillSnapshot.length) {
+        sendResponse({ restored: 0, total: 0, failed: [], error: "Nenhum preenchimento para desfazer." });
+        return;
+      }
+      const snapshot = lastFillSnapshot;
+      lastFillSnapshot = null;
+      const failed = [];
+      snapshot.reduce((chain, item) => chain.then(async (results) => {
+        try {
+          const valor = Object.prototype.hasOwnProperty.call(item, "checked") ? item.checked : item.value;
+          const restored = await fill(item.selector, valor);
+          results.push(restored);
+          if (!restored) failed.push({ selector: item.selector, error: "Campo não encontrado ao desfazer." });
+        } catch (error) {
+          failed.push({ selector: item.selector, error: String(error && error.message || error) });
+          results.push(false);
+        }
+        return results;
+      }), Promise.resolve([])).then((results) => {
+        closeCustomMenus();
+        sendResponse({ restored: results.filter(Boolean).length, total: snapshot.length, failed });
       });
     }
     if (message.action === actions.CLEAR_PAGE_FIELDS) {

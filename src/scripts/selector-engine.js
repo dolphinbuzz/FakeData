@@ -82,14 +82,63 @@ function inferenceRule(type, keywords = [], inputTypes = []) {
 }
 
 const INFERENCE_RULES = [
+  inferenceRule("secondaryEmail", ["segundo e mail", "segundo email", "e mail alternativo", "email alternativo", "email secundario", "secondary email"]),
   inferenceRule("email", ["e mail", "email", "correo"], ["email"]),
+  inferenceRule("invalidCpf", ["cpf invalido", "invalid cpf"]),
+  inferenceRule("invalidCnpj", ["cnpj invalido", "invalid cnpj"]),
+  inferenceRule("tradeName", ["nome fantasia", "trade name", "fantasy name"]),
+  inferenceRule("cnae", ["cnae", "atividade economica", "economic activity"]),
+  inferenceRule("taxRegime", ["regime tributario", "tax regime", "enquadramento tributario"]),
+  inferenceRule("companySize", ["porte da empresa", "porte", "company size"]),
+  inferenceRule("shareCapital", ["capital social", "share capital"]),
+  inferenceRule("employeeCount", ["numero de funcionarios", "funcionarios", "employees", "headcount"]),
+  inferenceRule("municipalRegistration", ["inscricao municipal", "municipal registration", "ccm"]),
+  inferenceRule("businessLicense", ["alvara de funcionamento", "alvara", "business license"]),
+  inferenceRule("registrationStatus", ["status cadastral", "situacao cadastral", "registration status"]),
+  inferenceRule("partners", ["socios", "partners", "quadro societario"]),
+  inferenceRule("legalRepresentative", ["responsavel legal", "legal representative", "representante legal"]),
   inferenceRule("cnpj", ["cnpj", "company registration"]),
   inferenceRule("cpf", ["cpf", "taxpayer"]),
   inferenceRule("cep", ["cep", "postal code", "codigo postal", "postcode", "zip code", "zip"]),
   inferenceRule("rg", ["rg", "identity document", "identidade"]),
-  inferenceRule("phone", ["phone", "telephone", "telefone", "celular", "mobile", "whatsapp", "tel"], ["tel"]),
+  inferenceRule("whatsapp", ["whatsapp", "whats app"]),
+  inferenceRule("fixedPhone", ["telefone fixo", "telefone residencial", "telefone comercial", "fixed phone", "landline"]),
+  inferenceRule("phone", ["phone", "telephone", "telefone", "celular", "mobile", "tel"], ["tel"]),
   inferenceRule("mother", ["mother", "mae", "mãe"]),
   inferenceRule("father", ["father", "pai"]),
+  inferenceRule("cnhCategory", ["categoria cnh", "categoria da cnh", "cnh category"]),
+  inferenceRule("cnhIssueDate", ["emissao cnh", "data emissao cnh", "cnh issue date"]),
+  inferenceRule("cnhExpiryDate", ["validade cnh", "vencimento cnh", "cnh expiry"]),
+  inferenceRule("cnh", ["cnh", "carteira nacional de habilitacao", "driver license", "habilitacao"]),
+  inferenceRule("pis", ["pis", "pasep", "nis"]),
+  inferenceRule("ctps", ["ctps", "carteira de trabalho", "work card"]),
+  inferenceRule("voterId", ["titulo de eleitor", "titulo eleitor", "voter id", "voter registration"]),
+  inferenceRule("admissionDate", ["data de admissao", "data admissao", "admissao", "hire date", "admission date"]),
+  inferenceRule("bankAgency", ["agencia bancaria", "agencia", "bank branch", "branch"]),
+  inferenceRule("bankAccount", ["conta corrente", "numero da conta", "conta bancaria", "bank account", "account number"]),
+  inferenceRule("bankBalance", ["saldo bancario", "saldo", "balance"]),
+  inferenceRule("bank", ["banco", "bank"]),
+  inferenceRule("pixKey", ["chave pix", "pix key", "pix"]),
+  inferenceRule("cardBrand", ["bandeira do cartao", "bandeira", "card brand"]),
+  inferenceRule("cardExpiry", ["validade do cartao", "validade cartao", "vencimento cartao", "card expiry"]),
+  inferenceRule("cardCvv", ["cvv", "cvc", "codigo de seguranca", "security code"]),
+  inferenceRule("creditCard", ["cartao de credito", "numero do cartao", "credit card", "card number"]),
+  inferenceRule("password", ["senha", "password"], ["password"]),
+  inferenceRule("username", ["nome de usuario", "usuario", "login", "user name", "username"]),
+  inferenceRule("jwt", ["token jwt", "jwt", "bearer token", "access token"]),
+  inferenceRule("apiKey", ["api key", "apikey", "chave de api", "api secret"]),
+  inferenceRule("userAgent", ["user agent", "useragent", "navegador", "browser"]),
+  inferenceRule("maskedValue", ["valor com mascara", "valor mascarado", "mascara customizada", "custom mask", "masked value"]),
+  inferenceRule("uuid", ["uuid", "guid"]),
+  inferenceRule("ip", ["endereco ip", "ipv4", "ipv6", "ip"]),
+  inferenceRule("mac", ["mac address", "endereco mac", "mac"]),
+  inferenceRule("latitude", ["latitude", "lat"]),
+  inferenceRule("longitude", ["longitude", "lng", "long"]),
+  inferenceRule("nationality", ["nacionalidade", "nationality"]),
+  inferenceRule("birthPlace", ["naturalidade", "birthplace", "birth place", "natural de"]),
+  inferenceRule("maritalStatus", ["estado civil", "marital status", "civil status"]),
+  inferenceRule("bloodType", ["tipo sanguineo", "blood type", "sangue"]),
+  inferenceRule("weightHeight", ["peso e altura", "peso altura", "peso", "altura", "weight", "height"]),
   inferenceRule("birthDate", ["birth", "nascimento", "nasc"]),
   inferenceRule("openingDate", ["opening date", "data de abertura", "data abertura", "company opening"]),
   inferenceRule("stateRegistration", ["state registration", "inscricao estadual", "inscricaoestadual", "ie"]),
@@ -103,6 +152,17 @@ const INFERENCE_RULES = [
   inferenceRule("state", ["state", "estado", "province", "uf"]),
   inferenceRule("address", ["street", "address", "endereco", "endereço", "logradouro", "avenida", "rua"]),
   inferenceRule("number", ["number", "numero", "número", "house"], ["number"]),
+  inferenceRule("fuel", ["combustivel", "fuel", "gasolina", "etanol", "diesel"]),
+  inferenceRule("transmission", ["cambio", "transmissao", "transmission", "gear"]),
+  inferenceRule("doors", ["numero de portas", "portas", "doors"]),
+  inferenceRule("engine", ["motorizacao", "cilindrada", "engine size", "engine"]),
+  inferenceRule("mileage", ["quilometragem", "odometro", "mileage", "km rodados"]),
+  inferenceRule("fipeValue", ["valor fipe", "tabela fipe", "fipe", "valor do veiculo", "vehicle value"]),
+  inferenceRule("manufactureDate", ["data de fabricacao", "fabricacao", "manufacture date", "build date"]),
+  inferenceRule("firstLicenseDate", ["primeiro licenciamento", "licenciamento", "first license", "registration date"]),
+  inferenceRule("ipva", ["ipva"]),
+  inferenceRule("dpvat", ["dpvat", "seguro obrigatorio", "seguro dpvat"]),
+  inferenceRule("insurance", ["seguro", "insurance", "apolice"]),
   inferenceRule("plate", ["plate", "placa", "license plate"]),
   inferenceRule("chassi", ["chassi", "vin", "vehicle identification number"]),
   inferenceRule("brand", ["brand", "marca", "montadora"]),
@@ -119,6 +179,24 @@ const SELECT_INFERENCE_RULES = [
   {
     type: "state",
     matches: (options) => options.filter((option) => STATE_CODES.has(option)).length >= 2
+  },
+  {
+    type: "maritalStatus",
+    matches: (options) => hasAny(options.join(" "), ["solteiro", "casado", "divorciado", "viuvo", "uniao estavel"])
+  },
+  {
+    type: "bloodType",
+    matches: (options) => options.filter((option) => /^(a|b|ab|o)[+-]$/.test(option)).length >= 2
+  },
+  {
+    type: "fuel",
+    matches: (options) => options.filter((option) =>
+      ["gasolina", "etanol", "flex", "diesel", "eletrico"].includes(option)).length >= 2
+  },
+  {
+    type: "transmission",
+    matches: (options) => options.filter((option) =>
+      ["manual", "automatico", "cvt"].includes(option)).length >= 2
   },
   {
     type: "gender",
@@ -344,9 +422,16 @@ function captureNextClick(sendResponse) {
   setTimeout(() => document.removeEventListener("click", onClick, true), 30000);
 }
 
+function isRequiredField(element, labelText) {
+  if (element.required || element.getAttribute("aria-required") === "true") return true;
+  const rotulo = labelText == null ? labelsFor(element) : labelText;
+  return /\*/.test(rotulo);
+}
+
 function describe(element, index) {
   const locator = selectorFor(element);
-  const label = labelsFor(element).replace(/\s+/g, " ").trim() ||
+  const labelText = labelsFor(element).replace(/\s+/g, " ").trim();
+  const label = labelText ||
     element.getAttribute("name") || element.getAttribute("placeholder") || `${element.tagName.toLowerCase()} ${index + 1}`;
   return {
     key: `${locator.selector || locator.rule}::${index}`,
@@ -356,7 +441,7 @@ function describe(element, index) {
     tagName: element.tagName.toLowerCase(),
     inputType: element.type || "",
     value: element.value || "",
-    required: Boolean(element.required),
+    required: isRequiredField(element, labelText),
     disabled: Boolean(element.disabled),
     selectorRule: locator.rule,
     selectorStatus: locator.status,

@@ -3,7 +3,7 @@ import { ACTIONS } from "./messages.js";
 import { normalizePageUrl, getBaseUrl } from "./domain/url-utils.js";
 import { escapeHtml } from "./domain/html-utils.js";
 import { sendMessageToTab, findSelectedTab } from "./services/tabs-service.js";
-import { migrateLegacyProfiles } from "./services/profiles-repository.js";
+import { migrateLegacyProfiles, writeProfiles } from "./services/profiles-repository.js";
 import { initPageFieldsPanel } from "./ui/page-fields-panel.js";
 import { initGeneratorPanel } from "./ui/generator-panel.js";
 import { initVehicleCatalogPanel } from "./ui/vehicle-catalog-panel.js";
@@ -16,6 +16,8 @@ import { state } from "./state/app-store.js";
 const openVehicleCatalogButton = document.querySelector("#open-vehicle-catalog-button");
 const scanFieldsButton = document.querySelector("#scan-fields-button");
 const addSelectorButton = document.querySelector("#add-selector-button");
+const formTemplateSelect = document.querySelector("#form-template-select");
+const applyTemplateButton = document.querySelector("#apply-template-button");
 const markAllButton = document.querySelector("#mark-all-button");
 const saveMappingsButton = document.querySelector("#save-mappings-button");
 const fillAllButton = document.querySelector("#fill-all-button");
@@ -27,6 +29,12 @@ const emptyStateTitle = document.querySelector("#empty-state-title");
 const emptyStateSubtitle = document.querySelector("#empty-state-subtitle");
 const remapAllButton = document.querySelector("#remap-all-button");
 const copyAuditButton = document.querySelector("#copy-audit-button");
+const fillDelay = document.querySelector("#fill-delay");
+const undoFillButton = document.querySelector("#undo-fill-button");
+const conditionalRules = document.querySelector("#conditional-rules");
+const exportProfilesButton = document.querySelector("#export-profiles-button");
+const importProfilesButton = document.querySelector("#import-profiles-button");
+const importProfilesInput = document.querySelector("#import-profiles-input");
 const pageFieldsElement = document.querySelector("#page-fields");
 const pageFieldsStatus = document.querySelector("#page-fields-status");
 const monitoredTabSelect = document.querySelector("#monitored-tab-select");
@@ -53,6 +61,10 @@ const generatorPanel = initGeneratorPanel({
     batchStatus: document.querySelector("#batch-status"),
     exportJsonButton: document.querySelector("#export-json-button"),
     exportCsvButton: document.querySelector("#export-csv-button"),
+    exportSqlButton: document.querySelector("#export-sql-button"),
+    exportXmlButton: document.querySelector("#export-xml-button"),
+    generationHistory: document.querySelector("#generation-history"),
+    restoreHistoryButton: document.querySelector("#restore-history-button"),
     personOptions: document.querySelector("#person-options"),
     companyOptions: document.querySelector("#company-options"),
     vehicleOptions: document.querySelector("#vehicle-options"),
@@ -62,6 +74,20 @@ const generatorPanel = initGeneratorPanel({
     cnpjFormatted: document.querySelector("#cnpj-formatted"),
     cnpjAlphanumeric: document.querySelector("#cnpj-alphanumeric"),
     renavamFormatted: document.querySelector("#renavam-formatted"),
+    ageRange: document.querySelector("#age-range"),
+    genderSelect: document.querySelector("#gender-select"),
+    cityInput: document.querySelector("#city-input"),
+    cityDatalist: document.querySelector("#city-datalist"),
+    cepInput: document.querySelector("#cep-input"),
+    lookupCepButton: document.querySelector("#lookup-cep-button"),
+    customMask: document.querySelector("#custom-mask"),
+    seedValue: document.querySelector("#seed-value"),
+    pixType: document.querySelector("#pix-type"),
+    passwordLength: document.querySelector("#password-length"),
+    passwordUpper: document.querySelector("#password-upper"),
+    passwordLower: document.querySelector("#password-lower"),
+    passwordDigits: document.querySelector("#password-digits"),
+    passwordSymbols: document.querySelector("#password-symbols"),
     typeButtons: [...document.querySelectorAll(".type-button")]
   },
   copyText
@@ -157,6 +183,8 @@ pageFieldsPanel = initPageFieldsPanel({
     scanFieldsButton,
     emptyStateScanButton,
     addSelectorButton,
+    formTemplateSelect,
+    applyTemplateButton,
     markAllButton,
     saveMappingsButton,
     fillAllButton,
@@ -164,12 +192,19 @@ pageFieldsPanel = initPageFieldsPanel({
     floatingControlsToggle,
     remapAllButton,
     monitoredTabSelect,
-    copyAuditButton
+    copyAuditButton,
+    fillDelay,
+    undoFillButton,
+    conditionalRules,
+    exportProfilesButton,
+    importProfilesButton,
+    importProfilesInput
   },
   sendToPage,
   getSelectedTab,
   readProfiles: profileControls.readProfiles,
   updateSavedProfiles: profileControls.updateSavedProfiles,
+  writeProfiles,
   getCurrentProfile: profileControls.getCurrentProfile,
   openMappingModal: profileControls.openMappingModal,
   persistPageMapping: profileControls.persistPageMapping,

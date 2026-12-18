@@ -17,7 +17,8 @@
     "scripting"
   ],
   "host_permissions": [
-    "<all_urls>"
+    "<all_urls>",
+    "https://brasilapi.com.br/*"
   ],
   "web_accessible_resources": [
     {

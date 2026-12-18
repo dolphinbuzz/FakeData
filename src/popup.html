@@ -61,6 +61,9 @@
             </select>
             <button id="rename-mapping-button" class="copy-all-button" type="button">Renomear</button>
             <button id="delete-mapping-button" class="copy-all-button danger-button" type="button">Excluir</button>
+            <button id="export-profiles-button" class="copy-all-button" type="button">Exportar</button>
+            <button id="import-profiles-button" class="copy-all-button" type="button">Importar</button>
+            <input id="import-profiles-input" type="file" accept="application/json,.json" hidden>
           </div>
         </div>
         <div class="mapping-subtabs" role="tablist" aria-label="Modo de mapeamento">
@@ -69,6 +72,18 @@
         </div>
         <div id="automatic-mapping-panel" class="mapping-subpanel" role="tabpanel" aria-labelledby="automatic-mapping-tab">
           <p class="shortcut-help">Atalhos: <kbd>Alt+Shift+S</kbd> escanear, <kbd>Alt+Shift+P</kbd> preencher, <kbd>Alt+Shift+F</kbd> alternar botões, <kbd>Alt+Shift+L</kbd> salvar e <kbd>Alt+Shift+M</kbd> marcar.</p>
+          <details class="conditional-rules">
+            <summary>Preenchimento condicional (JSON)</summary>
+            <textarea id="conditional-rules" rows="3" placeholder='[{"when":{"field":"Estado","equals":"SP"},"then":[{"field":"Cidade","value":"Campinas"}]}]' aria-label="Regras de preenchimento condicional em JSON"></textarea>
+            <p class="options-hint">Regras avaliadas antes do "Preencher todos". Operadores: equals, notEquals, contains, empty, notEmpty.</p>
+          </details>
+          <div class="template-controls">
+            <label class="saved-mappings-label" for="form-template-select">Template de formulário</label>
+            <div class="saved-mappings-controls">
+              <select id="form-template-select" aria-label="Selecionar template de formulário"></select>
+              <button id="apply-template-button" class="copy-all-button" type="button">Aplicar template</button>
+            </div>
+          </div>
           <div class="mapping-header-actions">
             <button id="scan-fields-button" class="copy-all-button" type="button" title="Escanear campos (Alt+Shift+S)" aria-label="Escanear campos. Atalho: Alt+Shift+S">Escanear campos</button>
             <button id="add-selector-button" class="copy-all-button" type="button">Adicionar seletor</button>
@@ -76,6 +91,11 @@
             <button id="save-mappings-button" class="copy-all-button" type="button" title="Salvar seletores (Alt+Shift+L)" aria-label="Salvar seletores. Atalho: Alt+Shift+L">Salvar seletores</button>
             <button id="remap-all-button" class="copy-all-button" type="button">Remapear todos</button>
             <button id="copy-audit-button" class="copy-all-button" type="button">Copiar JSON</button>
+            <label class="fill-delay-label" title="Intervalo entre preenchimentos para evitar race conditions">
+              <span>Delay (ms)</span>
+              <input id="fill-delay" type="number" min="0" max="2000" step="50" value="0" aria-label="Intervalo entre preenchimentos em milissegundos">
+            </label>
+            <button id="undo-fill-button" class="copy-all-button" type="button" title="Desfazer o último preenchimento">Desfazer</button>
             <button id="fill-all-button" class="generate-button compact-button" type="button" title="Preencher todos (Alt+Shift+P)" aria-label="Preencher todos. Atalho: Alt+Shift+P">Preencher todos</button>
             <button id="clear-all-button" class="clear-all-button" type="button" title="Limpar preenchimentos" aria-label="Limpar preenchimentos. Atalho: Alt+Shift+C">Limpar todos</button>
             <label class="floating-controls-toggle" title="Mostrar ou ocultar botões flutuantes (Alt+Shift+F)">
@@ -149,6 +169,61 @@
             <input id="cpf-formatted" type="checkbox" checked>
             <span>Com pontuação</span>
           </label>
+          <label class="options-label" for="age-range">Faixa etária</label>
+          <select id="age-range" class="option-select">
+            <option value="all">Todas as idades</option>
+            <option value="18-24">18 a 24 anos</option>
+            <option value="25-34">25 a 34 anos</option>
+            <option value="35-44">35 a 44 anos</option>
+            <option value="45-59">45 a 59 anos</option>
+            <option value="60-80">60 a 80 anos</option>
+          </select>
+          <label class="options-label" for="gender-select">Sexo</label>
+          <select id="gender-select" class="option-select">
+            <option value="">Aleatório</option>
+            <option value="Feminino">Feminino</option>
+            <option value="Masculino">Masculino</option>
+          </select>
+          <label class="options-label" for="city-input">Cidade específica</label>
+          <input id="city-input" class="option-select" type="text" list="city-datalist" placeholder="Opcional (ex.: Campinas)" autocomplete="off">
+          <datalist id="city-datalist"></datalist>
+          <label class="options-label" for="cep-input">CEP</label>
+          <div class="cep-controls">
+            <input id="cep-input" class="option-select" type="text" inputmode="numeric" placeholder="01310-930" autocomplete="postal-code">
+            <button id="lookup-cep-button" class="copy-all-button" type="button">Consultar CEP</button>
+          </div>
+          <label class="options-label" for="custom-mask">Máscara customizada</label>
+          <input id="custom-mask" class="option-select" type="text" value="###.###.###-##" autocomplete="off">
+          <label class="options-label" for="pix-type">Tipo de chave Pix</label>
+          <select id="pix-type" class="option-select">
+            <option value="aleatoria">Aleatória</option>
+            <option value="cpf">CPF</option>
+            <option value="cnpj">CNPJ</option>
+            <option value="email">E-mail</option>
+            <option value="telefone">Telefone</option>
+          </select>
+          <span class="options-label">Regras da senha</span>
+          <label class="checkbox-option option-number">
+            <span>Tamanho</span>
+            <input id="password-length" type="number" min="4" max="64" value="12" inputmode="numeric">
+          </label>
+          <label class="checkbox-option">
+            <input id="password-upper" type="checkbox" checked>
+            <span>Maiúsculas</span>
+          </label>
+          <label class="checkbox-option">
+            <input id="password-lower" type="checkbox" checked>
+            <span>Minúsculas</span>
+          </label>
+          <label class="checkbox-option">
+            <input id="password-digits" type="checkbox" checked>
+            <span>Números</span>
+          </label>
+          <label class="checkbox-option">
+            <input id="password-symbols" type="checkbox" checked>
+            <span>Símbolos</span>
+          </label>
+          <p class="options-hint">Cartão de crédito e demais dados são fictícios e destinam-se apenas a ambientes de teste.</p>
         </div>
 
         <div id="company-options" class="format-options is-hidden">
@@ -179,6 +254,10 @@
           <label for="batch-size">Quantidade de registros (1–100)</label>
           <input id="batch-size" type="number" min="1" max="100" step="1" value="1" inputmode="numeric">
         </div>
+        <div class="batch-controls">
+          <label for="seed-value">Seed (vazio = aleatório)</label>
+          <input id="seed-value" type="text" placeholder="ex.: qa-2026" autocomplete="off">
+        </div>
       </section>
 
       <section id="result-section" class="result-section is-hidden" aria-live="polite">
@@ -192,6 +271,12 @@
         <div class="batch-export-actions">
           <button id="export-json-button" class="copy-all-button" type="button">Baixar JSON</button>
           <button id="export-csv-button" class="copy-all-button" type="button">Baixar CSV</button>
+          <button id="export-sql-button" class="copy-all-button" type="button">Baixar SQL</button>
+          <button id="export-xml-button" class="copy-all-button" type="button">Baixar XML</button>
+        </div>
+        <div class="history-controls">
+          <select id="generation-history" class="option-select" aria-label="Histórico de gerações"></select>
+          <button id="restore-history-button" class="copy-all-button" type="button">Restaurar</button>
         </div>
         <p id="batch-status" class="batch-status" role="status" aria-live="polite"></p>
         <div id="result-fields" class="result-fields"></div>

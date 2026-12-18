@@ -80,6 +80,21 @@ describe("selector engine", () => {
     expect(fields.map((field) => field.selector)).toEqual(["#email", "#uf"]);
   });
 
+  it("detecta campos obrigatórios por atributo, aria-required e asterisco", () => {
+    document.body.innerHTML = `
+      <label for="nome">Nome *</label><input id="nome">
+      <input id="email" required>
+      <input id="telefone" aria-required="true">
+      <label for="observacao">Observação</label><input id="observacao">
+    `;
+    const porSeletor = Object.fromEntries(scan().map((field) => [field.selector, field.required]));
+
+    expect(porSeletor["#nome"]).toBe(true);
+    expect(porSeletor["#email"]).toBe(true);
+    expect(porSeletor["#telefone"]).toBe(true);
+    expect(porSeletor["#observacao"]).toBe(false);
+  });
+
   it("inclui seletores reais na assinatura da página", () => {
     const signature = pageSignature();
 
@@ -176,7 +191,8 @@ describe("selector engine", () => {
       <input name="username">
     `;
 
-    expect(Array.from(document.querySelectorAll("input"), inferType)).toEqual(["text", "text", "text"]);
+    // "username" é uma correspondência exata válida; "target" e "hotel" não devem casar por trecho.
+    expect(Array.from(document.querySelectorAll("input"), inferType)).toEqual(["text", "text", "username"]);
   });
 
   it("normaliza texto e escapa atributos difíceis", () => {
