@@ -252,8 +252,28 @@ describe("popup app - Selector Edition", () => {
       "cadastro-e-mail-email": "#email",
       "cadastro-cpf-text": "#cpf"
     });
-    expect(document.querySelector(".selector-editor-feedback").textContent)
-      .toBe("JSON copiado com 2 locator(s); 1 campo(s) sem locator ficaram de fora. Alterações não salvas não entram no JSON.");
+  });
+
+  it("Copiar JSON tem o mesmo resultado nas subabas Automático e Selector Edition", async () => {
+    await setup();
+    const select = document.querySelector("#saved-mappings-select");
+    select.value = "perfil-cadastro";
+    select.dispatchEvent(new Event("change"));
+    click("#copy-audit-button");
+    await nextTick();
+    const fromAutomatic = navigator.clipboard.writeText.mock.calls.at(-1)[0];
+
+    await openSelectorEdition();
+    click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
+    click(".selector-editor-copy-json");
+    await nextTick();
+    expect(navigator.clipboard.writeText.mock.calls.at(-1)[0]).toBe(fromAutomatic);
+    // Mesmo botão: mesma classe e a mesma confirmação "✓" ao copiar.
+    for (const button of [document.querySelector("#copy-audit-button"), document.querySelector(".selector-editor-copy-json")]) {
+      expect(button.classList.contains("copy-all-button")).toBe(true);
+      expect(button.classList.contains("copied")).toBe(true);
+      expect(button.textContent).toBe("✓");
+    }
   });
 
   it("Copiar JSON usa o perfil recém-salvo", async () => {
@@ -270,7 +290,6 @@ describe("popup app - Selector Edition", () => {
       "cadastro-e-mail-email": "#email",
       "cadastro-cpf-text": "[data-cy='cpf']"
     });
-    expect(document.querySelector(".selector-editor-feedback").textContent).toBe("JSON copiado com 2 locator(s).");
   });
 
   it("Descartar exclui o mapeamento depois de confirmar, mesmo sem alterações", async () => {

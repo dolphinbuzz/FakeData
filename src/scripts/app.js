@@ -2,6 +2,7 @@
 import { ACTIONS } from "./messages.js";
 import { normalizePageUrl, getBaseUrl } from "./domain/url-utils.js";
 import { escapeHtml } from "./domain/html-utils.js";
+import { auditJson } from "./domain/mapping-audit.js";
 import { sendMessageToTab, findSelectedTab } from "./services/tabs-service.js";
 import { migrateLegacyProfiles, writeProfiles } from "./services/profiles-repository.js";
 import { initPageFieldsPanel } from "./ui/page-fields-panel.js";
@@ -143,7 +144,7 @@ const selectorPlayground = initSelectorPlayground({
 const selectorEditor = initSelectorEditor({
   state,
   sendToPage,
-  copyText,
+  copyMappingJson,
   // Marcar/desmarcar aqui reflete nos botões da aba Automático (o estado é o mesmo).
   onMarksChanged: () => {
     pageFieldsPanel.updateMarkAllButton();
@@ -239,7 +240,7 @@ pageFieldsPanel = initPageFieldsPanel({
   openMappingModal: profileControls.openMappingModal,
   persistPageMapping: profileControls.persistPageMapping,
   persistFloatingControls: (visible) => chrome.storage.local.set({ "fakedata-floating-controls": visible }),
-  copyText,
+  copyMappingJson,
   generateFieldValue: generatorPanel.generateFieldValue,
   generateAllFieldValues: generatorPanel.generateAllFieldValues
 });
@@ -387,6 +388,11 @@ function sendToPage(message, callback) {
     }
     sendMessageToTab(state.activeTab.id, message, callback, true);
   });
+}
+
+// "Copiar JSON" das subabas Automático e Selector Edition: { locatorName: seletor }.
+function copyMappingJson(fields, button) {
+  return copyText(auditJson(fields), button);
 }
 
 async function copyText(value, button) {
