@@ -4,7 +4,7 @@ import globals from "globals";
 // Só regras de correção: o estilo do código (aspas duplas, etc.) não é imposto aqui.
 export default [
   {
-    ignores: ["node_modules/**", "coverage/**", "reports/**", ".stryker-tmp/**", ".opencode/**", "plan/**"]
+    ignores: ["node_modules/**", "coverage/**", "reports/**", ".stryker-tmp/**", "plan/**"]
   },
   {
     files: ["**/*.js", "**/*.mjs"],

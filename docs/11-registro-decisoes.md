@@ -1,4 +1,8 @@
-# Architecture Decision Records (ADRs)
+# Registro de Decisões de Arquitetura (ADRs 001–008)
+
+Texto completo dos ADRs resumidos em [08-arquitetura-decisoes.md](08-arquitetura-decisoes.md),
+que também traz os ADRs 009 e 010. Os módulos citados aqui são anteriores à divisão de
+`app.js` em `ui/` e de `generators.js` em `generators/`; a estrutura atual está no `CLAUDE.md`.
 
 ## ADR 001: Manifest V3 com Service Worker Implícito
 **Status**: Accepted
@@ -81,7 +85,7 @@
 **Status**: Accepted
 **Date**: 2026-01-15
 **Context**: Necessidade de CI confiável, mocking Chrome APIs, funções puras testáveis.
-**Decision**: Vitest (ESM nativo, rápido) + jsdom (DOM simulation). `vitest.config.js` com `coverage.thresholds.lines: 90`. Mock global `chrome.*` APIs. Testes de funções puras (generators, selector-engine, vehicle-catalog) = alta cobertura. Testes integração (app, content) = mocks complexos, foco happy paths.
+**Decision**: Vitest (ESM nativo, rápido) + jsdom (DOM simulation). `vitest.config.js` com `coverage.thresholds.lines: 90`. Mock de `chrome.*` APIs (revisado: não há mais mock global; cada teste monta o seu com `createChromeMock`). Testes de funções puras (generators, selector-engine, vehicle-catalog) = alta cobertura. Testes integração (app, content) = mocks complexos, foco happy paths.
 **Consequences**:
 - CI falha se coverage < 90%
 - Funções puras exportadas = fácil testar

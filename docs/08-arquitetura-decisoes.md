@@ -107,21 +107,20 @@ Funções puras = alta cobertura (95%+). Integração = mocks complexos (90%+).
 
 ---
 
-### ADR 009 (A1): Gate de Push — Permissions V2 + Hooks Opt-in + .gitattributes
-**Status**: Accepted
+### ADR 009 (A1): Gate de Push — Permissões do Agente + Hooks Opt-in + .gitattributes
+**Status**: Accepted (revisado em 2026-12-18: migração do OpenCode para o Claude Code)
 **Date**: 2026-10-19
-**Context**: Necessidade de exigir confirmação explícita antes de `git push` para evitar pushes acidentais, compatível com OpenCode V2.
+**Context**: Necessidade de exigir confirmação explícita antes de `git push` para evitar pushes acidentais, inclusive feitos por agentes.
 **Decision**:
-- `opencode.jsonc`: bloco `permissions` com regras `effect: "ask"` para `git push *`, `*git push*`, `*git -C * push*`, `*git -c * push*`, `*git.exe*push*`, `*git.cmd*push*`
-- Removida seção legada `hooks` (não suportada no V2) e campo `git.hooksEnabled`
-- `.opencode/hooks/git/`: shims reais (pre-commit, pre-push, post-merge) — instalação **opt-in** via `git config core.hooksPath .opencode/hooks/git`
-- `.opencode/hooks/pre-push/00-confirm-push.sh`: consome stdin (refs do Git), lê `/dev/tty` para confirmação interativa (timeout 60s), aceita `CONFIRM_PUSH=true` para não-interativo
-- `.gitattributes`: LF forçado em `.opencode/hooks/**/*.sh` (`text eol=lf`) para evitar quebra de shebang/comandos no Windows com `core.autocrlf=true`
+- `.claude/settings.json`: `git push`, `git -C … push`, `git -c … push` e `PowerShell(git push …)` em `permissions.ask` (substitui o bloco `permissions` do antigo `opencode.jsonc`)
+- `.githooks/`: shims reais (pre-commit, pre-push, post-merge), instalação **opt-in** via `git config core.hooksPath .githooks/git` (antes em `.opencode/hooks/`)
+- `.githooks/pre-push/00-confirm-push.sh`: consome stdin (refs do Git), lê `/dev/tty` para confirmação interativa (timeout 60s), aceita `CONFIRM_PUSH=true` para não interativo
+- `.gitattributes`: LF forçado nos scripts de `.githooks/` para evitar quebra de shebang/comandos no Windows com `core.autocrlf=true`
 **Consequences**:
-- Push bloqueado por padrão; usuário aprova via terminal interativo ou `CONFIRM_PUSH=true`
-- Aliases de git (ex.: `git p`) não cobertos por pattern textual — limitação conhecida
-- Evolução recomendada: inverter política base para `ask` + allowlist estreita
-**Alternatives Considered**: Hooks client-side via Husky — rejeitado por dependência extra; pre-push apenas local — rejeitado por não cobrir CI/agentes.
+- Push bloqueado por padrão; usuário aprova no prompt do agente e, com os hooks instalados, também no pre-push
+- Os hooks valem para qualquer ferramenta, porque quem os executa é o Git
+- Aliases de git (ex.: `git p`) não são cobertos por regra de texto — limitação conhecida
+**Alternatives Considered**: Hooks via Husky — rejeitado por dependência extra; pre-push apenas local — rejeitado por não cobrir agentes.
 
 ### ADR 010 (A2): Fila de Injeção + Guarda de Vivacidade + Dispose Autoritativo
 **Status**: Accepted
@@ -180,7 +179,8 @@ Funções puras = alta cobertura (95%+). Integração = mocks complexos (90%+).
 - manifest.json - Configuração principal
 - package.json - Scripts, deps, version
 - .github/workflows/ci.yml - Pipeline CI (5 jobs)
-- opencode.jsonc - Config OpenCode V2 (permissions, skills, workflows, context)
-- .opencode/context/architecture-decisions.md - ADRs 001-008 (A1/A2 documentados neste arquivo)
-- .opencode/hooks/git/* - Shims git (opt-in)
+- CLAUDE.md - Instruções do projeto para o Claude Code
+- .claude/settings.json - Permissões do agente (git push = ask)
+- docs/11-registro-decisoes.md - ADRs 001-008 completos (A1/A2 documentados neste arquivo)
+- .githooks/ - Hooks de Git (opt-in)
 - .gitattributes - LF forçado em hooks

@@ -16,6 +16,7 @@ Este diretório contém a documentação técnica detalhada de cada funcionalida
 | 08 | [arquitetura-decisoes.md](08-arquitetura-decisoes.md) | Manifest V3, ADRs (incl. A1/A2), módulos, segurança, performance |
 | 09 | [estrategia-testes.md](09-estrategia-testes.md) | Vitest, jsdom, coverage real, fixtures/helpers, mutation testing (Stryker), CI/CD 5 jobs |
 | 10 | [build-release-deploy.md](10-build-release-deploy.md) | Versionamento, CI/CD, Chrome Web Store, Privacy, hooks/permissions |
+| 11 | [registro-decisoes.md](11-registro-decisoes.md) | ADRs 001–008 completos (contexto, decisão, consequências, alternativas) |
 
 ---
 
@@ -57,22 +58,15 @@ FakeData/
 │   ├── helpers/               # app-loader.js, interaction.js
 │   └── *.test.js              # 24 arquivos: app-*(por feature; 15 em field-actions, 29 em lifecycle), content(40), selector-engine(74), generators(17), vehicle-catalog(15), messages(1), domain(6), services(2)
 ├── .github/workflows/ci.yml    # Pipeline CI (5 jobs: test, mutation, lint, manifest-validation, version-consistency)
-├── .opencode/                  # Config agente OpenCode V2
-│   ├── context/               # ADRs, API contracts, coding standards, testing strategy
-│   ├── skills/                # 10 skills especializadas
-│   ├── workflows/             # Feature, bugfix, refactor, release, cross-cutting
-│   ├── hooks/                 # Git hooks (pre-commit, pre-push, post-merge, session-*)
-│   │   └── git/               # Shims reais (opt-in via core.hooksPath)
-│   ├── memory/                # Memória persistente por agente
-│   ├── README.md              # Docs do team OpenCode
-│   └── workflows/README.md
-├── docs/                       # Esta documentação (11 arquivos)
+├── .githooks/                  # Hooks de Git (opt-in: git config core.hooksPath .githooks/git)
+├── .claude/settings.json       # Permissões do Claude Code (git push pede confirmação)
+├── CLAUDE.md                   # Instruções do projeto para o Claude Code
+├── docs/                       # Esta documentação (12 arquivos)
 ├── manifest.json               # Manifest V3 (host_permissions: <all_urls>)
 ├── package.json                # Scripts: test, test:coverage, test:mutation, validate-manifest
 ├── vitest.config.js            # Coverage thresholds por arquivo
 ├── stryker.config.json         # Mutation testing (módulos puros, score mínimo 60%)
-├── opencode.jsonc              # Config OpenCode V2 (permissions V2: git push = ask)
-├── .gitattributes              # LF forçado em .opencode/hooks/**/*.sh
+├── .gitattributes              # LF forçado nos scripts de .githooks/
 ├── CHANGELOG.md                # Keep a Changelog
 ├── CONTRIBUTING.md             # Guia de contribuição
 ├── PRIVACY_POLICY.md           # Política LGPD/GDPR
@@ -145,7 +139,7 @@ npm run validate-manifest  # script Node + ajv 8 + schema Chrome Manifest V3
 # Release (manual, sem script de build automatizado)
 # 1. Bump version em manifest.json + package.json (SemVer)
 # 2. Atualiza CHANGELOG.md
-# 3. Zip package (exclui dev files: node_modules, tests, coverage, .git, .opencode, *.md, vitest.config.js, package*.json, .github)
+# 3. Zip package (exclui arquivos de desenvolvimento; lista em 10-build-release-deploy.md)
 # 4. Upload Chrome Web Store Developer Dashboard
 ```
 
@@ -153,12 +147,11 @@ npm run validate-manifest  # script Node + ajv 8 + schema Chrome Manifest V3
 
 ## Decisões Recentes (A1/A2)
 
-### A1 - Gate de Push (Permissions V2 + Hooks Opt-in)
-- `opencode.jsonc`: `permissions` com `effect: "ask"` para `git push *` e variações (`*git push*`, `*git -C * push*`, `*git -c * push*`, `*git.exe*push*`, `*git.cmd*push*`)
-- Removida seção legada `hooks` inválida no V2 e `git.hooksEnabled`
-- `.opencode/hooks/git/*`: shims reais (pre-commit, pre-push, post-merge) — opt-in via `git config core.hooksPath .opencode/hooks/git`
-- `.opencode/hooks/pre-push/00-confirm-push.sh`: consome stdin (refs do Git), lê `/dev/tty` para confirmação interativa, aceita `CONFIRM_PUSH=true`
-- `.gitattributes`: LF forçado em `.opencode/hooks/**/*.sh`
+### A1 - Gate de Push
+- `.claude/settings.json`: `git push` e variações em `permissions.ask` (o agente sempre pede confirmação)
+- `.githooks/`: shims reais (pre-commit, pre-push, post-merge), opt-in via `git config core.hooksPath .githooks/git`
+- `.githooks/pre-push/00-confirm-push.sh`: consome stdin (refs do Git), lê `/dev/tty` para confirmação interativa, aceita `CONFIRM_PUSH=true`
+- `.gitattributes`: LF forçado nos scripts de `.githooks/`
 
 ### A2 - Fila de Injeção + Guarda de Vivacidade + Dispose
 - `src/scripts/services/tabs-service.js`: `pendingInjections` (Map\<tabId, callback[]\>) + `injectContentScript()` serializa injeção por aba; waiters notificados juntos
@@ -167,24 +160,8 @@ npm run validate-manifest  # script Node + ajv 8 + schema Chrome Manifest V3
 
 ---
 
-## Estrutura de Pastas .opencode (OpenCode V2)
+## Configuração do Claude Code
 
-```
-.opencode/
-├── context/
-│   ├── architecture-decisions.md  # ADRs 001-008 (A1/A2 neste doc)
-│   ├── api-contracts.md
-│   ├── coding-standards.md
-│   └── testing-strategy.md
-├── skills/                  # 10 skills (fakedata-architect, generator, selector-engine, content-script, messaging, storage-profile, testing, devops, documentation, ui-ux)
-├── workflows/               # feature-development, bug-fix, refactoring, cross-cutting-change, release-preparation
-├── hooks/
-│   ├── git/                 # Shims: pre-commit, pre-push, post-merge
-│   ├── pre-commit/          # 01-lint.sh, 02-test-changed.sh
-│   ├── pre-push/            # 00-confirm-push.sh, 01-full-test.sh, 02-version-check.sh
-│   ├── post-merge/          # 01-install-deps.sh, 02-clear-cache.sh
-│   ├── session-start/       # 01-load-context.sh
-│   └── session-end/         # 01-save-memory.sh
-├── memory/                  # Memória por agente
-└── README.md                # Documentação do team
-```
+- `CLAUDE.md`: visão geral, comandos, regras não óbvias e fluxo de trabalho (carregado automaticamente pelo Claude Code)
+- `.claude/settings.json`: permissões compartilhadas (testes e lint liberados; `git push` pede confirmação)
+- `.claude/settings.local.json`: ajustes pessoais, fora do Git

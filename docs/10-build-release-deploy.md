@@ -9,8 +9,9 @@ Processo de build, versionamento, publicação na Chrome Web Store e pipeline CI
 - **Sem build step** (módulos ESM carregados diretamente pelo navegador)
 - Arquivos de origem = arquivos de produção
 - Zip para Chrome Web Store exclui:
-  `node_modules`, `tests`, `coverage`, `.git`, `.opencode`, `*.md`,
-  `vitest.config.js`, `package*.json`, `.github`
+  `node_modules`, `tests`, `coverage`, `.git`, `.githooks`, `.claude`, `.serena`, `docs`,
+  `scripts`, `*.md`, `vitest.config.js`, `eslint.config.js`, `stryker.config.json`,
+  `chrome-manifest-schema.json`, `package*.json`, `.github`
 
 ### Validação do Manifest
 ```bash
@@ -26,8 +27,9 @@ npm run validate-manifest  # script Node + ajv 8 + chrome-manifest-schema.json
 ```bash
 zip -r fakedata-v{X.Y.Z}.zip . \
   -x "node_modules/*" "tests/*" "coverage/*" \
-      ".git/*" ".opencode/*" "*.md" \
-      "vitest.config.js" "package*.json" ".github/*"
+      ".git/*" ".githooks/*" ".claude/*" ".serena/*" "docs/*" "scripts/*" "*.md" \
+      "vitest.config.js" "eslint.config.js" "stryker.config.json" \
+      "chrome-manifest-schema.json" "package*.json" ".github/*"
 ```
 6. Upload no Developer Dashboard
 7. Store listing: descrição, screenshots, privacy policy link
@@ -136,51 +138,29 @@ grep '"version"' package.json | sed 's/.*"version": "\(.*\)".*/\1/'
 6. Modal catálogo veículos
 7. Perfis salvos
 
-## Hooks Git / Permissions V2 (A1) — Configuração Atual
+## Hooks de Git e Gate de Push — Configuração Atual
 
-### opencode.jsonc — Permissions V2
-```jsonc
-"permissions": [
-  { "action": "shell", "resource": "git push *", "effect": "ask" },
-  { "action": "shell", "resource": "*git push*", "effect": "ask" },
-  { "action": "shell", "resource": "*git -C * push*", "effect": "ask" },
-  { "action": "shell", "resource": "*git -c * push*", "effect": "ask" },
-  { "action": "shell", "resource": "*git.exe*push*", "effect": "ask" },
-  { "action": "shell", "resource": "*git.cmd*push*", "effect": "ask" }
-]
-```
-- Seção legada `hooks` removida (não suportada no V2)
-- Campo `git.hooksEnabled` removido
-- Política base = allow; últimas regras que casam vencem
-
-### .opencode/hooks/git/* — Shims Reais (Opt-in)
+### `.githooks/` — hooks reais (opt-in)
 Instalação manual (nada automático):
 ```bash
-git config core.hooksPath .opencode/hooks/git
+git config core.hooksPath .githooks/git
 ```
-Arquivos (POSIX, LF forçado via `.gitattributes`):
-- `pre-commit`: executa `.opencode/hooks/pre-commit/*.sh` (lint, test-changed)
-- `pre-push`: executa `.opencode/hooks/pre-push/*.sh` (confirm-push, full-test, version-check)
-- `post-merge`: executa `.opencode/hooks/post-merge/*.sh` (install-deps, clear-cache)
+Os shims de `.githooks/git/` rodam, em ordem, os scripts da pasta de mesmo nome:
+- `pre-commit`: lint e testes dos arquivos alterados
+- `pre-push`: confirmação (`CONFIRM_PUSH=true` ou `y` no terminal), `npm audit`, cobertura completa e versão
+- `post-merge`: `npm ci` se o `package.json` mudou; limpa `coverage/`
 
-### .opencode/hooks/pre-push/00-confirm-push.sh
-- Consome stdin (refs do Git) para evitar SIGPIPE
-- `CONFIRM_PUSH=true` → aprovação não-interativa
-- Terminal interativo: lê `/dev/tty` com timeout 60s
-- Bloqueia push se sem confirmação (exit 1)
+Detalhes em `.githooks/README.md`. O `.gitattributes` força LF nesses arquivos (o bash quebra
+com CRLF no Windows quando `core.autocrlf=true`).
 
-### .gitattributes
-```
-.opencode/hooks/*/*.sh text eol=lf
-.opencode/hooks/git/* text eol=lf
-```
-Garante LF no checkout no Windows (evita quebra de shebang/comandos com `core.autocrlf=true`)
+### `.claude/settings.json` — gate do agente
+No Claude Code, `git push` (inclusive `git -C … push`, `git -c … push` e pelo PowerShell) está
+em `permissions.ask`: o agente sempre pede confirmação antes de enviar.
 
-## Limitações Conhecidas (A1)
-- **`--no-verify`**: `git push --no-verify` bypassa hooks locais (Git behavior, não configurável)
-- **`opencode --auto`**: o modo automático pode dispensar o prompt de `ask`; o hook git (se instalado) continua valendo
-- **"Allow always"**: aprovação persistente oferecida pela UI, quando aceita, dispensa novas confirmações de `ask`; por isso o hook git é a segunda camada
-- **Aliases git**: `git p` (alias para push) não reconhecido por pattern textual
+## Limitações Conhecidas
+- **`--no-verify`**: `git push --no-verify` ignora os hooks locais (comportamento do Git)
+- **Aprovações persistentes**: "permitir sempre" no agente dispensa a pergunta seguinte; o hook de pre-push continua valendo
+- **Aliases git**: `git p` (alias para push) não é reconhecido por regra de texto
 
 ## Arquivos Relacionados
 - `manifest.json` - Configuração principal (version 1.0.1)
@@ -191,6 +171,7 @@ Garante LF no checkout no Windows (evita quebra de shebang/comandos com `core.au
 - `PRIVACY_POLICY.md` - Política privacidade
 - `CHANGELOG.md` - Histórico versões (precisa entradas A1/A2)
 - `README.md` - Documentação instalação/uso
-- `opencode.jsonc` - Config OpenCode V2
-- `.opencode/hooks/git/*` - Shims git
+- `.githooks/` - Hooks de Git (opt-in)
+- `.claude/settings.json` - Permissões do Claude Code (push pede confirmação)
+- `CLAUDE.md` - Instruções do projeto para o Claude Code
 - `.gitattributes` - LF forçado
