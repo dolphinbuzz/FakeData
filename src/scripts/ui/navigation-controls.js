@@ -124,7 +124,7 @@ export function initNavigationControls({ refs }) {
     window.close();
   });
   if (maximizeButton) maximizeButton.addEventListener("click", () => {
-    chrome.tabs.create({ url: chrome.runtime.getURL("src/popup.html") }, () => {
+    chrome.tabs.create({ url: chrome.runtime.getURL("src/popup.html?view=tab") }, () => {
       const error = chrome.runtime.lastError;
       if (error) {
         console.error("Não foi possível abrir a extensão em uma nova aba.", error);
