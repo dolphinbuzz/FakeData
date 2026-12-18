@@ -56,7 +56,7 @@ describe("histórico de geração", () => {
       records: [{ Nome: "Ana" }, { Nome: "Bia" }]
     });
 
-    expect(getHistoryEntry(historico, "geracao-1")).toBeTruthy();
+    expect(getHistoryEntry(historico, "geracao-1")).toMatchObject({ id: "geracao-1" });
     expect(getHistoryEntry(historico, "inexistente")).toBeNull();
     expect(formatHistoryLabel(historico[0])).toContain("Pessoa gerada (2 registros)");
     expect(formatHistoryLabel(null)).toBe("");

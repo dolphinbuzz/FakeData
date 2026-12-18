@@ -7,9 +7,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   cnpj,
   cpf,
+  gerarChassi,
   gerarCnh,
+  gerarIp,
   gerarRenavam,
   gerarTituloEleitor,
+  validarChassi,
   validarCNPJ,
   validarCnh,
   validarCPF,
@@ -122,6 +125,34 @@ describe("CNH", () => {
   it("gera números de registro com dígitos verificadores válidos", () => {
     for (let i = 0; i < 200; i += 1) {
       expect(validarCnh(gerarCnh().numero)).toBe(true);
+    }
+  });
+});
+
+describe("Chassi (VIN)", () => {
+  it("aceita VIN de referência (ISO 3779, dígito na posição 9)", () => {
+    expect(validarChassi("1M8GDM9AXKP042788")).toBe(true);
+    expect(validarChassi("1M8GDM9A0KP042788")).toBe(false);
+  });
+
+  it("gera chassis com dígito verificador válido e prefixo brasileiro", () => {
+    for (let i = 0; i < 200; i += 1) {
+      const chassi = gerarChassi();
+      expect(chassi.startsWith("9BW")).toBe(true);
+      expect(validarChassi(chassi)).toBe(true);
+    }
+  });
+});
+
+describe("IPv4", () => {
+  it("gera octetos de host entre 1 e 254", () => {
+    for (let i = 0; i < 200; i += 1) {
+      const octetos = gerarIp("ipv4").split(".").map(Number);
+      expect(octetos).toHaveLength(4);
+      octetos.forEach((octeto) => {
+        expect(octeto).toBeGreaterThanOrEqual(1);
+        expect(octeto).toBeLessThanOrEqual(254);
+      });
     }
   });
 });
