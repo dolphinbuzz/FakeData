@@ -61,7 +61,7 @@ chore: atualiza dependências de desenvolvimento
 - DOM da interface em `tests/fixtures/dom-factory.js` (lê o `src/popup.html` real)
 - Interações e asserções compartilhadas em `tests/helpers/`
 - Funções puras = testes diretos; `app.js` dividido por feature em `app-*.test.js`
-- Mutation testing: `npm run test:mutation` (score mínimo de 60% em `selector-engine.js`, `generators.js` e `vehicle-catalog.js`)
+- Mutation testing: `npm run test:mutation` (score mínimo de 60% em `selector-engine.js`, `generators/*.js` e `vehicle-catalog.js`)
 
 ## Estrutura do Projeto
 

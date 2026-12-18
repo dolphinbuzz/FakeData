@@ -5,12 +5,11 @@ import { createPopupDOM, scannedFields } from "./fixtures/dom-factory.js";
 import { loadApp, nextTick } from "./helpers/app-loader.js";
 import { click, pressShortcut, expectSentAction } from "./helpers/interaction.js";
 
-let dom;
 let chromeMock;
 let appUtils;
 
 beforeEach(async () => {
-  dom = createPopupDOM();
+  createPopupDOM();
   chromeMock = createChromeMock({ scanFields: scannedFields });
   appUtils = await loadApp(chromeMock);
 });
@@ -54,7 +53,7 @@ describe("popup app - modo popup vs aba dedicada", () => {
   it("abre o pop-up compacto diretamente em Mapear campos", async () => {
     appUtils.cleanup();
     chromeMock = createChromeMock({ scanFields: scannedFields, windowType: "popup" });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     expect(document.querySelector("#mapping-tab").classList.contains("active")).toBe(true);
@@ -78,7 +77,7 @@ describe("popup app - modo popup vs aba dedicada", () => {
     appUtils.cleanup();
     chromeMock = createChromeMock({ scanFields: scannedFields });
     delete chromeMock.windows.getCurrent;
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     expect(document.documentElement.dataset.extensionMode).toBeUndefined();
@@ -106,7 +105,7 @@ describe("popup app - modo popup vs aba dedicada", () => {
   it("não executa atalho de salvar quando o controle está oculto no popup", async () => {
     appUtils.cleanup();
     chromeMock = createChromeMock({ scanFields: scannedFields, windowType: "popup" });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
     appUtils.clearSentMessages();
 
@@ -130,7 +129,7 @@ describe("popup app - seleção de guias monitoradas", () => {
         { id: 13, url: "chrome://settings/" },
       ],
     });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     expect([...document.querySelectorAll("#monitored-tab-select option")].map((o) => [o.value, o.textContent]))
@@ -148,7 +147,7 @@ describe("popup app - seleção de guias monitoradas", () => {
       { id: 11, title: "Login", url: "https://app.exemplo.com.br/outra?origem=2#login" },
     ];
     chromeMock = createChromeMock({ scanFields: scannedFields, openTabs: tabs });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     appUtils.clearSentMessages();

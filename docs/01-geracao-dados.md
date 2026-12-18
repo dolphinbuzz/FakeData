@@ -60,7 +60,7 @@ Módulo responsável pela geração de dados fictícios realistas para testes de
 - **CPF formatado**: Checkbox (persiste via callback `getCpfFormatted`)
 - **CNPJ formatado**: Checkbox (`getCnpjFormatted`)
 - **CNPJ alfanumérico**: Checkbox (`getCnpjAlphanumeric`)
-- **Renavam formatado**: Checkbox (`getRenavamFormatted`)
+- **Renavam**: sempre 11 dígitos sem pontuação (Portaria DENATRAN 27/2013); não há opção de formatação
 
 ## API Interna
 ```javascript
@@ -70,7 +70,6 @@ createGeneratorData({
   getCpfFormatted: () => boolean,
   getCnpjFormatted: () => boolean,
   getCnpjAlphanumeric: () => boolean,
-  getRenavamFormatted: () => boolean,
   getVehicleCatalog: () => VehicleCatalogEntry[]
 })
 ```
@@ -80,12 +79,12 @@ Retorna objeto com `person`, `vehicle`, `company`, cada um com `context()` e `fi
 ```javascript
 generateMappedValue(type, context, inputType, options)
 // Para preenchimento de campos mapeados (content script)
-// O Renavam mapeado é sempre gerado sem pontuação; getRenavamFormatted
-// continua controlando apenas o Renavam da ficha de Veículo.
+// O Renavam é sempre gerado com 11 dígitos, sem pontuação.
 ```
 
 ## Arquivos Relacionados
-- `src/scripts/generators.js` - Lógica principal (funções puras exportadas)
+- `src/scripts/generators.js` - API pública (barrel)
+- `src/scripts/generators/` - Implementação por domínio (`documents.js` concentra os dígitos verificadores)
 - `src/scripts/data/estados.js` - UFs, cidades, DDDs (27 estados)
 - `src/scripts/data/vehicle-catalog.js` - CRUD catálogo (puro, sem side effects)
 - `src/scripts/data/mapping-types.js` - 33 tipos de mapeamento (MAPPING_TYPES)

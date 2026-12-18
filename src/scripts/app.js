@@ -38,6 +38,8 @@ const importProfilesInput = document.querySelector("#import-profiles-input");
 const pageFieldsElement = document.querySelector("#page-fields");
 const pageFieldsStatus = document.querySelector("#page-fields-status");
 const monitoredTabSelect = document.querySelector("#monitored-tab-select");
+// Atribuído em initPageFieldsPanel (mais abaixo); lido por funções declaradas antes.
+// eslint-disable-next-line prefer-const
 let pageFieldsPanel;
 
 function loadFloatingControlsPreference(callback) {
@@ -67,13 +69,11 @@ const generatorPanel = initGeneratorPanel({
     restoreHistoryButton: document.querySelector("#restore-history-button"),
     personOptions: document.querySelector("#person-options"),
     companyOptions: document.querySelector("#company-options"),
-    vehicleOptions: document.querySelector("#vehicle-options"),
     openVehicleCatalogButton,
     ufSelect: document.querySelector("#uf-select"),
     cpfFormatted: document.querySelector("#cpf-formatted"),
     cnpjFormatted: document.querySelector("#cnpj-formatted"),
     cnpjAlphanumeric: document.querySelector("#cnpj-alphanumeric"),
-    renavamFormatted: document.querySelector("#renavam-formatted"),
     ageRange: document.querySelector("#age-range"),
     genderSelect: document.querySelector("#gender-select"),
     cityInput: document.querySelector("#city-input"),
@@ -227,9 +227,7 @@ migrateLegacyProfiles(() => {
 });
 if (chrome.tabs && chrome.tabs.onActivated) {
   chrome.tabs.onActivated.addListener(() => {
-    state.activeTab = null;
-    state.activePageUrl = "";
-    state.activeBaseUrl = "";
+    resetActivePage();
     refreshMonitoredTabOptions(() => pageFieldsPanel.scanPageFields());
   });
 }
@@ -247,9 +245,7 @@ if (chrome.tabs && chrome.tabs.onRemoved) {
     const selectedTabRemoved = state.selectedTabId === tabId;
     if (selectedTabRemoved) {
       state.selectedTabId = null;
-      state.activeTab = null;
-      state.activePageUrl = "";
-      state.activeBaseUrl = "";
+      resetActivePage();
     }
     refreshMonitoredTabOptions(() => {
       if (selectedTabRemoved) pageFieldsPanel.scanPageFields();
@@ -313,6 +309,12 @@ function clearDisplayedPageFields(statusMessage) {
   pageFieldsPanel.renderPageFields();
   selectorPlayground.reset();
   if (pageFieldsStatus) pageFieldsStatus.textContent = statusMessage;
+}
+
+function resetActivePage() {
+  state.activeTab = null;
+  state.activePageUrl = "";
+  state.activeBaseUrl = "";
 }
 
 function getSelectedTab(callback) {

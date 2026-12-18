@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   findSelectedTab,
   injectContentScript,
@@ -6,6 +6,19 @@ import {
 } from "../src/scripts/services/tabs-service.js";
 
 const contentScriptTarget = { target: { tabId: 7 }, files: ["src/scripts/content.js"] };
+
+// Stub mínimo das APIs usadas pelo tabs-service; cada teste define o comportamento.
+beforeEach(() => {
+  globalThis.chrome = {
+    runtime: { lastError: null },
+    tabs: { query: vi.fn(), sendMessage: vi.fn() },
+    scripting: { executeScript: vi.fn() }
+  };
+});
+
+afterEach(() => {
+  delete globalThis.chrome;
+});
 
 describe("tabs-service", () => {
   describe("injectContentScript", () => {
@@ -72,7 +85,10 @@ describe("tabs-service", () => {
   describe("sendMessageToTab", () => {
     it("não injeta quando allowInjection é false", () => {
       const error = { message: "Receiving end does not exist" };
-      chrome.runtime.lastError = error;
+      chrome.tabs.sendMessage.mockImplementation((tabId, message, respond) => {
+        chrome.runtime.lastError = error;
+        respond(undefined);
+      });
       const callback = vi.fn();
 
       sendMessageToTab(3, { action: "TEST" }, callback, false);

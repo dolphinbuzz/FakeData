@@ -5,12 +5,11 @@ import { createPopupDOM, scannedFields } from "./fixtures/dom-factory.js";
 import { loadApp, nextTick } from "./helpers/app-loader.js";
 import { click, expectSentAction, getLastSentMessage, getPageFieldsStatus } from "./helpers/interaction.js";
 
-let dom;
 let chromeMock;
 let appUtils;
 
 beforeEach(async () => {
-  dom = createPopupDOM();
+  createPopupDOM();
   chromeMock = createChromeMock({ scanFields: scannedFields });
   appUtils = await loadApp(chromeMock);
 });
@@ -68,7 +67,7 @@ describe("popup app - ações da lista de campos", () => {
       scanFields: scannedFields,
       openTabs: [{ id: 1, url: "chrome://settings/", active: true }],
     });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     chromeMock.tabs.query.mockClear();
@@ -101,7 +100,7 @@ describe("popup app - ações da lista de campos", () => {
   it("informa ausência de campos ao marcar todos", async () => {
     appUtils.cleanup();
     chromeMock = createChromeMock({ scanFields: [] });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     click("#mark-all-button");
@@ -112,7 +111,7 @@ describe("popup app - ações da lista de campos", () => {
   it("informa quando nenhum campo possui seletor utilizável", async () => {
     appUtils.cleanup();
     chromeMock = createChromeMock({ scanFields: [{ ...scannedFields[0], selector: "" }] });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     click("#mark-all-button");
@@ -204,7 +203,7 @@ describe("popup app - ações da lista de campos", () => {
   it("informa quando não há preenchimentos para limpar", async () => {
     appUtils.cleanup();
     chromeMock = createChromeMock({ scanFields: [] });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     click("#clear-all-button");

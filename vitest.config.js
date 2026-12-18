@@ -38,7 +38,7 @@ export default defineConfig({
           statements: 90,
           branches: 90
         },
-        "src/scripts/generators.js": {
+        "src/scripts/generators/**/*.js": {
           lines: 95,
           functions: 95,
           statements: 95,

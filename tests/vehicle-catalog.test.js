@@ -81,7 +81,7 @@ describe("catálogo de veículos", () => {
   });
 
   it("rejeita renomeação de marca para nome já existente", () => {
-    let catalog = [
+    const catalog = [
       { marca: "Ford", modelos: ["Ka"] },
       { marca: "Chevrolet", modelos: ["Onix"] }
     ];
@@ -89,7 +89,7 @@ describe("catálogo de veículos", () => {
   });
 
   it("rejeita renomeação de modelo para nome já existente na marca", () => {
-    let catalog = [{ marca: "Ford", modelos: ["Ka", "Ranger"] }];
+    const catalog = [{ marca: "Ford", modelos: ["Ka", "Ranger"] }];
     expect(() => renameVehicleModel(catalog, "Ford", "Ka", "Ranger")).toThrow("Esse modelo já está cadastrado para a marca.");
   });
 

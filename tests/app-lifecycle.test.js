@@ -3,14 +3,13 @@ import { ACTIONS } from "../src/scripts/messages.js";
 import { createChromeMock } from "./fixtures/chrome-mock.js";
 import { createPopupDOM, scannedFields } from "./fixtures/dom-factory.js";
 import { loadApp, nextTick } from "./helpers/app-loader.js";
-import { click, expectSentAction, getLastSentMessage, getPageFieldsStatus } from "./helpers/interaction.js";
+import { click, getLastSentMessage, getPageFieldsStatus } from "./helpers/interaction.js";
 
-let dom;
 let chromeMock;
 let appUtils;
 
 beforeEach(async () => {
-  dom = createPopupDOM();
+  createPopupDOM();
   chromeMock = createChromeMock({ scanFields: scannedFields });
   appUtils = await loadApp(chromeMock);
 });
@@ -58,7 +57,7 @@ describe("popup app - ciclo de vida e injeção", () => {
   it("informa quando não há uma página web acessível", async () => {
     appUtils.cleanup();
     chromeMock = createChromeMock({ scanFields: scannedFields, openTabs: [{ id: 1, url: "chrome://settings/", active: true }] });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     expect(getPageFieldsStatus()).toBe("A página ativa não permite acesso a formulários.");
@@ -95,7 +94,7 @@ describe("popup app - ciclo de vida e injeção", () => {
         fields: [{ ...scannedFields[0], selector: "#email-atualizado" }],
       }],
     });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     chromeMock.tabs.sendMessage.mockImplementation(() => {});
@@ -196,7 +195,7 @@ describe("popup app - ciclo de vida e injeção", () => {
       { id: 11, url: "https://outro.example.test/login", active: false },
     ];
     chromeMock = createChromeMock({ scanFields: scannedFields, openTabs: tabs });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     chromeMock.tabs.sendMessage.mockClear();
@@ -370,7 +369,7 @@ describe("popup app - estados de erro", () => {
   it("valida ações sem campos ou sem perfil selecionado", async () => {
     appUtils.cleanup();
     chromeMock = createChromeMock({ scanFields: [] });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     click("#rename-mapping-button");
@@ -431,7 +430,7 @@ describe("popup app - persistência e atualização de perfil", () => {
         fields: [{ ...scannedFields[0], dataType: "email" }],
       }],
     });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     const selector = document.querySelector(".page-field-selector");
@@ -469,7 +468,7 @@ describe("popup app - persistência e atualização de perfil", () => {
     const storageData = { "fakedata-field-mappings": { "https://sistema.example.test/cadastro": [{ ...scannedFields[0] }] } };
     chromeMock = createChromeMock({ scanFields: scannedFields });
     chromeMock.__testUtils.setStorageData(storageData);
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     const migrated = appUtils.getStorageData()["fakedata-field-mappings"]["https://sistema.example.test"];
@@ -491,7 +490,7 @@ describe("popup app - persistência e atualização de perfil", () => {
         fields: [{ ...scannedFields[0], dataType: "email" }],
       }],
     });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     vi.spyOn(window, "prompt").mockReturnValue("Novo nome");
@@ -619,7 +618,7 @@ describe("popup app - ciclo de vida da guia monitorada", () => {
       { id: 11, title: "Login", url: "https://sistema.example.test/login" },
     ];
     chromeMock = createChromeMock({ scanFields: scannedFields, openTabs: tabs });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     const listener = chromeMock.tabs.onUpdated.addListener.mock.calls[0][0];
@@ -646,7 +645,7 @@ describe("popup app - ciclo de vida da guia monitorada", () => {
       { id: 11, url: "https://sistema.example.test/login" },
     ];
     chromeMock = createChromeMock({ scanFields: scannedFields, openTabs: tabs });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     const select = document.querySelector("#monitored-tab-select");

@@ -1,0 +1,37 @@
+import js from "@eslint/js";
+import globals from "globals";
+
+// Só regras de correção: o estilo do código (aspas duplas, etc.) não é imposto aqui.
+export default [
+  {
+    ignores: ["node_modules/**", "coverage/**", "reports/**", ".stryker-tmp/**", ".opencode/**", "plan/**"]
+  },
+  {
+    files: ["**/*.js", "**/*.mjs"],
+    languageOptions: {
+      ecmaVersion: "latest",
+      sourceType: "module",
+      globals: { ...globals.browser, chrome: "readonly" }
+    },
+    linterOptions: { reportUnusedDisableDirectives: "error" },
+    rules: {
+      ...js.configs.recommended.rules,
+      "no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" }],
+      "prefer-const": "error",
+      "no-var": "error",
+      eqeqeq: ["error", "always", { null: "ignore" }]
+    }
+  },
+  {
+    files: ["src/scripts/content.js"],
+    languageOptions: { sourceType: "script" }
+  },
+  {
+    files: ["tests/**/*.js"],
+    languageOptions: { globals: { ...globals.browser, ...globals.node, ...globals.vitest, chrome: "writable" } }
+  },
+  {
+    files: ["scripts/**/*.mjs", "*.config.js"],
+    languageOptions: { globals: { ...globals.node } }
+  }
+];

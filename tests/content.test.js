@@ -62,7 +62,10 @@ function setupChromeMock() {
 async function loadContentScript() {
   vi.resetModules();
   await import("../src/scripts/content.js");
-  await new Promise((resolveTick) => setTimeout(resolveTick, 10));
+  // Espera os import() dinâmicos do content script em vez de um atraso fixo,
+  // que falhava com a máquina carregada.
+  await window.__fakedataContentInstalled?.ready;
+  await new Promise((resolveTick) => setTimeout(resolveTick, 0));
 }
 
 function sendContentMessage(message) {

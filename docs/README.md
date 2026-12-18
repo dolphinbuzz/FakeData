@@ -32,7 +32,8 @@ FakeData/
 │   └── scripts/
 │       ├── app.js              # Orquestração UI + estado + listeners
 │       ├── content.js          # Content script (IIFE, injetado) - fila injeção, dispose, guarda vivacidade
-│       ├── generators.js       # Geração de dados pura (funções exportadas)
+│       ├── generators.js       # Barrel: reexporta a API pública de generators/
+│       ├── generators/         # core, documents, person, company, vehicle, digital, financial, dataset
 │       ├── selector-engine.js  # Scan, inferType, selectorFor, captureNextClick, observer nav
 │       ├── messages.js         # ACTIONS enum (Object.freeze, 17 actions)
 │       ├── privacy.js          # Lógica página privacidade
@@ -50,7 +51,7 @@ FakeData/
 │       └── services/           # Serviços com dependência de chrome.*
 │           ├── tabs-service.js
 │           └── profiles-repository.js
-├── tests/                      # 350 testes (100% passing)
+├── tests/                      # 536 testes em 39 arquivos
 │   ├── setup.js               # Ambiente jsdom (sem mocks permissivos)
 │   ├── fixtures/              # chrome-mock.js, dom-factory.js
 │   ├── helpers/               # app-loader.js, interaction.js
@@ -111,11 +112,11 @@ Salva mapeamento → Nomeia → Aparece no dropdown → Seleciona → Edita/Reno
 
 ## Qualidade
 
-- **350 testes** passando (100%) em 24 arquivos
+- **536 testes** passando em 39 arquivos; `npm run lint` (ESLint, regras de correção)
 - **Coverage real**: 96.70% statements, 85.17% branches, 98.41% functions, 99.88% lines
 - **✅ Gate de coverage**: todos os thresholds atendidos (`selector-engine.js` 99.57% lines / 91.13% branches; `app.js` 100% lines)
 - **Thresholds**: 90% global (lines/functions/statements), 80% branches; mínimo 90% por arquivo (críticos 95-100%)
-- **Mutation testing**: Stryker nos módulos puros (`selector-engine.js`, `generators.js`, `vehicle-catalog.js`) com score mínimo de 60%
+- **Mutation testing**: Stryker nos módulos puros (`selector-engine.js`, `generators/*.js`, `vehicle-catalog.js`) com score mínimo de 60%
 - **CI**: GitHub Actions (Node 22, npm ci, test:coverage, mutation em pushes para main, manifest-validation, version-consistency; job de lint é no-op, pois não há script lint)
 - **Manifest validation**: integrada ao pipeline (script Node + `ajv@8`); lint não configurado
 

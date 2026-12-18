@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { withSeed } from "../src/scripts/domain/random-source.js";
 import { MAPPING_TYPES } from "../src/scripts/data/mapping-types.js";
 import { USER_AGENTS } from "../src/scripts/data/person-data.js";
 import {
@@ -49,6 +50,32 @@ describe("dados de acesso / rede - geradores", () => {
     expect(payload.sub).toMatch(/^[0-9a-f-]{36}$/);
     expect(payload.exp - payload.iat).toBe(3600);
     expect(partes[2]).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  });
+
+  it("com seed, gera o mesmo JWT mesmo que o relógio avance", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-18T10:00:00.900Z"));
+      const primeiro = withSeed("qa", () => gerarTokenJwt());
+      vi.setSystemTime(new Date("2026-12-18T10:00:01.100Z"));
+      const segundo = withSeed("qa", () => gerarTokenJwt());
+      expect(segundo).toBe(primeiro);
+      expect(decodificar(primeiro.split(".")[1]).iat).toBe(Date.UTC(2026, 11, 18) / 1000);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("sem seed, usa o instante atual em iat e exp = iat + 1h", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-18T10:00:00.999Z"));
+      const payload = decodificar(gerarTokenJwt().split(".")[1]);
+      expect(payload.iat).toBe(Math.floor(Date.UTC(2026, 11, 18, 10) / 1000));
+      expect(payload.exp).toBe(payload.iat + 3600);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("gera JWT e valores mapeados sem depender de Buffer (ambiente do navegador)", () => {

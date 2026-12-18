@@ -7,6 +7,7 @@ import { withSeed } from "../domain/random-source.js";
 import { resolveFieldValue } from "../domain/field-value.js";
 import { resolveVehicleContext } from "../domain/vehicle-context.js";
 import { fetchAddressByCep, fetchMunicipiosByUf } from "../domain/address-api.js";
+import { downloadFile } from "./download.js";
 
 export function initGeneratorPanel({ state, refs, copyText }) {
   const {
@@ -26,13 +27,11 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     restoreHistoryButton,
     personOptions,
     companyOptions,
-    vehicleOptions,
     openVehicleCatalogButton,
     ufSelect,
     cpfFormatted,
     cnpjFormatted,
     cnpjAlphanumeric,
-    renavamFormatted,
     ageRange,
     genderSelect,
     cityInput,
@@ -58,7 +57,6 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     getCpfFormatted: () => cpfFormatted ? cpfFormatted.checked : true,
     getCnpjFormatted: () => cnpjFormatted ? cnpjFormatted.checked : true,
     getCnpjAlphanumeric: () => cnpjAlphanumeric ? cnpjAlphanumeric.checked : false,
-    getRenavamFormatted: () => renavamFormatted ? renavamFormatted.checked : false,
     getVehicleCatalog: () => state.vehicleCatalog,
     getGender: () => (genderSelect ? genderSelect.value : ""),
     getCity: () => (cityInput ? cityInput.value : ""),
@@ -95,7 +93,6 @@ export function initGeneratorPanel({ state, refs, copyText }) {
       generateLabel.textContent = data[state.selectedType].label;
       personOptions.classList.toggle("is-hidden", state.selectedType !== "person");
       companyOptions.classList.toggle("is-hidden", state.selectedType !== "company");
-      vehicleOptions.classList.toggle("is-hidden", state.selectedType !== "vehicle");
       if (openVehicleCatalogButton) openVehicleCatalogButton.hidden = state.selectedType !== "vehicle";
       generate();
     });
@@ -342,12 +339,7 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     };
     try {
       const content = config.serialize(currentBatch);
-      const url = URL.createObjectURL(new Blob([content], { type: config.mimeType }));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `fakedata-${state.selectedType}-${currentBatch.length}.${config.extension}`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 0);
+      downloadFile(content, `fakedata-${state.selectedType}-${currentBatch.length}.${config.extension}`, config.mimeType);
     } catch (error) {
       console.error("Não foi possível exportar os registros.", error);
       if (batchStatus) batchStatus.textContent = "Não foi possível exportar os registros.";

@@ -28,7 +28,7 @@ test: {
       "src/scripts/content.js": { lines: 90 },
       "src/scripts/selector-engine.js": { lines: 90, functions: 90, statements: 90, branches: 90 },
       "src/scripts/data/vehicle-catalog.js": { lines: 90, functions: 90, statements: 90, branches: 90 },
-      "src/scripts/generators.js": { lines: 95, functions: 95, statements: 95, branches: 90 },
+      "src/scripts/generators/**/*.js": { lines: 95, functions: 95, statements: 95, branches: 90 },
       "src/scripts/messages.js": { lines: 100, functions: 100, statements: 100, branches: 100 },
       "src/scripts/data/estados.js": { lines: 100 },
       "src/scripts/data/mapping-types.js": { lines: 100 }
@@ -48,7 +48,7 @@ test: {
   "disableTypeChecks": false,
   "mutate": [
     "src/scripts/selector-engine.js",
-    "src/scripts/generators.js",
+    "src/scripts/generators/*.js",
     "src/scripts/data/vehicle-catalog.js"
   ],
   "reporters": ["clear-text", "progress", "html"],
@@ -76,7 +76,7 @@ Consequências deliberadas:
 - Comportamentos reais do jsdom (ex.: `new Event`, `window.close`, `location`) são exercitados de verdade.
 - Mocks de Chrome APIs vivem em `tests/fixtures/chrome-mock.js` e são explícitos por teste.
 
-## Estrutura de Testes (350 testes, 24 arquivos)
+## Estrutura de Testes
 
 | Arquivo | Módulo alvo | Testes | Tipo |
 |---|---|---|---|
@@ -289,7 +289,7 @@ thresholds: {
   "src/scripts/content.js": { lines: 90 },
   "src/scripts/selector-engine.js": { lines: 90, functions: 90, statements: 90, branches: 90 },
   "src/scripts/data/vehicle-catalog.js": { lines: 90, functions: 90, statements: 90, branches: 90 },
-  "src/scripts/generators.js": { lines: 95, functions: 95, statements: 95, branches: 90 },
+  "src/scripts/generators/**/*.js": { lines: 95, functions: 95, statements: 95, branches: 90 },
   "src/scripts/messages.js": { lines: 100, functions: 100, statements: 100, branches: 100 },
   "src/scripts/data/estados.js": { lines: 100 },
   "src/scripts/data/mapping-types.js": { lines: 100 }
@@ -316,7 +316,7 @@ Relatório HTML em `reports/mutation/index.html` (ignorado pelo git).
 
 ### Escopo
 
-- `selector-engine.js`, `generators.js` e `data/vehicle-catalog.js`.
+- `selector-engine.js`, `generators/*.js` e `data/vehicle-catalog.js`.
 - `messages.js`/`mapping-types.js` são constantes estáticas; mutá-las não agrega sinal útil.
 - `app.js` e `content.js` exigem integração pesada; recomenda-se `--since` em CI para mutação incremental quando forem incluídos.
 
@@ -335,7 +335,9 @@ Relatório HTML em `reports/mutation/index.html` (ignorado pelo git).
 
 ## Coverage Real (`npm run test:coverage`)
 
-Última execução registrada: **372 testes em 27 arquivos**, todos aprovados.
+Última execução registrada: **536 testes em 39 arquivos**, todos aprovados.
+
+Documentos com dígito verificador são conferidos contra valores de referência externos em `tests/document-validators.test.js` (não só gerador × validador do mesmo módulo, que passa mesmo com o algoritmo errado dos dois lados).
 
 | Escopo | Statements | Branches | Functions | Lines |
 |---|---:|---:|---:|---:|

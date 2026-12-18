@@ -39,7 +39,7 @@ export function parseProfilesFile(content) {
   let parsed;
   try {
     parsed = JSON.parse(String(content || ""));
-  } catch (error) {
+  } catch {
     throw new SyntaxError("Arquivo de perfis inválido: JSON malformado.");
   }
   const lista = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.profiles) ? parsed.profiles : null;

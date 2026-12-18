@@ -78,7 +78,7 @@ export function parseConditionalRules(text) {
   let parsed;
   try {
     parsed = JSON.parse(conteudo);
-  } catch (error) {
+  } catch {
     throw new SyntaxError("Regras condicionais inválidas: JSON malformado.");
   }
   return validateConditionalRules(parsed);

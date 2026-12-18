@@ -73,7 +73,7 @@
     try {
       const element = document.querySelector(selector);
       return element instanceof Element ? element : null;
-    } catch (error) {
+    } catch {
       return null;
     }
   }
@@ -260,7 +260,7 @@
         return { selector, checked: Boolean(element.checked) };
       }
       return { selector, value: element.value == null ? "" : String(element.value) };
-    } catch (error) {
+    } catch {
       return null;
     }
   }
@@ -304,7 +304,7 @@
     let element;
     try {
       element = document.querySelector(selector);
-    } catch (error) {
+    } catch {
       throw new Error(`Seletor inválido: ${selector}`);
     }
     if (!element) throw new Error(`Elemento não encontrado: ${selector}`);
@@ -425,7 +425,7 @@
     let elements;
     try {
       elements = Array.from(document.querySelectorAll(selector));
-    } catch (error) {
+    } catch {
       return null;
     }
     return elements.map((element, index) => ({ element, key: `${keyPrefix}${index}` }));
@@ -488,6 +488,8 @@
   };
 
   const installationProbe = () => !disposed && Boolean(chrome.runtime && chrome.runtime.id);
+  // Resolve quando os módulos dinâmicos carregaram e os handlers estão prontos.
+  installationProbe.ready = modulesReady.then(() => undefined, () => undefined);
   installationProbe.dispose = () => {
     if (disposed) return;
     disposed = true;
@@ -669,7 +671,7 @@
     if (message.action === actions.COUNT_SELECTOR_MATCHES) {
       try {
         sendResponse({ count: document.querySelectorAll(message.selector || "").length });
-      } catch (error) {
+      } catch {
         sendResponse({ invalid: true, count: 0 });
       }
     }

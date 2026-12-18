@@ -1,15 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createChromeMock } from "./fixtures/chrome-mock.js";
 import { createPopupDOM, scannedFields } from "./fixtures/dom-factory.js";
 import { loadApp, nextTick } from "./helpers/app-loader.js";
 import { click } from "./helpers/interaction.js";
 
-let dom;
 let chromeMock;
 let appUtils;
 
 beforeEach(async () => {
-  dom = createPopupDOM();
+  createPopupDOM();
   chromeMock = createChromeMock({ scanFields: scannedFields });
   appUtils = await loadApp(chromeMock);
 });
@@ -60,7 +59,7 @@ describe("popup app - catálogo de veículos", () => {
       scanFields: scannedFields,
       vehicleCatalog: [{ marca: "Toyota", modelos: ["Corolla", "Etios"] }],
     });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     click("[data-type='vehicle']");
@@ -79,7 +78,7 @@ describe("popup app - catálogo de veículos", () => {
       scanFields: scannedFields,
       vehicleCatalog: [{ marca: "Toyota", modelos: ["Corolla"] }],
     });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     click("[data-type='vehicle']");
@@ -118,7 +117,7 @@ describe("popup app - catálogo de veículos", () => {
         { marca: "Ford", modelos: ["Ka"] },
       ],
     });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     click("[data-type='vehicle']");
@@ -151,7 +150,7 @@ describe("popup app - catálogo de veículos", () => {
       scanFields: scannedFields,
       vehicleCatalog: [{ marca: "Toyota", modelos: ["Corolla"] }],
     });
-    dom = createPopupDOM();
+    createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     click("[data-type='vehicle']");
