@@ -1,9 +1,10 @@
 // Painel de campos da página: escaneamento, renderização, ações por campo,
 // marcação, preenchimento e limpeza. Extraído do `app.js` na Fase 2.
-import { filterMappingTypes, MAPPING_TYPES } from "../data/mapping-types.js";
+import { MAPPING_TYPES } from "../data/mapping-types.js";
+import { createTypeMenu, getTypeOptionsMarkup } from "./type-menu.js";
+import { createProfilesTransfer } from "./profiles-transfer.js";
 import { buildTemplateFields, FORM_TEMPLATES } from "../data/form-templates.js";
 import { applyConditionalRules, parseConditionalRules } from "../domain/conditional-fill.js";
-import { mergeProfiles, parseProfilesFile, serializeProfiles } from "../domain/profiles-file.js";
 import { ACTIONS } from "../messages.js";
 import { escapeHtml } from "../domain/html-utils.js";
 import { mergeScannedFields } from "../domain/field-merge.js";
@@ -60,73 +61,17 @@ export function initPageFieldsPanel({
     importProfilesInput
   } = refs;
 
+  const typeMenu = createTypeMenu({ container: pageFieldsElement });
+  const { exportProfilesFile, importProfilesFile } = createProfilesTransfer({
+    state,
+    readProfiles,
+    updateSavedProfiles,
+    writeProfiles,
+    setStatus
+  });
+
   function setStatus(message) {
     if (pageFieldsStatus) pageFieldsStatus.textContent = message;
-  }
-
-  function getTypeOptionsMarkup(field, query = "") {
-    return filterMappingTypes(query).map(([value, label]) =>
-      `<button type="button" class="page-field-type-option" role="option" aria-selected="${field.dataType === value}" value="${escapeHtml(value)}">${escapeHtml(label)}</button>`
-    ).join("");
-  }
-
-  function renderTypeOptions(control, field, query = "") {
-    const options = control.querySelector(".page-field-type-options");
-    const noResults = control.querySelector(".page-field-type-no-results");
-    const matches = filterMappingTypes(query);
-    if (options) options.innerHTML = getTypeOptionsMarkup(field, query);
-    if (noResults) noResults.hidden = matches.length > 0;
-  }
-
-  function closeTypeMenu(control, returnFocus = false) {
-    const trigger = control && control.querySelector(".page-field-type");
-    const menu = control && control.querySelector(".page-field-type-menu");
-    if (!trigger || !menu) return;
-    menu.hidden = true;
-    trigger.setAttribute("aria-expanded", "false");
-    if (returnFocus) trigger.focus();
-  }
-
-  function closeOtherTypeMenus(exceptControl = null) {
-    if (!pageFieldsElement) return;
-    pageFieldsElement.querySelectorAll(".page-field-type-control").forEach((control) => {
-      if (control !== exceptControl) closeTypeMenu(control);
-    });
-  }
-
-  function toggleTypeMenu(control, field) {
-    const trigger = control.querySelector(".page-field-type");
-    const menu = control.querySelector(".page-field-type-menu");
-    const search = control.querySelector(".page-field-type-search");
-    if (!trigger || !menu || !search) return;
-    if (!menu.hidden) {
-      closeTypeMenu(control, true);
-      return;
-    }
-
-    closeOtherTypeMenus(control);
-    search.value = "";
-    renderTypeOptions(control, field);
-    menu.hidden = false;
-    trigger.setAttribute("aria-expanded", "true");
-    search.focus();
-  }
-
-  function selectTypeOption(option, field) {
-    const control = option.closest(".page-field-type-control");
-    const trigger = control && control.querySelector(".page-field-type");
-    const value = option.value;
-    const selectedType = MAPPING_TYPES.find(([type]) => type === value);
-    if (!trigger || !selectedType) return;
-
-    field.dataType = value;
-    trigger.value = value;
-    trigger.querySelector(".page-field-type-value").textContent = selectedType[1];
-    closeTypeMenu(control, true);
-  }
-
-  function handleTypeMenuOutsideClick(event) {
-    if (!event.target.closest(".page-field-type-control")) closeOtherTypeMenus();
   }
 
   function renderEmptyState() {
@@ -404,11 +349,11 @@ export function initPageFieldsPanel({
     if (!context) return;
     const typeOption = event.target.closest(".page-field-type-option");
     if (typeOption) {
-      selectTypeOption(typeOption, context.field);
+      typeMenu.select(typeOption, context.field);
       return;
     }
     if (event.target.closest(".page-field-type")) {
-      toggleTypeMenu(context.row.querySelector(".page-field-type-control"), context.field);
+      typeMenu.toggle(context.row.querySelector(".page-field-type-control"), context.field);
       return;
     }
     if (event.target.closest(".page-field-edit-label")) {
@@ -452,7 +397,7 @@ export function initPageFieldsPanel({
     const context = getPageFieldContext(event.target);
     if (!context) return;
     if (event.target.matches(".page-field-type-search")) {
-      renderTypeOptions(
+      typeMenu.render(
         context.row.querySelector(".page-field-type-control"),
         context.field,
         event.target.value
@@ -464,62 +409,12 @@ export function initPageFieldsPanel({
     }
   }
 
-  function moveTypeOptionFocus(control, currentOption, direction) {
-    const options = [...control.querySelectorAll(".page-field-type-option")];
-    if (!options.length) return;
-    const currentIndex = options.indexOf(currentOption);
-    const nextIndex = currentIndex < 0
-      ? direction > 0 ? 0 : options.length - 1
-      : (currentIndex + direction + options.length) % options.length;
-    options[nextIndex].focus();
-  }
-
   function handlePageFieldKeydown(event) {
     if (!event.target || !event.target.matches) return;
     const context = getPageFieldContext(event.target);
     if (!context) return;
-    if (event.target.matches(".page-field-type")) {
-      if (event.key === "ArrowDown") {
-        event.preventDefault();
-        toggleTypeMenu(context.row.querySelector(".page-field-type-control"), context.field);
-      }
-      return;
-    }
-    if (event.target.matches(".page-field-type-search")) {
-      const control = context.row.querySelector(".page-field-type-control");
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeTypeMenu(control, true);
-      } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        event.preventDefault();
-        moveTypeOptionFocus(control, null, event.key === "ArrowDown" ? 1 : -1);
-      } else if (event.key === "Enter") {
-        const options = control.querySelectorAll(".page-field-type-option");
-        if (options.length === 1) {
-          event.preventDefault();
-          selectTypeOption(options[0], context.field);
-        } else if (options.length > 1) {
-          event.preventDefault();
-          options[0].focus();
-        }
-      }
-      return;
-    }
-    if (event.target.matches(".page-field-type-option")) {
-      const control = context.row.querySelector(".page-field-type-control");
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeTypeMenu(control, true);
-      } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        event.preventDefault();
-        moveTypeOptionFocus(control, event.target, event.key === "ArrowDown" ? 1 : -1);
-      } else if (event.key === "Home" || event.key === "End") {
-        event.preventDefault();
-        const options = control.querySelectorAll(".page-field-type-option");
-        options[event.key === "Home" ? 0 : options.length - 1]?.focus();
-      }
-      return;
-    }
+    const typeControl = context.row.querySelector(".page-field-type-control");
+    if (typeControl && typeMenu.handleKeydown(event, typeControl, context.field)) return;
     if (!event.target.matches(".page-field-label-editor")) return;
     if (event.key === "Enter") {
       event.preventDefault();
@@ -536,11 +431,6 @@ export function initPageFieldsPanel({
   function handlePageFieldBlur(event) {
     if (!event.target || !event.target.matches || !event.target.matches(".page-field-label-editor")) return;
     commitPageFieldLabelEdition(event.target);
-  }
-
-  function handlePageFieldTypeFocusOut(event) {
-    const control = event.target.closest(".page-field-type-control");
-    if (control && !control.contains(event.relatedTarget)) closeTypeMenu(control);
   }
 
   function syncPageFieldControls() {
@@ -617,62 +507,6 @@ export function initPageFieldsPanel({
 
   function copyMappingAudit() {
     copyText(auditJson(state.pageFields), copyAuditButton);
-  }
-
-  function downloadJsonFile(content, filename) {
-    const url = URL.createObjectURL(new Blob([content], { type: "application/json;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
-  }
-
-  function exportProfilesFile() {
-    if (!state.activeBaseUrl) {
-      setStatus("Abra uma página para exportar os mapeamentos salvos.");
-      return;
-    }
-    readProfiles(state.activeBaseUrl, (profiles) => {
-      if (!profiles.length) {
-        setStatus("Nenhum mapeamento salvo para exportar.");
-        return;
-      }
-      const carimbo = new Date().toISOString().replace(/[:.]/g, "-");
-      downloadJsonFile(serializeProfiles(profiles), `fakedata-perfis-${carimbo}.json`);
-      setStatus(`${profiles.length} perfil(is) exportado(s).`);
-    });
-  }
-
-  function importProfilesFile(file) {
-    if (!file) return;
-    if (!state.activeBaseUrl) {
-      setStatus("Abra uma página para importar os mapeamentos.");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      let imported;
-      try {
-        imported = parseProfilesFile(String(reader.result || ""));
-      } catch (error) {
-        setStatus(error.message);
-        return;
-      }
-      readProfiles(state.activeBaseUrl, (existentes) => {
-        const merged = mergeProfiles(existentes, imported);
-        const finalizar = () => {
-          updateSavedProfiles(merged);
-          setStatus(`${imported.length} perfil(is) importado(s).`);
-        };
-        if (typeof writeProfiles === "function") writeProfiles(state.activeBaseUrl, merged, finalizar);
-        else finalizar();
-      });
-    };
-    reader.onerror = () => {
-      setStatus("Não foi possível ler o arquivo de perfis.");
-    };
-    reader.readAsText(file);
   }
 
   function updateMarkAllButton() {
@@ -855,10 +689,10 @@ export function initPageFieldsPanel({
     pageFieldsElement.addEventListener("change", handlePageFieldChange);
     pageFieldsElement.addEventListener("input", handlePageFieldInput);
     pageFieldsElement.addEventListener("keydown", handlePageFieldKeydown);
-    pageFieldsElement.addEventListener("focusout", handlePageFieldTypeFocusOut);
+    pageFieldsElement.addEventListener("focusout", typeMenu.handleFocusOut);
     pageFieldsElement.addEventListener("blur", handlePageFieldBlur, true);
   }
-  document.addEventListener("click", handleTypeMenuOutsideClick);
+  document.addEventListener("click", typeMenu.handleOutsideClick);
   if (floatingControlsToggle) floatingControlsToggle.addEventListener("change", () => {
     state.floatingControlsVisible = floatingControlsToggle.checked;
     persistFloatingControls(state.floatingControlsVisible);
