@@ -94,6 +94,10 @@ export function randomWord() {
   return pick(["acme", "qa-lab", "teste", "sandbox", "exemplo"]) + randomInt(10, 99);
 }
 
+function todosIguais(texto) {
+  return /^(.)\1*$/.test(texto);
+}
+
 export function pad(value) {
   return String(value).padStart(2, "0");
 }
@@ -334,7 +338,8 @@ export function cpf(formatado = true) {
     const resto = soma % 11;
     return resto < 2 ? 0 : 11 - resto;
   };
-  const numeros = Array.from({ length: 9 }, () => Math.floor(random() * 10));
+  let numeros = Array.from({ length: 9 }, () => Math.floor(random() * 10));
+  if (todosIguais(numeros.join(""))) numeros = [...numeros.slice(0, 8), (numeros[8] + 1) % 10];
   const dv1 = calcularDigito(numeros);
   const dv2 = calcularDigito([...numeros, dv1]);
   const numeroCompleto = [...numeros, dv1, dv2].join("");
@@ -372,6 +377,7 @@ export function cnpj(formatado = true, alfanumerico = false) {
     return String(resto < 2 ? 0 : 11 - resto);
   };
   const base = Array.from({ length: 12 }, gerarPosicao);
+  if (todosIguais(base.join(""))) base[11] = base[11] === "1" ? "2" : "1";
   const dv1 = calcularDigito(base, [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
   const dv2 = calcularDigito([...base, dv1], [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
   const numeroCompleto = [...base, dv1, dv2].join("");
@@ -380,7 +386,7 @@ export function cnpj(formatado = true, alfanumerico = false) {
 
 export function validarCNPJ(valor) {
   const limpo = String(valor).replace(/[.\-/]/g, "").toUpperCase();
-  if (limpo.length !== 14 || !/^[A-Z0-9]{12}\d{2}$/.test(limpo)) return false;
+  if (limpo.length !== 14 || !/^[A-Z0-9]{12}\d{2}$/.test(limpo) || todosIguais(limpo)) return false;
   const valorCaractere = (c) => c.charCodeAt(0) - 48;
   const base = limpo.slice(0, 12).split("");
   const [dv1Informado, dv2Informado] = limpo.slice(12).split("");
@@ -396,6 +402,7 @@ export function validarCNPJ(valor) {
 
 export function gerarRenavam(formatado = true) {
   const base = Array.from({ length: 10 }, () => randomInt(0, 9));
+  if (todosIguais(base.join(""))) base[9] = (base[9] + 1) % 10;
   const soma = base.reduce((acc, digito, i) => acc + digito * RENAVAM_WEIGHTS[i], 0);
   const resto = soma % 11;
   const dv = resto < 2 ? 0 : 11 - resto;
@@ -405,7 +412,7 @@ export function gerarRenavam(formatado = true) {
 
 export function validarRenavam(valor) {
   const numeros = String(valor).replace(/\D/g, "");
-  if (numeros.length !== 11) return false;
+  if (numeros.length !== 11 || todosIguais(numeros)) return false;
   const base = numeros.slice(0, 10).split("").map(Number);
   const dvInformado = Number(numeros[10]);
   const soma = base.reduce((acc, digito, i) => acc + digito * RENAVAM_WEIGHTS[i], 0);
@@ -468,10 +475,27 @@ export function gerarPesoAltura() {
   return `${peso} kg / ${altura} m`;
 }
 
+// Número de registro da CNH: 9 dígitos + 2 verificadores (módulo 11, resto < 2 → 0).
+// DV1: pesos 2..10 sobre os 9 dígitos. DV2: pesos 3..11 sobre os 9 dígitos e 2 sobre o DV1.
+function digitosCnh(base) {
+  const dv = (soma) => (soma % 11 < 2 ? 0 : 11 - (soma % 11));
+  const dv1 = dv(base.reduce((total, digito, index) => total + digito * (index + 2), 0));
+  const dv2 = dv(base.reduce((total, digito, index) => total + digito * (index + 3), 0) + dv1 * 2);
+  return `${dv1}${dv2}`;
+}
+
+export function validarCnh(valor) {
+  const numeros = String(valor ?? "").replace(/\D/g, "");
+  if (numeros.length !== 11 || todosIguais(numeros)) return false;
+  return numeros.slice(9) === digitosCnh(numeros.slice(0, 9).split("").map(Number));
+}
+
 export function gerarCnh() {
   const emissao = dataAleatoria({ minAnosAtras: 1, maxAnosAtras: 10 });
+  const base = Array.from({ length: 9 }, () => randomInt(0, 9));
+  if (todosIguais(base.join(""))) base[8] = (base[8] + 1) % 10;
   return {
-    numero: digits(11),
+    numero: `${base.join("")}${digitosCnh(base)}`,
     categoria: pick(CNH_CATEGORIAS),
     emissao: formatarData(emissao),
     validade: formatarData(adicionarAnos(emissao, 10))
@@ -507,32 +531,33 @@ export function gerarTituloEleitor(estado) {
   const uf = estado && TITULO_UF_CODES[estado.sigla]
     ? TITULO_UF_CODES[estado.sigla]
     : pick(Object.values(TITULO_UF_CODES));
-  const sequencial = digits(8);
-  const primeiroDigito = calcularDigitoTitulo(sequencial.split("").map(Number), [2, 3, 4, 5, 6, 7, 8, 9]);
-  const segundoDigito = calcularDigitoTitulo(
-    `${sequencial}${uf}`.split("").map(Number),
-    [7, 8, 9, 1, 2, 3, 4, 5, 6, 7]
-  );
-  const numero = `${sequencial}${uf}${primeiroDigito}${segundoDigito}`;
+  let sequencial = digits(8);
+  if (todosIguais(sequencial)) sequencial = `${sequencial.slice(0, 7)}${(Number(sequencial[7]) + 1) % 10}`;
+  const numero = `${sequencial}${uf}${digitosTitulo(sequencial, uf)}`;
   return numero.replace(/(\d{4})(\d{4})(\d{4})/, "$1 $2 $3");
 }
 
-function calcularDigitoTitulo(digitos, pesos) {
+// Título de eleitor: 8 dígitos sequenciais + código da UF (2) + 2 verificadores (módulo 11).
+// DV1: pesos 2..9 sobre o sequencial. DV2: pesos 7, 8, 9 sobre a UF e o DV1.
+// Resto 10 vira 0; em SP (01) e MG (02), resto 0 vira 1.
+function calcularDigitoTitulo(digitos, pesos, uf) {
   const soma = digitos.reduce((total, digito, index) => total + digito * pesos[index], 0);
   const resto = soma % 11;
-  return resto === 10 ? 0 : resto;
+  if (resto === 10) return 0;
+  if (resto === 0 && (uf === "01" || uf === "02")) return 1;
+  return resto;
+}
+
+function digitosTitulo(sequencial, uf) {
+  const dv1 = calcularDigitoTitulo(sequencial.split("").map(Number), [2, 3, 4, 5, 6, 7, 8, 9], uf);
+  const dv2 = calcularDigitoTitulo([...uf.split("").map(Number), dv1], [7, 8, 9], uf);
+  return `${dv1}${dv2}`;
 }
 
 export function validarTituloEleitor(valor) {
   const numeros = String(valor || "").replace(/\D/g, "");
   if (numeros.length !== 12 || /^(\d)\1{11}$/.test(numeros)) return false;
-  const sequencial = numeros.slice(0, 8).split("").map(Number);
-  const primeiroDigito = calcularDigitoTitulo(sequencial, [2, 3, 4, 5, 6, 7, 8, 9]);
-  const segundoDigito = calcularDigitoTitulo(
-    numeros.slice(0, 10).split("").map(Number),
-    [7, 8, 9, 1, 2, 3, 4, 5, 6, 7]
-  );
-  return numeros[10] === String(primeiroDigito) && numeros[11] === String(segundoDigito);
+  return numeros.slice(10) === digitosTitulo(numeros.slice(0, 8), numeros.slice(8, 10));
 }
 
 export function gerarDataAdmissao() {

@@ -39,7 +39,7 @@ describe("geradores", () => {
   it("gera CNPJs válidos nos formatos numérico e alfanumérico", () => {
     expect(validarCNPJ(cnpj())).toBe(true);
     expect(validarCNPJ(cnpj(false, true))).toBe(true);
-    expect(validarCNPJ("00.000.000/0000-00")).toBe(true);
+    expect(validarCNPJ("00.000.000/0000-00")).toBe(false);
     expect(validarCNPJ("12.345.678/0001-90")).toBe(false);
   });
 
@@ -426,7 +426,7 @@ describe("geradores", () => {
     expect(validarCNPJ("04.252.011/0001-11")).toBe(false);
     expect(validarRenavam("")).toBe(false);
     expect(validarRenavam("123")).toBe(false);
-    expect(validarRenavam("000.000.000-00")).toBe(true);
+    expect(validarRenavam("000.000.000-00")).toBe(false);
     expect(validarRenavam("123.456.789-01")).toBe(false);
   });
 

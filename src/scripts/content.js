@@ -488,6 +488,8 @@
   };
 
   const installationProbe = () => !disposed && Boolean(chrome.runtime && chrome.runtime.id);
+  // Resolve quando os módulos dinâmicos carregaram e os handlers estão prontos.
+  installationProbe.ready = modulesReady.then(() => undefined, () => undefined);
   installationProbe.dispose = () => {
     if (disposed) return;
     disposed = true;
