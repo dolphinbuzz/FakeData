@@ -504,44 +504,28 @@ describe("popup app - feedback da geração", () => {
     });
   }
 
-  it("rola até o resultado quando ele nasce abaixo da dobra do popup", () => {
+  it("não rola a tela ao escolher Pessoa, Veículo ou Empresa nem ao gerar de novo", () => {
     const restoreViewport = stubViewport(600);
     const resultSection = document.querySelector("#result-section");
+    // Resultado abaixo da dobra: antes, este era o caso em que a tela rolava sozinha.
     stubResultRect(resultSection, { top: 630, bottom: 1430 });
-    const scrollSpy = vi.fn();
-    resultSection.scrollIntoView = scrollSpy;
+    const scrollSpies = [vi.spyOn(window, "scrollTo"), vi.spyOn(window, "scrollBy")];
+    const scrollIntoViewSpy = vi.fn();
+    window.HTMLElement.prototype.scrollIntoView = scrollIntoViewSpy;
 
     try {
       click("#generator-tab");
-      click("[data-type='vehicle']");
+      for (const [type, title] of [["person", "Pessoa gerada"], ["vehicle", "Veículo gerado"], ["company", "Empresa gerada"]]) {
+        click(`[data-type='${type}']`);
+        expect(document.querySelector("#result-title").textContent).toBe(title);
+      }
+      click("#generate-button");
 
-      expect(document.querySelector("#result-title").textContent).toBe("Veículo gerado");
-      expect(scrollSpy).toHaveBeenCalledWith({ block: "start", behavior: "smooth" });
-
-      // Mesmo comportamento para empresa, que era o outro botão relatado.
-      scrollSpy.mockClear();
-      click("[data-type='company']");
-      expect(document.querySelector("#result-title").textContent).toBe("Empresa gerada");
-      expect(scrollSpy).toHaveBeenCalledWith({ block: "start", behavior: "smooth" });
+      expect(resultSection.classList.contains("is-hidden")).toBe(false);
+      expect(scrollIntoViewSpy).not.toHaveBeenCalled();
+      scrollSpies.forEach((spy) => expect(spy).not.toHaveBeenCalled());
     } finally {
-      delete resultSection.scrollIntoView;
-      restoreViewport();
-    }
-  });
-
-  it("não rola a página quando o resultado já está visível", () => {
-    const restoreViewport = stubViewport(768);
-    const resultSection = document.querySelector("#result-section");
-    stubResultRect(resultSection, { top: 200, bottom: 600 });
-    const scrollSpy = vi.fn();
-    resultSection.scrollIntoView = scrollSpy;
-
-    try {
-      click("#generator-tab");
-      click("[data-type='company']");
-      expect(scrollSpy).not.toHaveBeenCalled();
-    } finally {
-      delete resultSection.scrollIntoView;
+      delete window.HTMLElement.prototype.scrollIntoView;
       restoreViewport();
     }
   });

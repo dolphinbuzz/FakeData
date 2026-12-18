@@ -166,22 +166,6 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     });
   }
 
-  // No popup a área de resultado costuma ficar abaixo da dobra: sem isso o
-  // usuário clica em "Gerar Veículo/Empresa", os dados são gerados, mas a tela
-  // não muda e parece que o botão não funcionou.
-  function revealResultSection() {
-    if (!resultSection || typeof resultSection.scrollIntoView !== "function") return;
-    const viewportHeight = typeof window !== "undefined" ? Number(window.innerHeight) : 0;
-    if (!viewportHeight || typeof resultSection.getBoundingClientRect !== "function") return;
-    const rect = resultSection.getBoundingClientRect();
-    if (!rect) return;
-    const visibleHeight = Math.min(rect.bottom, viewportHeight) - Math.max(rect.top, 0);
-    // Só rola quando a área de resultado está majoritariamente fora da tela,
-    // para não "pular" a página quando o conteúdo já está visível.
-    if (visibleHeight >= Math.min(rect.height, viewportHeight) * 0.5) return;
-    resultSection.scrollIntoView({ block: "start", behavior: "smooth" });
-  }
-
   function gerarEstadoSelecionado() {
     const selectedUf = ufSelect.value;
     if (selectedUf === "ALL") return pick(ESTADOS);
@@ -290,10 +274,7 @@ export function initGeneratorPanel({ state, refs, copyText }) {
       if (typeof console !== "undefined" && typeof console.error === "function") {
         console.error("[FakeData] Falha ao gerar dados", error);
       }
-      if (resultSection) {
-        resultSection.classList.remove("is-hidden");
-        revealResultSection();
-      }
+      if (resultSection) resultSection.classList.remove("is-hidden");
       return;
     }
     setBatchActionsEnabled(true);
@@ -314,8 +295,8 @@ export function initGeneratorPanel({ state, refs, copyText }) {
         : successMessage;
     }
     renderResultFields(definition.fields.map(([label]) => label));
+    // Sem rolagem automática: a tela fica onde o usuário estava ao escolher o tipo.
     if (resultSection) resultSection.classList.remove("is-hidden");
-    revealResultSection();
   }
 
   function setBatchActionsEnabled(enabled) {
