@@ -84,5 +84,11 @@ Detalhes em `docs/` (01 a 10 por assunto; `docs/11-registro-decisoes.md` tem os 
   `CONFIRM_PUSH=true`, que só pode ser usado depois dessa autorização.
 - Conventional Commits (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`); trabalhe
   em branch (`feature/`, `fix/`, `refactor/`, `docs/`, `chore/`), não direto na `main`.
+- **A `main` é protegida** (ruleset no GitHub): só recebe mudanças por **pull request**, com o
+  CI verde (`Test & Coverage`, `Lint (if configured)`, `Validate Manifest`,
+  `Version Consistency`; `Mutation Testing` não é obrigatório). Não dá para enviar direto
+  para a `main`, apagá-la nem reescrever o histórico. "Subir pra main" significa: enviar a
+  branch (com autorização), abrir o PR com `gh pr create` e deixar a pessoa fazer o merge
+  depois que o CI passar. Não faça o merge do PR por conta própria.
 - Mudanças visuais: confira no navegador as larguras do popup (390 px), do painel lateral
   (300 a 640 px) e da aba (700 px ou mais).
