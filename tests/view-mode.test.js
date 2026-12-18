@@ -1,14 +1,13 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-const script = readFileSync(resolve("src/scripts/view-mode.js"), "utf8");
-
-// Executa o script clássico como o navegador faria, com a URL informada.
-function runWithUrl(search) {
+// Executa o script (que roda ao ser carregado) com a URL informada.
+async function runWithUrl(search) {
   window.history.replaceState(null, "", `/src/popup.html${search}`);
   delete document.documentElement.dataset.view;
-  new Function(script)();
+  vi.resetModules();
+  await import("../src/scripts/view-mode.js");
   return document.documentElement.dataset.view;
 }
 
@@ -18,14 +17,14 @@ afterEach(() => {
 });
 
 describe("view-mode", () => {
-  it("marca o painel lateral e a aba pelo parâmetro view", () => {
-    expect(runWithUrl("?view=sidepanel")).toBe("sidepanel");
-    expect(runWithUrl("?view=tab")).toBe("tab");
+  it("marca o painel lateral e a aba pelo parâmetro view", async () => {
+    expect(await runWithUrl("?view=sidepanel")).toBe("sidepanel");
+    expect(await runWithUrl("?view=tab")).toBe("tab");
   });
 
-  it("usa popup quando não há parâmetro ou ele é desconhecido", () => {
-    expect(runWithUrl("")).toBe("popup");
-    expect(runWithUrl("?view=qualquer")).toBe("popup");
+  it("usa popup quando não há parâmetro ou ele é desconhecido", async () => {
+    expect(await runWithUrl("")).toBe("popup");
+    expect(await runWithUrl("?view=qualquer")).toBe("popup");
   });
 
   it("o manifest abre o painel lateral com view=sidepanel", () => {
