@@ -39,21 +39,23 @@ function visible(element) {
   return style.display !== "none" && style.visibility !== "hidden" && element.getClientRects().length > 0;
 }
 
+// Junta os textos dos elementos que rotulam o campo. O mesmo nó pode vir de mais de
+// uma fonte (ex.: <label for> que também é o irmão anterior) e entra uma única vez.
 function labelsFor(element) {
-  const labels = [];
-  if (element.labels) labels.push(...Array.from(element.labels).map((label) => label.textContent));
+  const nodes = new Set();
+  if (element.labels) Array.from(element.labels).forEach((label) => nodes.add(label));
   const parentLabel = element.closest("label");
-  if (parentLabel) labels.push(parentLabel.textContent);
+  if (parentLabel) nodes.add(parentLabel);
   const labelledBy = element.getAttribute("aria-labelledby");
   if (labelledBy) {
     labelledBy.split(/\s+/).forEach((id) => {
       const node = document.getElementById(id);
-      if (node) labels.push(node.textContent);
+      if (node) nodes.add(node);
     });
   }
   const previous = element.previousElementSibling;
-  if (previous && /^(LABEL|SPAN|P|DIV|LEGEND)$/i.test(previous.tagName)) labels.push(previous.textContent);
-  return labels.filter(Boolean).join(" ");
+  if (previous && /^(LABEL|SPAN|P|DIV|LEGEND)$/i.test(previous.tagName)) nodes.add(previous);
+  return [...nodes].map((node) => node.textContent).filter(Boolean).join(" ");
 }
 
 function fieldText(element) {
@@ -163,6 +165,7 @@ const INFERENCE_RULES = [
   inferenceRule("ipva", ["ipva"]),
   inferenceRule("dpvat", ["dpvat", "seguro obrigatorio", "seguro dpvat"]),
   inferenceRule("insurance", ["seguro", "insurance", "apolice"]),
+  inferenceRule("renavam", ["renavam"]),
   inferenceRule("plate", ["plate", "placa", "license plate"]),
   inferenceRule("chassi", ["chassi", "vin", "vehicle identification number"]),
   inferenceRule("brand", ["brand", "marca", "montadora"]),

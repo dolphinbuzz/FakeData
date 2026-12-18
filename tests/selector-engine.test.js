@@ -80,6 +80,24 @@ describe("selector engine", () => {
     expect(fields.map((field) => field.selector)).toEqual(["#email", "#uf"]);
   });
 
+  it("não duplica o rótulo quando o <label for> também é o irmão anterior", () => {
+    const fields = scan();
+    expect(fields.map((field) => field.label)).toEqual(["E-mail", "Estado"]);
+  });
+
+  it("combina rótulos distintos de fontes diferentes sem repetir", () => {
+    document.body.innerHTML = `
+      <span id="grupo">Contato</span>
+      <label for="tel">Telefone</label><input id="tel" aria-labelledby="grupo">
+    `;
+    expect(scan()[0].label).toBe("Telefone Contato");
+  });
+
+  it("infere Renavam pelo rótulo", () => {
+    document.body.innerHTML = `<label for="r">Renavam</label><input id="r">`;
+    expect(inferType(document.querySelector("#r"))).toBe("renavam");
+  });
+
   it("detecta campos obrigatórios por atributo, aria-required e asterisco", () => {
     document.body.innerHTML = `
       <label for="nome">Nome *</label><input id="nome">

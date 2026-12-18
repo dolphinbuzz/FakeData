@@ -1,4 +1,3 @@
-import {  } from "vitest";
 
 /**
  * Clica em um elemento via seletor.
