@@ -70,12 +70,17 @@ export function initSelectorEditor({ state, refs, sendToPage, onProfilesSaved, o
           </div>
         </div>`;
     }).join("");
+    // Ações no topo do mapeamento aberto. Salvar começa desativado e só habilita quando algo muda.
     return `
-      <div class="selector-editor-fields">${rows}</div>
       <div class="selector-editor-actions">
-        <button class="generate-button compact-button selector-editor-save" type="button">Salvar alterações</button>
-        <button class="copy-all-button selector-editor-discard" type="button">Descartar</button>
+        <button class="generate-button compact-button selector-editor-save" type="button" disabled>Salvar alterações</button>
+        <button class="copy-all-button selector-editor-discard" type="button" title="Excluir este mapeamento">Descartar</button>
       </div>
+      <label class="selector-editor-name-field">
+        <span class="selector-editor-field-label">Nome do mapeamento</span>
+        <input class="selector-editor-name-input" type="text" value="${escapeHtml(profile.name || "")}" autocomplete="off">
+      </label>
+      <div class="selector-editor-fields">${rows}</div>
       <p class="selector-editor-error" role="alert"></p>
       <p class="selector-editor-feedback" aria-live="polite"></p>`;
   }
@@ -126,7 +131,46 @@ export function initSelectorEditor({ state, refs, sendToPage, onProfilesSaved, o
     }
   }
 
+  // Há alteração não salva em algum campo (seletor ou tipo) do mapeamento aberto?
+  function isDirty(article) {
+    const profile = findProfile(article.dataset.baseUrl, article.dataset.profileId);
+    if (!profile) return false;
+    const nameInput = article.querySelector(".selector-editor-name-input");
+    if (nameInput && nameInput.value.trim() !== (profile.name || "").trim()) return true;
+    return [...article.querySelectorAll(".selector-editor-field")].some((row) => {
+      const field = profile.fields[Number(row.dataset.index)];
+      if (!field) return false;
+      return row.querySelector(".selector-editor-selector").value.trim() !== (field.selector || "").trim() ||
+        row.querySelector(".selector-editor-type").value !== (field.dataType || "auto");
+    });
+  }
+
+  function updateSaveButton(article) {
+    const button = article && article.querySelector(".selector-editor-save");
+    if (button) button.disabled = !isDirty(article);
+  }
+
+  // Descartar exclui o mapeamento inteiro (com confirmação, como o botão Excluir).
+  function remove(article) {
+    const { baseUrl, profileId } = article.dataset;
+    const profile = findProfile(baseUrl, profileId);
+    if (!profile) return;
+    const name = profile.name || "Sem nome";
+    if (!window.confirm(`Excluir o mapeamento "${name}"? Esta ação não pode ser desfeita.`)) return;
+    const group = groups.find((item) => item.baseUrl === baseUrl);
+    const profiles = group.profiles.filter((item) => item.id !== profileId);
+    writeProfiles(baseUrl, profiles, () => {
+      group.profiles = profiles;
+      if (!profiles.length) groups = groups.filter((item) => item !== group);
+      openProfile = null;
+      render();
+      if (groups.length) setStatus(`Mapeamento "${name}" excluído.`);
+      if (onProfilesSaved) onProfilesSaved({ baseUrl, profiles, profileId, deleted: true });
+    });
+  }
+
   function save(article) {
+    if (!isDirty(article)) return;
     const { baseUrl, profileId } = article.dataset;
     const profile = findProfile(baseUrl, profileId);
     const error = article.querySelector(".selector-editor-error");
@@ -162,14 +206,24 @@ export function initSelectorEditor({ state, refs, sendToPage, onProfilesSaved, o
       return;
     }
 
+    const nameInput = article.querySelector(".selector-editor-name-input");
+    const name = nameInput ? nameInput.value.trim() : profile.name;
+    if (!name) {
+      nameInput.setAttribute("aria-invalid", "true");
+      if (error) error.textContent = "Informe um nome para o mapeamento.";
+      nameInput.focus();
+      return;
+    }
+    if (nameInput) nameInput.setAttribute("aria-invalid", "false");
+
     const group = groups.find((item) => item.baseUrl === baseUrl);
-    const updatedProfile = { ...profile, fields, audit: getMappingAudit(fields) };
+    const updatedProfile = { ...profile, name, fields, audit: getMappingAudit(fields) };
     const profiles = group.profiles.map((item) => item.id === profileId ? updatedProfile : item);
     writeProfiles(baseUrl, profiles, () => {
       group.profiles = profiles;
       openProfile = null;
       render();
-      setStatus(`Seletores de "${updatedProfile.name || "Sem nome"}" salvos.`);
+      setStatus(`Mapeamento "${updatedProfile.name}" salvo.`);
       if (onProfilesSaved) onProfilesSaved({ baseUrl, profiles, profileId });
     });
   }
@@ -215,6 +269,12 @@ export function initSelectorEditor({ state, refs, sendToPage, onProfilesSaved, o
   if (list) {
     list.addEventListener("input", (event) => {
       if (event.target.matches(".selector-editor-selector")) refreshMarkButtons();
+      if (event.target.matches(".selector-editor-selector, .selector-editor-type, .selector-editor-name-input")) {
+        updateSaveButton(event.target.closest(".selector-editor-profile"));
+      }
+    });
+    list.addEventListener("change", (event) => {
+      if (event.target.matches(".selector-editor-type")) updateSaveButton(event.target.closest(".selector-editor-profile"));
     });
     list.addEventListener("click", (event) => {
       const article = event.target.closest(".selector-editor-profile");
@@ -222,13 +282,10 @@ export function initSelectorEditor({ state, refs, sendToPage, onProfilesSaved, o
       if (event.target.closest(".selector-editor-toggle")) toggle(article);
       else if (event.target.closest(".selector-editor-mark")) toggleMark(event.target.closest(".selector-editor-field"));
       else if (event.target.closest(".selector-editor-save")) save(article);
-      else if (event.target.closest(".selector-editor-discard")) {
-        openProfile = null;
-        render();
-      }
+      else if (event.target.closest(".selector-editor-discard")) remove(article);
     });
     list.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && event.target.matches(".selector-editor-selector")) {
+      if (event.key === "Enter" && event.target.matches(".selector-editor-selector, .selector-editor-name-input")) {
         event.preventDefault();
         save(event.target.closest(".selector-editor-profile"));
       }

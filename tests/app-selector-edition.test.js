@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createChromeMock } from "./fixtures/chrome-mock.js";
 import { createPopupDOM, scannedFields } from "./fixtures/dom-factory.js";
 import { loadApp, nextTick } from "./helpers/app-loader.js";
@@ -136,7 +136,7 @@ describe("popup app - Selector Edition", () => {
     });
     expect(saved.audit.map((item) => item.seletorGerado)).toEqual(["#email", "[data-cy='cpf']"]);
     expect(storedProfile(OTHER_SITE, "perfil-outro")).toEqual(otherProfile);
-    expect(document.querySelector("#selector-editor-status").textContent).toBe('Seletores de "Cadastro de cliente" salvos.');
+    expect(document.querySelector("#selector-editor-status").textContent).toBe('Mapeamento "Cadastro de cliente" salvo.');
     expect(profileArticle("perfil-cadastro").querySelector(".selector-editor-field")).toBeNull();
   });
 
@@ -160,17 +160,97 @@ describe("popup app - Selector Edition", () => {
     expect(storedProfile(SITE, "perfil-cadastro").fields[0].selector).toBe("#email");
   });
 
-  it("Descartar fecha o mapeamento sem gravar as alterações", async () => {
+  it("mostra Salvar e Descartar só com o mapeamento aberto, acima dos campos", async () => {
+    await setup();
+    await openSelectorEdition();
+    expect(document.querySelector(".selector-editor-save")).toBeNull();
+    expect(document.querySelector(".selector-editor-discard")).toBeNull();
+
+    click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
+    const article = profileArticle("perfil-cadastro");
+    const order = [...article.children].map((el) => el.className.split(" ")[0]);
+    expect(order.indexOf("selector-editor-actions")).toBeLessThan(order.indexOf("selector-editor-fields"));
+    expect(order.indexOf("selector-editor-toggle")).toBeLessThan(order.indexOf("selector-editor-actions"));
+  });
+
+  it("habilita Salvar só quando algum campo muda e desabilita ao voltar ao original", async () => {
     await setup();
     await openSelectorEdition();
     click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
+    const save = () => document.querySelector(".selector-editor-save");
+    expect(save().disabled).toBe(true);
+    expect(document.querySelector(".selector-editor-discard").disabled).toBe(false);
+
     type('.selector-editor-field[data-index="0"] .selector-editor-selector', "#outro");
-    click(".selector-editor-discard");
+    expect(save().disabled).toBe(false);
+    type('.selector-editor-field[data-index="0"] .selector-editor-selector', " #email ");
+    expect(save().disabled).toBe(true);
+
+    type('.selector-editor-field[data-index="1"] .selector-editor-type', "cnpj");
+    expect(save().disabled).toBe(false);
+    type('.selector-editor-field[data-index="1"] .selector-editor-type', "cpf");
+    expect(save().disabled).toBe(true);
+
+    type(".selector-editor-name-input", "Outro nome");
+    expect(save().disabled).toBe(false);
+  });
+
+  it("edita o nome do mapeamento e atualiza o select de Seletores salvos", async () => {
+    await setup();
+    await openSelectorEdition();
+    click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
+    expect(document.querySelector(".selector-editor-name-input").value).toBe("Cadastro de cliente");
+
+    type(".selector-editor-name-input", "  Cadastro PF  ");
+    click(".selector-editor-save");
     await nextTick();
 
-    expect(storedProfile(SITE, "perfil-cadastro").fields[0].selector).toBe("#email");
+    const saved = storedProfile(SITE, "perfil-cadastro");
+    expect(saved.name).toBe("Cadastro PF");
+    expect(saved.fields.map((field) => field.selector)).toEqual(["#email", "#cpf"]);
+    expect(document.querySelector(".selector-editor-name").textContent).toBe("Cadastro PF");
+    expect(document.querySelector("#selector-editor-status").textContent).toBe('Mapeamento "Cadastro PF" salvo.');
+    const option = document.querySelector('#saved-mappings-select option[value="perfil-cadastro"]');
+    expect(option.textContent).toContain("Cadastro PF");
+  });
+
+  it("não salva o mapeamento com nome vazio", async () => {
+    await setup();
+    await openSelectorEdition();
     click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
-    expect(document.querySelector('.selector-editor-field[data-index="0"] .selector-editor-selector').value).toBe("#email");
+    type(".selector-editor-name-input", "   ");
+    click(".selector-editor-save");
+    await nextTick();
+    expect(document.querySelector(".selector-editor-error").textContent).toBe("Informe um nome para o mapeamento.");
+    expect(document.querySelector(".selector-editor-name-input").getAttribute("aria-invalid")).toBe("true");
+    expect(storedProfile(SITE, "perfil-cadastro").name).toBe("Cadastro de cliente");
+  });
+
+  it("Descartar exclui o mapeamento depois de confirmar, mesmo sem alterações", async () => {
+    await setup({ extraSites: { [OTHER_SITE]: { pages: [otherProfile] } } });
+    const select = document.querySelector("#saved-mappings-select");
+    select.value = "perfil-cadastro";
+    select.dispatchEvent(new Event("change"));
+    await openSelectorEdition();
+    click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
+
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
+    click(".selector-editor-discard");
+    await nextTick();
+    expect(confirmSpy).toHaveBeenCalledWith('Excluir o mapeamento "Cadastro de cliente"? Esta ação não pode ser desfeita.');
+    expect(storedProfile(SITE, "perfil-cadastro")).toBeDefined();
+
+    confirmSpy.mockReturnValue(true);
+    click(".selector-editor-discard");
+    await nextTick();
+    expect(appUtils.getStorageData()["fakedata-field-mappings"][SITE].pages).toEqual([]);
+    expect(storedProfile(OTHER_SITE, "perfil-outro")).toEqual(otherProfile);
+    expect(profileArticle("perfil-cadastro")).toBeNull();
+    expect([...document.querySelectorAll(".selector-editor-site")].map((el) => el.textContent)).toEqual([OTHER_SITE]);
+    expect(document.querySelector("#selector-editor-status").textContent).toBe('Mapeamento "Cadastro de cliente" excluído.');
+    // Some também do select de Seletores salvos, que fica sem seleção.
+    expect(document.querySelector('#saved-mappings-select option[value="perfil-cadastro"]')).toBeNull();
+    expect(select.value).toBe("");
   });
 
   it("atualiza o mapeamento carregado na aba Automático depois de salvar", async () => {

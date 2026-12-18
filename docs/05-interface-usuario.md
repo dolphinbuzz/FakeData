@@ -77,7 +77,9 @@ chrome.windows.getCurrent((win) => {
 - Clique num mapeamento → um por vez aberto, com seletor CSS (input) e tipo (select com `MAPPING_TYPES`) lado a lado; em telas estreitas o tipo desce
 - **Salvar alterações**: valida sintaxe (`isValidCssSelector`), grava com `writeProfiles`, recalcula a auditoria; seletor alterado vira `selectorRule: "manual"` e perde a `selectorSuggestion`
 - Sincroniza o dropdown de perfis e recarrega o mapeamento aberto na subaba Automático, se for o mesmo
-- **Descartar**: fecha sem gravar
+- Ações no topo do mapeamento aberto (ocultas com ele fechado); nome do mapeamento editável
+- **Salvar alterações**: desativado até mudar nome, seletor ou tipo
+- **Descartar**: exclui o mapeamento (com `window.confirm`), sincronizando o select de perfis
 - **Marcar/Desmarcar** por campo (na linha `[seletor][tipo][Marcar]`): `MARK_FIELD`/`UNMARK_FIELD` com o seletor digitado; compartilha `state.markedSelectors` com a subaba Automático; desativado se o mapeamento não é do site monitorado (`state.activeBaseUrl`)
 
 ## Perfis (Dropdown)

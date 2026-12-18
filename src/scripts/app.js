@@ -152,10 +152,12 @@ const selectorEditor = initSelectorEditor({
     list: document.querySelector("#selector-editor-list"),
     status: document.querySelector("#selector-editor-status")
   },
-  onProfilesSaved: ({ baseUrl, profiles, profileId }) => {
+  onProfilesSaved: ({ baseUrl, profiles, profileId, deleted }) => {
     if (baseUrl !== state.activeBaseUrl) return;
+    const wasSelected = state.selectedProfileId === profileId;
+    if (deleted && wasSelected) state.selectedProfileId = "";
     profileControls.updateSavedProfiles(profiles);
-    if (state.selectedProfileId === profileId) profileControls.loadSavedProfile(profileId);
+    if (!deleted && wasSelected) profileControls.loadSavedProfile(profileId);
   }
 });
 

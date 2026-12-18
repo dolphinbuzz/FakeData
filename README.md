@@ -122,9 +122,10 @@ Na subaba **Playground**:
 Na subaba **Selector Edition** (ao lado de Playground):
 
 1. Veja todos os mapeamentos salvos, de todos os sites, agrupados por site.
-2. Clique em um mapeamento para abrir os campos: cada um mostra o **seletor CSS** e, ao lado, o **tipo de dado** que será preenchido.
-3. Edite o seletor e/ou escolha outro tipo e clique em **Salvar alterações** (ou **Descartar**).
-4. Use **Marcar**/**Desmarcar**, ao lado do tipo de cada campo, para destacar o elemento na página monitorada, como na subaba Automático. O botão usa o seletor digitado, mesmo antes de salvar, e fica desativado em mapeamentos de outro site.
+2. Clique em um mapeamento para abrir: no topo ficam **Salvar alterações** e **Descartar**, depois o **nome do mapeamento** e os campos, cada um com o **seletor CSS** e, ao lado, o **tipo de dado** que será preenchido.
+3. Edite o nome, o seletor e/ou o tipo. **Salvar alterações** só habilita quando algo muda.
+4. **Descartar** exclui o mapeamento inteiro, depois de confirmar (não precisa ter alterações).
+5. Use **Marcar**/**Desmarcar**, ao lado do tipo de cada campo, para destacar o elemento na página monitorada, como na subaba Automático. O botão usa o seletor digitado, mesmo antes de salvar, e fica desativado em mapeamentos de outro site.
 
 Seletores vazios ou com sintaxe CSS inválida não são salvos. Um seletor editado à mão passa a ter a regra `manual`. Se o mapeamento editado estiver carregado na subaba Automático, ele é atualizado na hora. Como a edição não depende da página aberta, a validação é só de sintaxe: use o Playground para conferir se o seletor encontra o elemento.
 
