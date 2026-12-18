@@ -229,9 +229,7 @@ migrateLegacyProfiles(() => {
 });
 if (chrome.tabs && chrome.tabs.onActivated) {
   chrome.tabs.onActivated.addListener(() => {
-    state.activeTab = null;
-    state.activePageUrl = "";
-    state.activeBaseUrl = "";
+    resetActivePage();
     refreshMonitoredTabOptions(() => pageFieldsPanel.scanPageFields());
   });
 }
@@ -249,9 +247,7 @@ if (chrome.tabs && chrome.tabs.onRemoved) {
     const selectedTabRemoved = state.selectedTabId === tabId;
     if (selectedTabRemoved) {
       state.selectedTabId = null;
-      state.activeTab = null;
-      state.activePageUrl = "";
-      state.activeBaseUrl = "";
+      resetActivePage();
     }
     refreshMonitoredTabOptions(() => {
       if (selectedTabRemoved) pageFieldsPanel.scanPageFields();
@@ -315,6 +311,12 @@ function clearDisplayedPageFields(statusMessage) {
   pageFieldsPanel.renderPageFields();
   selectorPlayground.reset();
   if (pageFieldsStatus) pageFieldsStatus.textContent = statusMessage;
+}
+
+function resetActivePage() {
+  state.activeTab = null;
+  state.activePageUrl = "";
+  state.activeBaseUrl = "";
 }
 
 function getSelectedTab(callback) {
