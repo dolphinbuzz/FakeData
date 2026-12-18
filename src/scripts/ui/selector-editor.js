@@ -1,5 +1,6 @@
 // Aba "Selector Edition": lista todos os mapeamentos salvos (de todos os sites) e,
 // ao abrir um deles, permite editar o seletor CSS e o tipo de dado de cada campo.
+import { ACTIONS } from "../messages.js";
 import { MAPPING_TYPES } from "../data/mapping-types.js";
 import { escapeHtml } from "../domain/html-utils.js";
 import { getMappingAudit } from "../domain/mapping-audit.js";
@@ -23,7 +24,7 @@ function typeOptionsMarkup(selectedType) {
   ).join("");
 }
 
-export function initSelectorEditor({ refs, onProfilesSaved }) {
+export function initSelectorEditor({ state, refs, sendToPage, onProfilesSaved, onMarksChanged }) {
   const { list, status } = refs;
   let groups = [];
   // Mapeamento aberto: { baseUrl, id }. Só um por vez, para a edição não se espalhar.
@@ -38,7 +39,22 @@ export function initSelectorEditor({ refs, onProfilesSaved }) {
     return group ? group.profiles.find((profile) => profile.id === id) : null;
   }
 
-  function fieldsMarkup(profile) {
+  // Marcar só faz sentido na página monitorada: mapeamentos de outro site ficam com o botão desativado.
+  function canMarkOn(baseUrl) {
+    return Boolean(state.activeBaseUrl) && baseUrl === state.activeBaseUrl;
+  }
+
+  function markButtonText(selector) {
+    return state.markedSelectors.has(selector) ? "Desmarcar" : "Marcar";
+  }
+
+  function markButtonMarkup(baseUrl, selector, label) {
+    const enabled = canMarkOn(baseUrl);
+    const title = enabled ? `Marcar ${label} na página` : "Abra uma página deste site para marcar o campo";
+    return `<button class="selector-editor-mark" type="button" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}"${enabled ? "" : " disabled"}>${markButtonText(selector)}</button>`;
+  }
+
+  function fieldsMarkup(profile, baseUrl) {
     if (!profile.fields || !profile.fields.length) {
       return '<p class="selector-editor-empty">Este mapeamento não tem campos.</p>';
     }
@@ -46,7 +62,10 @@ export function initSelectorEditor({ refs, onProfilesSaved }) {
       const label = field.label || field.selector || `Campo ${index + 1}`;
       return `
         <div class="selector-editor-field" data-index="${index}">
-          <span class="selector-editor-field-label" title="${escapeHtml(label)}">${escapeHtml(label)}</span>
+          <div class="selector-editor-field-header">
+            <span class="selector-editor-field-label" title="${escapeHtml(label)}">${escapeHtml(label)}</span>
+            ${markButtonMarkup(baseUrl, (field.selector || "").trim(), label)}
+          </div>
           <div class="selector-editor-field-controls">
             <input class="selector-editor-selector" type="text" value="${escapeHtml(field.selector || "")}" spellcheck="false" autocomplete="off" aria-label="Seletor CSS de ${escapeHtml(label)}">
             <select class="selector-editor-type" aria-label="Tipo de dado de ${escapeHtml(label)}">${typeOptionsMarkup(field.dataType || "auto")}</select>
@@ -59,7 +78,8 @@ export function initSelectorEditor({ refs, onProfilesSaved }) {
         <button class="generate-button compact-button selector-editor-save" type="button">Salvar alterações</button>
         <button class="copy-all-button selector-editor-discard" type="button">Descartar</button>
       </div>
-      <p class="selector-editor-error" role="alert"></p>`;
+      <p class="selector-editor-error" role="alert"></p>
+      <p class="selector-editor-feedback" aria-live="polite"></p>`;
   }
 
   function render() {
@@ -83,7 +103,7 @@ export function initSelectorEditor({ refs, onProfilesSaved }) {
                 <span class="selector-editor-name">${escapeHtml(profile.name || "Sem nome")}</span>
                 <span class="selector-editor-meta">${count} campo(s) · ${escapeHtml(profile.pageUrl || "")}</span>
               </button>
-              ${isOpen ? fieldsMarkup(profile) : ""}
+              ${isOpen ? fieldsMarkup(profile, group.baseUrl) : ""}
             </article>`;
         }).join("")}
       </section>`).join("");
@@ -156,11 +176,53 @@ export function initSelectorEditor({ refs, onProfilesSaved }) {
     });
   }
 
+  // Atualiza o texto de todos os botões de marcar abertos (o mesmo seletor pode aparecer em mais de um campo).
+  function refreshMarkButtons() {
+    if (!list) return;
+    list.querySelectorAll(".selector-editor-field").forEach((row) => {
+      const button = row.querySelector(".selector-editor-mark");
+      const input = row.querySelector(".selector-editor-selector");
+      if (button && input) button.textContent = markButtonText(input.value.trim());
+    });
+  }
+
+  // Mesmo comportamento do botão Marcar da aba Automático, usando o seletor que está no campo
+  // (inclusive uma edição ainda não salva, para conferir o seletor antes de gravar).
+  function toggleMark(row) {
+    const article = row.closest(".selector-editor-profile");
+    const feedback = article.querySelector(".selector-editor-feedback");
+    const say = (message) => { if (feedback) feedback.textContent = message; };
+    const label = row.querySelector(".selector-editor-field-label").textContent;
+    const selector = row.querySelector(".selector-editor-selector").value.trim();
+    if (!selector || !isValidCssSelector(selector)) {
+      say(`Seletor CSS inválido em "${label}". Corrija antes de marcar.`);
+      return;
+    }
+    const marked = state.markedSelectors.has(selector);
+    sendToPage({ action: marked ? ACTIONS.UNMARK_FIELD : ACTIONS.MARK_FIELD, selector }, (response, error) => {
+      if (error || !response) {
+        say("Não foi possível marcar o campo. Recarregue a página e tente novamente.");
+      } else if (!(marked ? response.unmarked : response.marked)) {
+        say("Seletor não encontrado na página. Ajuste o seletor e tente novamente.");
+      } else {
+        if (marked) state.markedSelectors.delete(selector);
+        else state.markedSelectors.add(selector);
+        refreshMarkButtons();
+        say(marked ? `${label} desmarcado.` : `${label} marcado.`);
+        if (onMarksChanged) onMarksChanged();
+      }
+    });
+  }
+
   if (list) {
+    list.addEventListener("input", (event) => {
+      if (event.target.matches(".selector-editor-selector")) refreshMarkButtons();
+    });
     list.addEventListener("click", (event) => {
       const article = event.target.closest(".selector-editor-profile");
       if (!article) return;
       if (event.target.closest(".selector-editor-toggle")) toggle(article);
+      else if (event.target.closest(".selector-editor-mark")) toggleMark(event.target.closest(".selector-editor-field"));
       else if (event.target.closest(".selector-editor-save")) save(article);
       else if (event.target.closest(".selector-editor-discard")) {
         openProfile = null;

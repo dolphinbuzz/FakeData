@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createChromeMock } from "./fixtures/chrome-mock.js";
 import { createPopupDOM, scannedFields } from "./fixtures/dom-factory.js";
 import { loadApp, nextTick } from "./helpers/app-loader.js";
-import { click, type } from "./helpers/interaction.js";
+import { click, type, getLastSentMessage } from "./helpers/interaction.js";
+import { ACTIONS } from "../src/scripts/messages.js";
 import { isValidCssSelector } from "../src/scripts/ui/selector-editor.js";
 
 const SITE = "https://sistema.example.test";
@@ -103,9 +104,11 @@ describe("popup app - Selector Edition", () => {
       { label: "E-mail", selector: "#email", type: "email" },
       { label: "CPF", selector: "#cpf", type: "cpf" }
     ]);
-    // Seletor e tipo ficam lado a lado, no mesmo contêiner.
+    // Seletor e tipo ficam lado a lado; o botão Marcar fica ao lado do nome do campo.
     const controls = article.querySelector(".selector-editor-field-controls");
     expect([...controls.children].map((el) => el.className)).toEqual(["selector-editor-selector", "selector-editor-type"]);
+    const header = article.querySelector(".selector-editor-field-header");
+    expect([...header.children].map((el) => el.className)).toEqual(["selector-editor-field-label", "selector-editor-mark"]);
 
     click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
     expect(profileArticle("perfil-cadastro").querySelector(".selector-editor-field")).toBeNull();
@@ -215,6 +218,83 @@ describe("popup app - Selector Edition", () => {
     expect(document.querySelector("#selector-editor-list b")).toBeNull();
     expect(document.querySelector(".selector-editor-name").textContent).toBe("<img src=x onerror=alert(1)>");
     expect(document.querySelector(".selector-editor-selector").value).toBe("input[value=\"<x>\"]");
+  });
+
+  it("marca e desmarca o elemento na página pelo botão ao lado de cada campo", async () => {
+    await setup();
+    const select = document.querySelector("#saved-mappings-select");
+    select.value = "perfil-cadastro";
+    select.dispatchEvent(new Event("change"));
+    await openSelectorEdition();
+    click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
+    const markButton = () => document.querySelector('.selector-editor-field[data-index="1"] .selector-editor-mark');
+    const feedback = () => document.querySelector(".selector-editor-feedback").textContent;
+    expect(markButton().textContent).toBe("Marcar");
+    expect(markButton().disabled).toBe(false);
+
+    markButton().click();
+    await nextTick();
+    expect(getLastSentMessage(chromeMock, ACTIONS.MARK_FIELD)).toMatchObject({ selector: "#cpf" });
+    expect(markButton().textContent).toBe("Desmarcar");
+    expect(feedback()).toBe("CPF marcado.");
+    // O estado é o mesmo da aba Automático.
+    click("#automatic-mapping-tab");
+    const autoButtons = [...document.querySelectorAll('.page-field [data-action="highlight"]')].map((b) => b.textContent);
+    expect(autoButtons).toEqual(["Marcar", "Desmarcar"]);
+
+    // Ao voltar, o mapeamento continua aberto e o botão reflete o estado atual.
+    await openSelectorEdition();
+    expect(markButton().textContent).toBe("Desmarcar");
+    markButton().click();
+    await nextTick();
+    expect(getLastSentMessage(chromeMock, ACTIONS.UNMARK_FIELD)).toMatchObject({ selector: "#cpf" });
+    expect(markButton().textContent).toBe("Marcar");
+    expect(feedback()).toBe("CPF desmarcado.");
+  });
+
+  it("marca o seletor digitado, mesmo antes de salvar, e recusa seletor inválido", async () => {
+    await setup();
+    await openSelectorEdition();
+    click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
+    const row = '.selector-editor-field[data-index="0"]';
+
+    type(`${row} .selector-editor-selector`, "input[type='email']");
+    click(`${row} .selector-editor-mark`);
+    await nextTick();
+    expect(getLastSentMessage(chromeMock, ACTIONS.MARK_FIELD)).toMatchObject({ selector: "input[type='email']" });
+    expect(document.querySelector(`${row} .selector-editor-mark`).textContent).toBe("Desmarcar");
+    // Mudou o seletor: o botão volta a "Marcar", pois o novo seletor não está marcado.
+    type(`${row} .selector-editor-selector`, "#email");
+    expect(document.querySelector(`${row} .selector-editor-mark`).textContent).toBe("Marcar");
+
+    appUtils.clearSentMessages();
+    type(`${row} .selector-editor-selector`, "input[");
+    click(`${row} .selector-editor-mark`);
+    await nextTick();
+    expect(getLastSentMessage(chromeMock, ACTIONS.MARK_FIELD)).toBeUndefined();
+    expect(document.querySelector(".selector-editor-feedback").textContent).toContain("Seletor CSS inválido");
+  });
+
+  it("avisa quando o seletor não é encontrado na página", async () => {
+    await setup();
+    chromeMock.tabs.sendMessage.mockImplementation((tabId, message, callback) => {
+      callback(message.action === ACTIONS.MARK_FIELD ? { marked: false } : {});
+    });
+    await openSelectorEdition();
+    click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
+    click('.selector-editor-field[data-index="0"] .selector-editor-mark');
+    await nextTick();
+    expect(document.querySelector(".selector-editor-feedback").textContent).toBe("Seletor não encontrado na página. Ajuste o seletor e tente novamente.");
+    expect(document.querySelector('.selector-editor-field[data-index="0"] .selector-editor-mark').textContent).toBe("Marcar");
+  });
+
+  it("desativa o botão de marcar em mapeamentos de outro site", async () => {
+    await setup({ extraSites: { [OTHER_SITE]: { pages: [otherProfile] } } });
+    await openSelectorEdition();
+    click('.selector-editor-profile[data-profile-id="perfil-outro"] .selector-editor-toggle');
+    const button = document.querySelector('.selector-editor-profile[data-profile-id="perfil-outro"] .selector-editor-mark');
+    expect(button.disabled).toBe(true);
+    expect(button.title).toBe("Abra uma página deste site para marcar o campo");
   });
 
   it("fica escondida no pop-up compacto, como o Playground", async () => {

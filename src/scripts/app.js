@@ -141,6 +141,13 @@ const selectorPlayground = initSelectorPlayground({
 // Selector Edition: ao salvar, mantém o select "Seletores salvos" e o mapeamento
 // carregado na aba Automático em sincronia com o que foi editado.
 const selectorEditor = initSelectorEditor({
+  state,
+  sendToPage,
+  // Marcar/desmarcar aqui reflete nos botões da aba Automático (o estado é o mesmo).
+  onMarksChanged: () => {
+    pageFieldsPanel.updateMarkAllButton();
+    pageFieldsPanel.renderPageFields();
+  },
   refs: {
     list: document.querySelector("#selector-editor-list"),
     status: document.querySelector("#selector-editor-status")

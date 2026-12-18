@@ -702,6 +702,14 @@ h2 {
   min-width: 0;
 }
 
+.selector-editor-field-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
 .selector-editor-field-label {
   overflow: hidden;
   color: var(--muted);
@@ -737,6 +745,38 @@ h2 {
 
 .selector-editor-type {
   flex: 0 1 140px;
+}
+
+.selector-editor-mark {
+  flex: 0 0 auto;
+  min-width: 76px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.selector-editor-mark:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.selector-editor-mark:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+.selector-editor-feedback {
+  margin: 0;
+  padding: 0 10px 10px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.selector-editor-feedback:empty {
+  display: none;
 }
 
 .selector-editor-selector[aria-invalid="true"] {
