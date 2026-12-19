@@ -193,8 +193,9 @@ export function initGeneratorPanel({ state, refs, copyText }) {
       </div>`;
   }
 
-  // Grupos abertos pelo usuário continuam abertos na próxima geração; o primeiro começa aberto.
-  const openResultGroups = new Set(["Identificação"]);
+  // Todos os grupos começam fechados, para o usuário ver de relance o que há e abrir só o
+  // que quiser. Os que ele abrir continuam abertos nas próximas gerações e trocas de tipo.
+  const openResultGroups = new Set();
 
   function renderResultFields(labels, type) {
     const groups = groupResultLabels(type, labels);
