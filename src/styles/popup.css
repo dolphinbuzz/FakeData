@@ -276,7 +276,7 @@ footer {
   height: 42px;
   place-items: center;
   border-radius: 12px;
-  background: linear-gradient(135deg, var(--accent), #a36cff);
+  background: var(--accent);
   box-shadow: none;
   font-size: 13px;
   font-weight: 800;
@@ -343,14 +343,6 @@ footer {
 .section-heading,
 .result-heading {
   justify-content: space-between;
-}
-
-.eyebrow {
-  color: var(--accent-light);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: .13em;
-  text-transform: uppercase;
 }
 
 h2 {
@@ -460,8 +452,7 @@ h2 {
   color: var(--muted);
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: .05em;
-  text-transform: uppercase;
+  letter-spacing: 0;
 }
 
 /* Bloco recolhível (mesmo comportamento do "Preenchimento condicional"): fechado por padrão. */
@@ -661,8 +652,7 @@ h2 {
   color: var(--muted);
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: .05em;
-  text-transform: uppercase;
+  letter-spacing: 0;
   overflow-wrap: anywhere;
 }
 
@@ -1140,7 +1130,7 @@ h2 {
   flex: 0 0 16px;
   place-items: center;
   border-radius: 50%;
-  background: #dc3545;
+  background: var(--danger);
   color: #fff;
   cursor: help;
   font-size: 10px;
@@ -1150,12 +1140,10 @@ h2 {
 .field-required {
   padding: 1px 6px;
   border-radius: 999px;
-  background: #fff3cd;
-  color: #8a6d3b;
-  font-size: 9px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: .02em;
-  text-transform: uppercase;
 }
 
 .page-field-selector,
