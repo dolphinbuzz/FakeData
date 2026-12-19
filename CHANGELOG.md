@@ -13,7 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Clicar em Localizar duas vezes seguidas deixava o campo marcado para sempre; agora cada clique reinicia o tempo
 - A etiqueta "Preenchido" não aparecia nos campos depois de Preencher ou Preencher todos
 - O menu Mais ações não tinha Aplicar template, Preenchimento condicional e Atalhos de teclado; menus e Selector Edition sem ícones
-- Não era possível excluir gerações do histórico em Gerar dados; agora há o botão Excluir ao lado de Restaurar
+- Não era possível excluir gerações do histórico em Gerar dados; agora há o botão Excluir ao lado de Restaurar, e excluir a geração que está na tela limpa também o resultado
+- A etiqueta "Preenchido" sumia quando a extensão relia os campos (ao voltar para a aba ou quando a página mudava) e não aparecia ao preencher pelos botões flutuantes
 
 ### Changed
 - Aba Mapear campos reorganizada: Página e Mapeamento num cartão compacto, com Renomear, Exportar, Importar e Excluir num menu ⋯; barra da lista com a contagem de campos, Escanear, + Campo e um menu ⋯ com as ações raras (Marcar todos, Remapear todos, Desfazer preenchimento, Copiar JSON dos seletores, Opções de preenchimento); Limpar, Salvar e Preencher todos numa barra fixa no rodapé, sempre visível ao rolar a lista

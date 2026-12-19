@@ -3013,3 +3013,26 @@ h1 {
   border-color: var(--danger);
   background: var(--danger-soft);
 }
+
+.history-delete-button {
+  gap: 6px;
+}
+
+.history-controls .option-select {
+  max-width: none;
+}
+
+/* Em 300 px o histórico ocupa a linha inteira e Restaurar/Excluir dividem a de baixo. */
+@media (max-width: 360px) {
+  .history-controls {
+    flex-wrap: wrap;
+  }
+
+  .history-controls select {
+    flex: 1 0 100%;
+  }
+
+  .history-controls button {
+    flex: 1;
+  }
+}

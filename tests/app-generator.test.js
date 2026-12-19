@@ -324,18 +324,59 @@ describe("popup app - gerador de dados", () => {
     const total = ids.length;
     expect(select.options[0].textContent).toBe(`Histórico (${total})`);
 
-    select.value = ids[0];
+    // ids[0] é a geração que está na tela; exclui uma anterior.
+    select.value = ids[1];
     click("#delete-history-button");
 
     const restantes = [...select.options].slice(1).map((option) => option.value);
-    expect(restantes).toEqual(ids.slice(1));
+    expect(restantes).toEqual([ids[0], ...ids.slice(2)]);
     expect(select.options[0].textContent).toBe(`Histórico (${total - 1})`);
     expect(document.querySelector("#batch-status").textContent).toBe("Geração excluída do histórico.");
 
     // Excluída, não pode mais ser restaurada.
-    select.value = ids[0];
+    select.value = ids[1];
     click("#restore-history-button");
     expect(document.querySelector("#batch-status").textContent).toBe("Selecione uma geração do histórico.");
+  });
+
+  // Card reaberto: excluir a geração exibida deixava os dados na tela, parecendo que nada mudou.
+  it("excluir a geração exibida também limpa o resultado da tela", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    const select = document.querySelector("#generation-history");
+    const exibida = select.options[1].value; // a mais recente é a que está na tela
+    expect(getResultFieldValues().length).toBeGreaterThan(0);
+
+    select.value = exibida;
+    click("#delete-history-button");
+
+    expect(getResultFieldValues()).toEqual([]);
+    expect(document.querySelector("#result-title").textContent).toBe("Nenhum resultado na tela");
+    expect(document.querySelector("#copy-json-button").disabled).toBe(true);
+    expect(document.querySelector("#download-menu-button").disabled).toBe(true);
+    expect(document.querySelector("#batch-status").textContent)
+      .toBe("Geração excluída do histórico. Gere novos dados ou restaure outra geração.");
+    expect([...select.options].map((option) => option.value)).not.toContain(exibida);
+  });
+
+  it("excluir outra geração mantém o resultado que está na tela", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    click("#generate-button");
+    const select = document.querySelector("#generation-history");
+    const naTela = getResultFieldValues();
+    select.value = select.options[2].value; // uma geração antiga
+
+    click("#delete-history-button");
+
+    expect(getResultFieldValues()).toEqual(naTela);
+    expect(document.querySelector("#copy-json-button").disabled).toBe(false);
+  });
+
+  it("mostra o botão Excluir com texto, ao lado de Restaurar", () => {
+    const button = document.querySelector("#delete-history-button");
+    expect(button.textContent.trim()).toBe("Excluir");
+    expect(document.querySelector("#restore-history-button").nextElementSibling).toBe(button);
   });
 
   it("pede para selecionar uma geração antes de excluir", () => {

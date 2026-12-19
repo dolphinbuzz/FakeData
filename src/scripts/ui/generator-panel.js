@@ -78,6 +78,8 @@ export function initGeneratorPanel({ state, refs, copyText }) {
   const data = createGeneratorData(generatorConfig);
   let currentBatch = [];
   let history = [];
+  // Geração que está na tela agora (para saber se a exclusão precisa limpar o resultado).
+  let displayedEntryId = null;
 
   ESTADOS.forEach((estado) => {
     const option = document.createElement("option");
@@ -145,7 +147,18 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     }
     history = removeHistoryEntry(history, entry.id);
     renderHistory();
-    if (batchStatus) batchStatus.textContent = "Geração excluída do histórico.";
+    if (entry.id !== displayedEntryId) {
+      if (batchStatus) batchStatus.textContent = "Geração excluída do histórico.";
+      return;
+    }
+    // Era a geração exibida: os dados saem da tela também, senão parece que nada foi excluído.
+    displayedEntryId = null;
+    currentBatch = [];
+    state.currentResult = null;
+    setBatchActionsEnabled(false);
+    resultTitle.textContent = "Nenhum resultado na tela";
+    resultFields.innerHTML = "";
+    if (batchStatus) batchStatus.textContent = "Geração excluída do histórico. Gere novos dados ou restaure outra geração.";
   }
 
   function restoreHistory() {
@@ -155,6 +168,7 @@ export function initGeneratorPanel({ state, refs, copyText }) {
       return;
     }
     currentBatch = entry.records.map((record) => ({ ...record }));
+    displayedEntryId = entry.id;
     setBatchActionsEnabled(true);
     state.currentResult = currentBatch[0];
     resultTitle.textContent = currentBatch.length > 1
@@ -305,6 +319,7 @@ export function initGeneratorPanel({ state, refs, copyText }) {
       // Sem isso uma exceção nos geradores deixava o botão "sem efeito": nada
       // mudava na tela e o erro só aparecia no console.
       currentBatch = [];
+      displayedEntryId = null;
       state.currentResult = null;
       setBatchActionsEnabled(false);
       const message = `Não foi possível gerar os dados: ${error && error.message ? error.message : error}`;
@@ -323,6 +338,7 @@ export function initGeneratorPanel({ state, refs, copyText }) {
       label: definition.title,
       records: currentBatch
     });
+    displayedEntryId = history[0] ? history[0].id : null;
     renderHistory();
 
     resultTitle.textContent = count > 1 ? `${definition.label}: ${count} registros` : definition.title;
