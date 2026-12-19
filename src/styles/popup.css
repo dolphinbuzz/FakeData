@@ -796,6 +796,80 @@ h2 {
   opacity: .45;
 }
 
+/* Adicionar seletor: formulário logo abaixo da linha de botões do mapeamento aberto. */
+.selector-editor-add-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0 10px 10px;
+  padding: 10px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+}
+
+.selector-editor-add-form[hidden] {
+  display: none;
+}
+
+.selector-editor-add-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  min-width: 0;
+}
+
+.selector-editor-add-name,
+.selector-editor-add-selector,
+.selector-editor-add-type {
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+}
+
+.selector-editor-add-selector {
+  font-family: var(--font-code);
+}
+
+.selector-editor-add-selector[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.selector-editor-add-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 11px;
+}
+
+.selector-editor-add-error:empty {
+  display: none;
+}
+
+.selector-editor-add-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.selector-editor-add-buttons .generate-button:disabled {
+  cursor: not-allowed;
+  opacity: .45;
+}
+
+.selector-editor-add-cancel {
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
 .selector-editor-name-field {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

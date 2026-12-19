@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mutation testing no CI passa a rodar uma vez por semana (domingo 06:00 UTC) ou manualmente, e não mais a cada push para `main`
 
 ### Added
+- Selector Edition: botão Adicionar seletor, à direita de Copiar JSON, abre um formulário com Nome do campo, Seletor (CSS ou XPath) e Tipo de dado; Inserir só habilita com os três preenchidos, recusa seletor inválido ou já existente no mapeamento e grava o novo campo no mesmo mapeamento, que passa a aparecer na lista do editor e na subaba Campos
+- O content script também encontra campos por XPath (seletor que começa com `/` ou `(`) ao preencher, marcar, localizar e limpar
 - Geração de lotes de até 100 registros para Pessoa, Veículo e Empresa, com exportação em JSON e CSV
 - Agentic development team structure with specialized agents
 - OpenCode configuration with hooks, skills, workflows
