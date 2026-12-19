@@ -61,7 +61,7 @@ chrome.windows.getCurrent((win) => {
 - **Cartão de contexto** (`.mapping-context`): Página e Mapeamento; o menu ⋯ do mapeamento (`#mapping-options-menu`) tem Renomear, Exportar, Importar e Excluir
 - **Barra da lista** (`.mapping-toolbar`): contagem (`#page-fields-count`, "N campos"), Escanear, + Campo e menu ⋯ (`#more-actions-menu`)
 - **Menus ⋯**: `ui/action-menu.js` (`initActionMenu`); abre pelo botão, fecha com Escape (foco volta ao botão), clique fora ou ao escolher um item; setas navegam
-- **Opções de preenchimento** (`#fill-options-panel`): template, preenchimento condicional, intervalo entre campos, botões flutuantes e atalhos; aberto pelo item do menu Mais
+- **Opções de preenchimento** (`#fill-options-panel`): preenchimento condicional, intervalo entre campos, botões flutuantes e atalhos; aberto pelo item do menu Mais
 - **Barra fixa** (`.mapping-action-bar`, `position: sticky; bottom: 0`): Limpar, Salvar e Preencher todos; a lista rola por baixo
 - **URL monitorada**: Dropdown com uma opção por guia HTTP(S), mostrando a URL completa e selecionando pela identidade da guia (`tabId`)
 - **Escanear**: `SCAN_FIELDS` → lista campos com tipo inferido, mesclando com o mapeamento salvo (não remapeia; o remapeamento tem botão próprio)

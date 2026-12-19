@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Gerar dados: Quantidade e Seed antes do botão Gerar; os quatro downloads num único menu Baixar; resultados de Pessoa agrupados por assunto em blocos recolhíveis
 - Mutation testing no CI passa a rodar uma vez por semana (domingo 06:00 UTC) ou manualmente, e não mais a cada push para `main`
 
+### Removed
+- Templates de formulário: saem o item "Aplicar template de formulário…" do menu Mais ações, a lista "Template de formulário" e o botão Aplicar do painel Opções de preenchimento e a etiqueta "Seletor do template". Mapeamentos salvos com campos vindos de um template continuam abrindo e preenchendo normalmente; se o campo tiver seletor, ele aparece com a etiqueta "Seletor frágil"
+
 ### Added
 - Geração de lotes de até 100 registros para Pessoa, Veículo e Empresa, com exportação em JSON e CSV
 - Agentic development team structure with specialized agents

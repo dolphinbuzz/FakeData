@@ -68,7 +68,7 @@ O catálogo é salvo em `chrome.storage.local`. Ao gerar um veículo, a extensã
 6. Clique em **Preencher todos**, na barra fixa no rodapé. A barra fica sempre visível, mesmo com muitos campos, e também tem **Limpar** e **Salvar**.
 7. Clique em **Salvar** para criar um mapeamento ou atualizar o mapeamento selecionado.
 
-Ações menos frequentes ficam no menu **⋯** ao lado de **+ Campo**: **Marcar todos**, **Remapear todos**, **Desfazer preenchimento**, **Copiar JSON dos seletores** e **Opções de preenchimento…**. O painel de opções reúne o template de formulário, o preenchimento condicional (JSON), o intervalo entre campos, o checkbox **Botões flutuantes na página** (marcado por padrão; a escolha fica salva) e a lista de atalhos.
+Ações menos frequentes ficam no menu **⋯** ao lado de **+ Campo**: **Marcar todos**, **Remapear todos**, **Desfazer preenchimento**, **Copiar JSON dos seletores** e **Opções de preenchimento…**. O painel de opções reúne o preenchimento condicional (JSON), o intervalo entre campos, o checkbox **Botões flutuantes na página** (marcado por padrão; a escolha fica salva) e a lista de atalhos.
 
 O menu **⋯** ao lado do mapeamento tem **Renomear**, **Exportar**, **Importar** e **Excluir mapeamento**.
 

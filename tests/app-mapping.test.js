@@ -169,22 +169,65 @@ describe("popup app - mapeamento de campos", () => {
     expect(cpfRow.querySelector(".field-required").textContent).toBe("obrigatório");
   });
 
-  it("aplica templates de formulário sem duplicar campos", () => {
-    const select = document.querySelector("#form-template-select");
-    const labelsBefore = [...document.querySelectorAll(".page-field-label")].map((el) => el.textContent);
+  it("abre e preenche mapeamento salvo com campo vindo do antigo template de formulário", async () => {
+    // Formato gravado pela funcionalidade removida (buildTemplateFields + persistPageMapping):
+    // selectorStatus "template", chave "<template>-<índice>-<timestamp>" e seletor informado depois.
+    appUtils.cleanup();
+    chromeMock = createChromeMock({
+      scanFields: scannedFields,
+      profiles: [{
+        id: "profile-template",
+        name: "Checkout antigo",
+        pageUrl: "https://sistema.example.test/cadastro",
+        fields: [
+          { ...scannedFields[0], dataType: "email" },
+          {
+            key: "checkout-11-1700000000000",
+            selector: "#cvv",
+            label: "CVV",
+            dataType: "cardCvv",
+            fixed: false,
+            fixedValue: "",
+            selectorRule: "",
+            selectorStatus: "template",
+            selectorSuggestion: "",
+            locatorName: ""
+          },
+          {
+            key: "checkout-0-1700000000000",
+            selector: "",
+            label: "Nome completo",
+            dataType: "name",
+            fixed: false,
+            fixedValue: "",
+            selectorRule: "",
+            selectorStatus: "template",
+            selectorSuggestion: "",
+            locatorName: ""
+          }
+        ],
+      }],
+    });
+    createPopupDOM();
+    appUtils = await loadApp(chromeMock);
 
-    select.value = "checkout";
-    click("#apply-template-button");
+    const profileSelect = document.querySelector("#saved-mappings-select");
+    profileSelect.value = "profile-template";
+    profileSelect.dispatchEvent(new Event("change", { bubbles: true }));
 
-    const labels = [...document.querySelectorAll(".page-field-label")].map((el) => el.textContent);
-    const adicionados = labels.slice(labelsBefore.length);
-    expect(adicionados).toContain("Número do cartão");
-    expect(adicionados).toContain("CVV");
-    expect(document.querySelector("#page-fields-status").textContent).toContain("campo(s) adicionado(s)");
+    expect(getMappedFields().map((field) => field.selector)).toEqual(["#email", "#cvv", ""]);
+    expect(document.querySelector("#page-fields").textContent).not.toMatch(/template/i);
+    const cvvRow = document.querySelectorAll(".page-field")[1];
+    // O seletor digitado à mão nunca foi verificado: passa a ser tratado como frágil.
+    expect(cvvRow.querySelector(".field-warning").textContent).toBe("Seletor frágil");
+    expect(document.querySelectorAll(".page-field")[2].querySelector(".field-warning")).toBeNull();
 
-    click("#apply-template-button");
-    expect([...document.querySelectorAll(".page-field-label")]).toHaveLength(labels.length);
-    expect(document.querySelector("#page-fields-status").textContent).toContain("já estão mapeados");
+    appUtils.clearSentMessages();
+    click("#fill-all-button");
+    const fillAllMessage = getLastSentMessage(chromeMock, ACTIONS.FILL_ALL);
+    expect(fillAllMessage.fields.map((field) => field.selector)).toEqual(["#email", "#cvv", ""]);
+    expect(fillAllMessage.fields[1].value).toMatch(/^\d{3,4}$/);
+    expect(getPageFieldsStatus()).toBe("3 de 3 campo(s) preenchido(s).");
   });
 
   it("mantém coerência entre UF, cidade e DDD do telefone", () => {
