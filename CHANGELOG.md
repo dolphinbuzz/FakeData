@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Localizar não destacava campos de páginas que zeram o contorno com `outline: none !important` (ex.: First Name em demo.automationtesting.in)
 - Clicar em Localizar duas vezes seguidas deixava o campo marcado para sempre; agora cada clique reinicia o tempo
 - A etiqueta "Preenchido" não aparecia nos campos depois de Preencher ou Preencher todos
-- O menu Mais ações não tinha Aplicar template, Preenchimento condicional e Atalhos de teclado; menus e Selector Edition sem ícones
+- O menu Mais ações não tinha Aplicar template e Atalhos de teclado; menus e Selector Edition sem ícones
 - Não era possível excluir gerações do histórico em Gerar dados; agora há o botão Excluir ao lado de Restaurar, e excluir a geração que está na tela limpa também o resultado. O histórico guarda só o que for gerado pelo botão Gerar: as gerações automáticas (ao abrir a extensão e ao trocar tipo, UF ou catálogo) não entram mais nele
 - A etiqueta "Preenchido" sumia quando a extensão relia os campos (ao voltar para a aba ou quando a página mudava) e não aparecia ao preencher pelos botões flutuantes
 
@@ -38,6 +38,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mutation testing with Stryker (`npm run test:mutation`, score mínimo de 60%) em `selector-engine.js`, `generators.js` e `vehicle-catalog.js`
 - Fixtures e helpers compartilhados para testes do popup (`tests/fixtures/` e `tests/helpers/`)
 - CI job de mutation testing em pushes para `main` e execução manual
+
+### Removed
+- Preenchimento condicional (regras em JSON): saem o item "Preenchimento condicional (JSON)…" do menu Mais ações, o bloco recolhível no painel Opções de preenchimento e a aplicação das regras no Preencher todos, que passa a enviar só os valores gerados ou fixados
 
 ### Changed
 - Updated vitest.config.js with stricter coverage thresholds (90% lines/functions/statements)

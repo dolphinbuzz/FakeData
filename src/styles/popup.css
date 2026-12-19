@@ -455,7 +455,7 @@ h2 {
   letter-spacing: 0;
 }
 
-/* Bloco recolhível (mesmo comportamento do "Preenchimento condicional"): fechado por padrão. */
+/* Bloco recolhível: fechado por padrão. */
 .format-options-collapsible {
   width: 100%;
 }
@@ -833,30 +833,6 @@ h2 {
   gap: 6px;
   grid-template-columns: minmax(0, 1fr);
   margin: 12px 0;
-}
-
-.conditional-rules {
-  margin: 8px 0 12px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.conditional-rules summary {
-  cursor: pointer;
-  font-weight: 700;
-}
-
-.conditional-rules textarea {
-  width: 100%;
-  margin-top: 6px;
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface-soft);
-  color: var(--text);
-  font: inherit;
-  font-size: 11px;
-  resize: vertical;
 }
 
 .fill-delay-label {
@@ -1771,10 +1747,6 @@ footer {
 
 .fill-options-panel .template-controls {
   margin: 6px 0 0;
-}
-
-.fill-options-panel .conditional-rules {
-  margin: 8px 0 4px;
 }
 
 .fill-options-panel .shortcut-help {
@@ -2807,21 +2779,18 @@ h1 {
 }
 
 /* Mesma seta dos grupos de resultado em todos os blocos recolhíveis. */
-.format-options-collapsible > summary,
-.conditional-rules > summary {
+.format-options-collapsible > summary {
   display: flex;
   align-items: center;
   gap: 8px;
   list-style: none;
 }
 
-.format-options-collapsible > summary::-webkit-details-marker,
-.conditional-rules > summary::-webkit-details-marker {
+.format-options-collapsible > summary::-webkit-details-marker {
   display: none;
 }
 
-.format-options-collapsible > summary::before,
-.conditional-rules > summary::before {
+.format-options-collapsible > summary::before {
   content: "";
   width: 7px;
   height: 7px;
@@ -2831,8 +2800,7 @@ h1 {
   transform: rotate(-45deg);
 }
 
-.format-options-collapsible[open] > summary::before,
-.conditional-rules[open] > summary::before {
+.format-options-collapsible[open] > summary::before {
   transform: rotate(45deg) translate(-2px, -1px);
 }
 

@@ -93,8 +93,8 @@ describe("popup app - organização da aba Mapear campos", () => {
     expect($("#fill-options-panel").hidden).toBe(false);
     expect($("#more-actions-menu").hidden).toBe(true);
     expect($("#fill-options-panel").contains(document.activeElement)).toBe(true);
-    // Intervalo, botões flutuantes, template e regras condicionais ficam no painel.
-    for (const id of ["#fill-delay", "#floating-controls-toggle", "#form-template-select", "#conditional-rules"]) {
+    // Intervalo, botões flutuantes e template ficam no painel.
+    for (const id of ["#fill-delay", "#floating-controls-toggle", "#form-template-select"]) {
       expect($("#fill-options-panel").contains($(id))).toBe(true);
     }
 
@@ -110,7 +110,6 @@ describe("popup app - organização da aba Mapear campos", () => {
       "Marcar todos",
       "Remapear todos",
       "Aplicar template de formulário…",
-      "Preenchimento condicional (JSON)…",
       "Desfazer preenchimento",
       "Copiar JSON dos seletores",
       "Opções de preenchimento…",
@@ -123,7 +122,6 @@ describe("popup app - organização da aba Mapear campos", () => {
 
   it.each([
     ["#apply-template-menu-button", "#form-template-select"],
-    ["#conditional-rules-menu-button", "#conditional-rules"],
     ["#shortcuts-menu-button", "#shortcut-help"]
   ])("%s abre as opções de preenchimento já em %s", async (itemId, targetId) => {
     await setup();
@@ -132,8 +130,6 @@ describe("popup app - organização da aba Mapear campos", () => {
     expect($("#fill-options-panel").hidden).toBe(false);
     expect($("#more-actions-menu").hidden).toBe(true);
     expect(document.activeElement).toBe($(targetId));
-    // As regras condicionais ficam num bloco recolhível: ele precisa abrir.
-    if (targetId === "#conditional-rules") expect($(".conditional-rules").open).toBe(true);
   });
 
   it("mostra quantos campos a página tem na barra da lista", async () => {

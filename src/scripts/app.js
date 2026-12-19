@@ -34,7 +34,6 @@ const remapAllButton = document.querySelector("#remap-all-button");
 const copyAuditButton = document.querySelector("#copy-audit-button");
 const fillDelay = document.querySelector("#fill-delay");
 const undoFillButton = document.querySelector("#undo-fill-button");
-const conditionalRules = document.querySelector("#conditional-rules");
 const exportProfilesButton = document.querySelector("#export-profiles-button");
 const importProfilesButton = document.querySelector("#import-profiles-button");
 const importProfilesInput = document.querySelector("#import-profiles-input");
@@ -231,7 +230,6 @@ pageFieldsPanel = initPageFieldsPanel({
     copyAuditButton,
     fillDelay,
     undoFillButton,
-    conditionalRules,
     exportProfilesButton,
     importProfilesButton,
     importProfilesInput
@@ -261,7 +259,6 @@ initFillOptionsPanel({
   returnFocusTo: document.querySelector("#more-actions-button"),
   shortcuts: [
     { button: document.querySelector("#apply-template-menu-button"), target: formTemplateSelect },
-    { button: document.querySelector("#conditional-rules-menu-button"), target: document.querySelector("#conditional-rules") },
     { button: document.querySelector("#shortcuts-menu-button"), target: document.querySelector("#shortcut-help") }
   ]
 });
