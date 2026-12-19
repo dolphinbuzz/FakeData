@@ -2893,3 +2893,26 @@ h1 {
 #automatic-mapping-panel > #page-fields {
   margin-bottom: 12px;
 }
+
+/* Etiqueta "Preenchido" (visto verde), como na proposta. */
+.chip-filled {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--ok-soft);
+  color: var(--success);
+}
+
+.chip-filled svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.4;
+}
+
+.page-field.is-filled:not(.is-marked) {
+  border-color: color-mix(in srgb, var(--success) 40%, var(--border));
+}

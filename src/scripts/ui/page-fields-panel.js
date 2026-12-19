@@ -116,6 +116,7 @@ export function initPageFieldsPanel({
         if (failedSelectors.has(field.selector)) return;
         field.value = "";
         field.fixedValue = "";
+        field.filled = false;
         state.markedSelectors.delete(field.selector);
       });
       updateMarkAllButton();
@@ -194,7 +195,7 @@ export function initPageFieldsPanel({
       const warningText = field.selectorSuggestion || "Este campo possui um problema no mapeamento.";
       const warningLabel = field.selectorStatus === "template" ? "Seletor do template" : "Seletor frágil";
       return `
-        <div class="page-field${marked ? " is-marked" : ""}" data-index="${index}">
+        <div class="page-field${marked ? " is-marked" : ""}${field.filled ? " is-filled" : ""}" data-index="${index}">
           <div class="page-field-heading">
             <span class="page-field-label" title="${escapeHtml(field.label)}">${escapeHtml(field.label)}</span>
             <input class="page-field-label-editor" type="text" aria-label="Nome do campo mapeado" value="${escapeHtml(field.label)}" hidden>
@@ -204,6 +205,7 @@ export function initPageFieldsPanel({
             <span class="muted page-field-kind">${escapeHtml(field.inputType || field.tagName)}</span>
           </div>
           <div class="page-field-chips">
+            <span class="field-chip chip-filled" ${field.filled ? "" : "hidden"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Preenchido</span>
             <span class="field-chip chip-marked" ${marked ? "" : "hidden"}>Marcado na página</span>
             ${hasWarning ? `<span class="field-chip chip-warning field-warning" title="${escapeHtml(warningText)}" aria-label="${escapeHtml(`${warningLabel}: ${warningText}`)}">${warningLabel}</span>` : ""}
             ${field.required ? `<span class="field-chip chip-required field-required" title="Campo obrigatório">obrigatório</span>` : ""}
@@ -275,6 +277,15 @@ export function initPageFieldsPanel({
     const index = state.pageFields.indexOf(field);
     if (index < 0 || !pageFieldsElement) return null;
     return pageFieldsElement.querySelector(`.page-field[data-index="${index}"]`);
+  }
+
+  // Etiqueta "Preenchido": só em memória (não vai para o perfil salvo).
+  function setFieldFilled(field, filled, row = getPageFieldRow(field)) {
+    field.filled = filled;
+    if (!row) return;
+    row.classList.toggle("is-filled", filled);
+    const chip = row.querySelector(".chip-filled");
+    if (chip) chip.hidden = !filled;
   }
 
   function updatePageFieldValueInput(field, row = getPageFieldRow(field)) {
@@ -625,6 +636,7 @@ export function initPageFieldsPanel({
         field.value = String(value);
         if (field.fixed) field.fixedValue = String(value);
         updatePageFieldValueInput(field);
+        setFieldFilled(field, true);
       }
       if (pageFieldsStatus) {
         pageFieldsStatus.textContent = error || !response || !response.filled
@@ -663,10 +675,13 @@ export function initPageFieldsPanel({
     }));
     sendToPage({ action: ACTIONS.FILL_ALL, fields, delay: parseFillDelay() }, (response, error) => {
       if (!error && response) {
+        const failedSelectors = new Set((Array.isArray(response.failed) ? response.failed : [])
+          .map((item) => item && item.selector));
         state.pageFields.forEach((field, index) => {
           field.value = String(fields[index].value);
           if (field.fixed) field.fixedValue = String(fields[index].value);
           updatePageFieldValueInput(field);
+          setFieldFilled(field, !failedSelectors.has(field.selector));
         });
       }
       if (!pageFieldsStatus) return;
@@ -700,6 +715,7 @@ export function initPageFieldsPanel({
       state.pageFields.forEach((field) => {
         if (!field.fixed) field.value = "";
         updatePageFieldValueInput(field);
+        setFieldFilled(field, false);
       });
       const failed = Array.isArray(response.failed) ? response.failed : [];
       const resumo = `${response.restored} de ${response.total} campo(s) restaurado(s).`;

@@ -262,3 +262,65 @@ describe("popup app - ações da lista de campos", () => {
     expect(document.querySelector(".page-field")).toBe(row);
   });
 });
+
+describe("popup app - etiqueta Preenchido", () => {
+  const rows = () => [...document.querySelectorAll(".page-field")];
+  const filledChip = (row) => row.querySelector(".chip-filled");
+  const isFilled = (row) => row.classList.contains("is-filled") && !filledChip(row).hidden;
+
+  function respondTo(handlers) {
+    chromeMock.tabs.sendMessage.mockImplementation((tabId, message, callback) => {
+      const handler = handlers[message.action];
+      callback(handler ? handler(message) : {});
+    });
+  }
+
+  it("começa sem a etiqueta e mostra Preenchido no campo preenchido com Preencher", () => {
+    expect(rows().every((row) => !isFilled(row))).toBe(true);
+    respondTo({ [ACTIONS.FILL_FIELD]: () => ({ filled: true }) });
+
+    click(".page-field [data-action='fill']");
+
+    expect(isFilled(rows()[0])).toBe(true);
+    expect(filledChip(rows()[0]).textContent.trim()).toBe("Preenchido");
+    expect(isFilled(rows()[1])).toBe(false);
+  });
+
+  it("não mostra a etiqueta quando o preenchimento falha", () => {
+    respondTo({ [ACTIONS.FILL_FIELD]: () => ({ filled: false }) });
+    click(".page-field [data-action='fill']");
+    expect(isFilled(rows()[0])).toBe(false);
+  });
+
+  it("Preencher todos marca só os campos que não falharam", () => {
+    respondTo({
+      [ACTIONS.FILL_ALL]: (message) => ({
+        filled: message.fields.length - 1,
+        total: message.fields.length,
+        failed: [{ selector: message.fields[1].selector, error: "não encontrado" }]
+      })
+    });
+
+    click("#fill-all-button");
+
+    expect(isFilled(rows()[0])).toBe(true);
+    expect(isFilled(rows()[1])).toBe(false);
+  });
+
+  it("Limpar e Desfazer preenchimento tiram a etiqueta", () => {
+    respondTo({
+      [ACTIONS.FILL_ALL]: (message) => ({ filled: message.fields.length, total: message.fields.length, failed: [] }),
+      [ACTIONS.CLEAR_PAGE_FIELDS]: (message) => ({ cleared: message.selectors.length, failed: [] }),
+      [ACTIONS.UNDO_FILL]: () => ({ restored: 2, total: 2, failed: [] })
+    });
+
+    click("#fill-all-button");
+    expect(rows().every(isFilled)).toBe(true);
+    click("#clear-all-button");
+    expect(rows().some(isFilled)).toBe(false);
+
+    click("#fill-all-button");
+    click("#undo-fill-button");
+    expect(rows().some(isFilled)).toBe(false);
+  });
+});
