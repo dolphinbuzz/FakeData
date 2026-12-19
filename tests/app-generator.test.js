@@ -474,13 +474,13 @@ describe("popup app - gerador de dados", () => {
     }
   });
 
-  it("agrupa os campos de Pessoa por assunto, com só Identificação aberta", () => {
+  it("agrupa os campos de Pessoa por assunto, com todos os grupos fechados", () => {
     click("#generator-tab");
     click("#generate-button");
     const groups = [...document.querySelectorAll("#result-fields .result-group")];
     expect(groups.map((group) => group.dataset.group))
       .toEqual(["Identificação", "Contato", "Endereço", "Documentos", "Financeiro", "Digital e técnico"]);
-    expect(groups.filter((group) => group.open).map((group) => group.dataset.group)).toEqual(["Identificação"]);
+    expect(groups.filter((group) => group.open).map((group) => group.dataset.group)).toEqual([]);
     const contato = groups[1];
     expect([...contato.querySelectorAll(".field-label")].map((el) => el.textContent))
       .toEqual(["E-mail", "Telefone", "Telefone fixo", "WhatsApp", "Segundo e-mail"]);
@@ -495,6 +495,20 @@ describe("popup app - gerador de dados", () => {
     financeiro.dispatchEvent(new Event("toggle"));
     click("#generate-button");
     expect(document.querySelector('.result-group[data-group="Financeiro"]').open).toBe(true);
+  });
+
+  it("não reabre grupos ao gerar de novo nem ao trocar de tipo, mas mantém o que o usuário abriu", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    const identificacao = document.querySelector('.result-group[data-group="Identificação"]');
+    identificacao.open = true;
+    identificacao.dispatchEvent(new Event("toggle"));
+    click('.type-button[data-type="company"]');
+    click('.type-button[data-type="person"]');
+    click("#generate-button");
+    const openGroups = [...document.querySelectorAll("#result-fields .result-group")]
+      .filter((group) => group.open).map((group) => group.dataset.group);
+    expect(openGroups).toEqual(["Identificação"]);
   });
 
   it("mostra Veículo numa lista única, sem grupos", () => {

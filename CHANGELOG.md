@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A etiqueta "Preenchido" sumia quando a extensão relia os campos (ao voltar para a aba ou quando a página mudava) e não aparecia ao preencher pelos botões flutuantes
 
 ### Changed
+- Gerar dados > Pessoa: a seção Identificação agora começa fechada, como as demais; as seções que o usuário abrir continuam abertas
 - Aba Mapear campos reorganizada: Página e Mapeamento num cartão compacto, com Renomear, Exportar, Importar e Excluir num menu ⋯; barra da lista com a contagem de campos, Escanear, + Campo e um menu ⋯ com as ações raras (Marcar todos, Remapear todos, Desfazer preenchimento, Copiar JSON dos seletores, Opções de preenchimento); Limpar, Salvar e Preencher todos numa barra fixa no rodapé, sempre visível ao rolar a lista
 - Identidade visual "Ficha" em toda a extensão (popup, painel, aba, modais e página de privacidade): caneta azul para a ação principal, marca-texto amarelo para campo marcado, vermelho só para excluir e erros, fontes Atkinson Hyperlegible e JetBrains Mono empacotadas (sem rede), cabeçalho compacto, abas sublinhadas, subabas e tipos de dado em controle segmentado e ícones SVG no lugar de emojis
 - Na subaba Campos, os créditos e o link de Privacidade ficam dentro da barra fixa, abaixo dos botões, e a barra fica sempre colada no fim da tela (não sobe mais ao chegar no fim da rolagem nem flutua quando há poucos campos)

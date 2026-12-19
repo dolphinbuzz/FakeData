@@ -45,7 +45,7 @@ chrome.windows.getCurrent((win) => {
 ### Resultado
 - Título dinâmico ("Pessoa gerada", "Veículo gerado", "Empresa gerada")
 - Quantidade e seed ficam antes do botão Gerar (`.generator-run-options`)
-- Campos: Label + Valor + Botão copiar; em Pessoa, agrupados em `<details class="result-group">` por assunto (`domain/result-groups.js`): só Identificação começa aberta e o estado aberto de cada grupo se mantém entre gerações
+- Campos: Label + Valor + Botão copiar; em Pessoa, agrupados em `<details class="result-group">` por assunto (`domain/result-groups.js`): todos começam fechados e o estado aberto de cada grupo se mantém entre gerações e trocas de tipo
 - Botão "Copiar JSON" → clipboard com objeto completo
 - Menu "Baixar" (`#download-menu-button`) com JSON, CSV, SQL e XML; desativado sem registros válidos
 

@@ -34,7 +34,7 @@ A extensão solicita `activeTab`, `scripting`, `storage` e `sidePanel`. Essas pe
 5. Clique em **Gerar Pessoa**, **Gerar Veículo** ou **Gerar Empresa**.
 6. Copie um campo individualmente. Para lotes, **Copiar JSON** copia todos os registros e o menu **Baixar** exporta o lote completo em JSON, CSV, SQL ou XML.
 
-O painel mostra os campos do primeiro registro como amostra. Em Pessoa, os campos ficam agrupados por assunto (Identificação, Contato, Endereço, Documentos, Financeiro, Digital e técnico): só Identificação começa aberta, e um grupo que você abrir continua aberto nas próximas gerações. Os arquivos CSV usam UTF-8, cabeçalho e proteção contra fórmulas de planilha.
+O painel mostra os campos do primeiro registro como amostra. Em Pessoa, os campos ficam agrupados por assunto (Identificação, Contato, Endereço, Documentos, Financeiro, Digital e técnico): todos começam fechados, e um grupo que você abrir continua aberto nas próximas gerações. Os arquivos CSV usam UTF-8, cabeçalho e proteção contra fórmulas de planilha.
 
 ### Pessoa
 
