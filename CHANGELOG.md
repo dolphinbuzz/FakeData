@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Aba Mapear campos reorganizada: Página e Mapeamento num cartão compacto, com Renomear, Exportar, Importar e Excluir num menu ⋯; barra da lista com a contagem de campos, Escanear, + Campo e um menu ⋯ com as ações raras (Marcar todos, Remapear todos, Desfazer preenchimento, Copiar JSON dos seletores, Opções de preenchimento); Limpar, Salvar e Preencher todos numa barra fixa no rodapé, sempre visível ao rolar a lista
+- Subabas renomeadas: Automático → Campos e Playground → Testar seletor
+- Cartões de campo sem botões só de ícone (Marcar, Localizar, Capturar e Preencher com texto), Preencher ao lado do valor e etiquetas de estado (Marcado na página, Seletor frágil)
+- Selector Edition: Descartar vira Excluir mapeamento e vai para o rodapé do cartão aberto, longe do Salvar
+- Gerar dados: Quantidade e Seed antes do botão Gerar; os quatro downloads num único menu Baixar; resultados de Pessoa agrupados por assunto em blocos recolhíveis
 - Mutation testing no CI passa a rodar uma vez por semana (domingo 06:00 UTC) ou manualmente, e não mais a cada push para `main`
 
 ### Added

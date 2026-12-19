@@ -104,6 +104,8 @@ Consequências deliberadas:
 | `app-field-actions.test.js` | `app.js` (ações da lista de campos) | 15 | Integração do popup |
 | `app-floating-controls.test.js` | `app.js` (preenchimento sob demanda) | 2 | Integração do popup |
 | `app-escaping.test.js` | `app.js` (escape HTML do resultado) | 1 | Integração do popup |
+| `app-layout-mapping.test.js` | `app.js` + `ui/action-menu.js` (menus ⋯, opções de preenchimento, contagem, barra fixa) | 10 | Integração do popup |
+| `result-groups.test.js` | `domain/result-groups.js` | 4 | Funções puras |
 | **Total** | | **350** | |
 
 O antigo `app.test.js` (83 testes em um único arquivo) foi desmembrado por feature e removido. A cobertura de linhas de `app.js` é idêntica antes e depois da divisão; os únicos trechos que não eram cobertos (`setLoading` e `autovalidar`) foram removidos no refactor, e a cobertura de linhas de `app.js` chegou a 100%.
@@ -335,7 +337,7 @@ Relatório HTML em `reports/mutation/index.html` (ignorado pelo git).
 
 ## Coverage Real (`npm run test:coverage`)
 
-Última execução registrada: **536 testes em 39 arquivos**, todos aprovados.
+Última execução registrada: **609 testes em 45 arquivos**, todos aprovados (a tabela acima lista só parte dos arquivos e não soma o total atual).
 
 Documentos com dígito verificador são conferidos contra valores de referência externos em `tests/document-validators.test.js` (não só gerador × validador do mesmo módulo, que passa mesmo com o algoritmo errado dos dois lados).
 

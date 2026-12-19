@@ -5,15 +5,16 @@ Sistema de descoberta, inferência e mapeamento de campos de formulário em pág
 
 ## Sub-abas
 
-### Automático
-- **Escanear campos**: Descobre inputs, selects, textareas, custom selects, mesclando com o mapeamento salvo (sem remapear)
+### Campos (antes "Automático")
+- **Escanear**: Descobre inputs, selects, textareas, custom selects, mesclando com o mapeamento salvo (sem remapear)
 - **Revisar campos**: Tipo inferido, seletor CSS, label, status
-- **Ações por campo**: Marcar, Localizar, Capturar (🎯), Preencher
-- **Ações em lote**: Marcar todos, Preencher todos, Salvar seletores, Limpar todos (limpa também a página)
+- **Ações por campo** (todas com texto): Marcar, Localizar, Capturar, Preencher; etiquetas de estado *Marcado na página* e *Seletor frágil*
+- **Barra fixa no rodapé**: Limpar (limpa também a página), Salvar, Preencher todos
+- **Menu ⋯ (Mais ações)**: Marcar todos, Remapear todos, Desfazer preenchimento, Copiar JSON dos seletores, Opções de preenchimento…
 
-### Playground
+### Testar seletor (antes "Playground")
 - **Verificar seletor CSS**: Conta matches em tempo real
-- **Capturar seletor**: 🎯 clica na página → captura seletor
+- **Capturar seletor**: clica na página → captura seletor
 - **Marcar/Desmarcar encontrados**: Highlight visual dos matches
 - **Copiar JSON**: Exporta `locatorName: selector`
 
@@ -21,9 +22,9 @@ Sistema de descoberta, inferência e mapeamento de campos de formulário em pág
 - **Lista**: todos os mapeamentos salvos, de todos os sites, agrupados por site
 - **Editar**: ao clicar num mapeamento, cada campo mostra o seletor CSS e, ao lado, o tipo de dado
 - **Salvar**: habilita só com alteração (nome, seletor ou tipo); valida a sintaxe CSS; seletor editado passa a ter `selectorRule: "manual"`
-- **Descartar**: exclui o mapeamento, após confirmação
+- **Excluir mapeamento**: no rodapé do cartão aberto, exclui o mapeamento após confirmação
 - **Copiar JSON**: `{ locatorName: seletor }` de todo o perfil salvo
-- **Marcar/Desmarcar**: destaca o elemento na página monitorada, como na subaba Automático
+- **Marcar/Desmarcar**: destaca o elemento na página monitorada, como na subaba Campos
 
 ## Inferência de Tipo (33 tipos + `auto`)
 

@@ -21,7 +21,7 @@ A extensão solicita `activeTab`, `scripting`, `storage` e `sidePanel`. Essas pe
 
 ## Modos de abertura
 
-- **Popup:** abre pelo ícone da extensão. Começa em **Mapear campos** e mostra somente a URL base, os perfis, os campos encontrados, **Escanear campos** e **Preencher todos**.
+- **Popup:** abre pelo ícone da extensão. Começa em **Mapear campos** e mostra somente a página, os mapeamentos, os campos encontrados, **Escanear** e a barra fixa com **Limpar** e **Preencher todos**.
 - **Painel lateral:** use **↗ Lateral** para abrir a extensão ao lado da página. O painel permanece disponível enquanto você navega entre abas.
 - **Aba dedicada:** use o botão de expandir no cabeçalho para abrir a interface completa em uma nova aba. Nesse modo ficam disponíveis tanto **Gerar dados** quanto **Mapear campos**.
 
@@ -30,10 +30,11 @@ A extensão solicita `activeTab`, `scripting`, `storage` e `sidePanel`. Essas pe
 1. Abra a aba **Gerar dados** (não necessário no popup compacto).
 2. Escolha **Pessoa**, **Veículo** ou **Empresa**.
 3. Opcionalmente selecione a UF. A preferência fica salva localmente.
-4. Informe a **Quantidade de registros** (de 1 a 100; o padrão é 1) e clique em **Gerar Pessoa**, **Gerar Veículo** ou **Gerar Empresa**.
-5. Copie um campo individualmente. Para lotes, **Copiar JSON** copia todos os registros; **Baixar JSON** ou **Baixar CSV** exporta o lote completo.
+4. Informe a **Quantidade** (de 1 a 100; o padrão é 1) e, se quiser repetir os mesmos dados depois, uma **Seed**. Os dois ficam antes do botão.
+5. Clique em **Gerar Pessoa**, **Gerar Veículo** ou **Gerar Empresa**.
+6. Copie um campo individualmente. Para lotes, **Copiar JSON** copia todos os registros e o menu **Baixar** exporta o lote completo em JSON, CSV, SQL ou XML.
 
-O painel mostra os campos do primeiro registro como amostra. Os arquivos CSV usam UTF-8, cabeçalho e proteção contra fórmulas de planilha.
+O painel mostra os campos do primeiro registro como amostra. Em Pessoa, os campos ficam agrupados por assunto (Identificação, Contato, Endereço, Documentos, Financeiro, Digital e técnico): só Identificação começa aberta, e um grupo que você abrir continua aberto nas próximas gerações. Os arquivos CSV usam UTF-8, cabeçalho e proteção contra fórmulas de planilha.
 
 ### Pessoa
 
@@ -61,13 +62,15 @@ O catálogo é salvo em `chrome.storage.local`. Ao gerar um veículo, a extensã
 
 1. Abra **Mapear campos**.
 2. Se houver várias páginas HTTP(S) abertas, escolha a **URL completa monitorada** para selecionar a guia específica. O endereço exibido inclui caminho, query string e fragmento; os perfis continuam associados ao host e caminho.
-3. Na subaba **Automático**, clique em **Escanear campos**.
+3. Na subaba **Campos**, clique em **Escanear**. A barra da lista mostra quantos campos a página tem.
 4. Revise cada campo encontrado, seu tipo e seu seletor CSS.
-5. Use **Marcar** para destacar um campo, **Localizar** para centralizá-lo na página ou **🎯** para capturar outro elemento.
-6. Use **Marcar todos** ou **Preencher todos** quando necessário.
-7. Clique em **Salvar seletores** para criar um perfil ou atualizar o perfil selecionado.
+5. Em cada campo, use **Marcar** para destacar o elemento na página, **Localizar** para rolar a página até ele, **Capturar** para usar o seletor do próximo elemento clicado e **Preencher** para preencher só aquele campo. Um campo marcado ganha a etiqueta amarela *Marcado na página*; um seletor frágil ganha a etiqueta vermelha *Seletor frágil*.
+6. Clique em **Preencher todos**, na barra fixa no rodapé. A barra fica sempre visível, mesmo com muitos campos, e também tem **Limpar** e **Salvar**.
+7. Clique em **Salvar** para criar um mapeamento ou atualizar o mapeamento selecionado.
 
-Ao lado de **Preencher todos**, o checkbox **Botões flutuantes** controla os botões de preenchimento exibidos junto aos campos na página. Ele vem marcado por padrão e a escolha fica salva para as próximas aberturas da extensão.
+Ações menos frequentes ficam no menu **⋯** ao lado de **+ Campo**: **Marcar todos**, **Remapear todos**, **Desfazer preenchimento**, **Copiar JSON dos seletores** e **Opções de preenchimento…**. O painel de opções reúne o template de formulário, o preenchimento condicional (JSON), o intervalo entre campos, o checkbox **Botões flutuantes na página** (marcado por padrão; a escolha fica salva) e a lista de atalhos.
+
+O menu **⋯** ao lado do mapeamento tem **Renomear**, **Exportar**, **Importar** e **Excluir mapeamento**.
 
 ### Atalhos de teclado
 
@@ -75,15 +78,16 @@ Na interface da extensão, use os atalhos abaixo para executar ações frequente
 
 | Atalho | Ação |
 | --- | --- |
-| `Alt+Shift+S` | Escanear campos |
+| `Alt+Shift+S` | Escanear |
 | `Alt+Shift+P` | Preencher todos |
 | `Alt+Shift+F` | Mostrar ou ocultar botões flutuantes |
-| `Alt+Shift+L` | Salvar seletores |
+| `Alt+Shift+L` | Salvar mapeamento |
 | `Alt+Shift+M` | Marcar todos |
+| `Alt+Shift+C` | Limpar preenchimentos |
 
 Os atalhos não são executados enquanto o foco estiver em um campo de texto, área editável ou seletor.
 
-O scan inclui inputs, selects, textareas e componentes customizados como `multi-select` e `role="combobox"`. Botões e links podem ser capturados pelo Playground, mas não entram no scan geral de preenchimento.
+O scan inclui inputs, selects, textareas e componentes customizados como `multi-select` e `role="combobox"`. Botões e links podem ser capturados na subaba **Testar seletor**, mas não entram no scan geral de preenchimento.
 
 O preenchimento dispara eventos `input` e `change`, processa campos sequencialmente e suporta:
 
@@ -99,38 +103,38 @@ Cada campo possui um botão de preenchimento no painel. Enquanto o mapeamento es
 Os perfis são agrupados por origem (protocolo, domínio e porta) e identificados por uma URL de página normalizada, sem query string ou fragmento. Uma mesma aplicação pode ter vários perfis nomeados para páginas diferentes.
 
 - Informe um nome ao salvar um novo perfil.
-- Com um perfil selecionado, **Salvar seletores** atualiza esse perfil sem criar outro.
-- **Renomear** altera o nome do perfil; **Excluir** remove somente o perfil selecionado.
+- Com um perfil selecionado, **Salvar** atualiza esse perfil sem criar outro.
+- No menu **⋯** do mapeamento, **Renomear mapeamento** altera o nome do perfil e **Excluir mapeamento** remove somente o perfil selecionado.
 - Edite o nome, o tipo e o seletor de cada campo antes de salvar.
 - O campo **Valor** mostra o último valor enviado.
-- Marque **Fixar valor** para reutilizar um valor literal nos próximos preenchimentos daquele perfil.
+- Marque **Fixar** para reutilizar um valor literal nos próximos preenchimentos daquele perfil.
 - Valores preenchidos são persistidos no perfil mesmo quando não estão fixados.
 
 Na mesma URL, alterações relevantes do DOM atualizam a lista e preservam as edições existentes. Ao mudar de rota, query, fragmento ou página, o estado visual é limpo e um novo scan pode ser executado. Os dados salvos não são apagados automaticamente.
 
-### Subaba Playground
+### Subaba Testar seletor
 
-Na subaba **Playground**:
+Na subaba **Testar seletor** (antes chamada Playground):
 
 1. Digite um seletor CSS no campo **Verificar seletor CSS**.
 2. Consulte inline a quantidade de correspondências.
-3. Use **🎯** para capturar o seletor de um elemento da página.
+3. Use o botão de captura para pegar o seletor de um elemento da página.
 4. Clique em **Marcar encontrados** ou **Desmarcar encontrados**.
 
 ### Subaba Selector Edition
 
-Na subaba **Selector Edition** (ao lado de Playground):
+Na subaba **Selector Edition** (ao lado de Testar seletor):
 
 1. Veja todos os mapeamentos salvos, de todos os sites, agrupados por site.
-2. Clique em um mapeamento para abrir: no topo ficam **Salvar alterações** e **Descartar**, depois o **nome do mapeamento** e os campos, cada um com o **seletor CSS** e, ao lado, o **tipo de dado** que será preenchido.
+2. Clique em um mapeamento para abrir: no topo ficam **Salvar alterações** e **Copiar JSON**, depois o **nome do mapeamento** e os campos, cada um com o **seletor CSS** e, ao lado, o **tipo de dado** que será preenchido.
 3. Edite o nome, o seletor e/ou o tipo. **Salvar alterações** só habilita quando algo muda.
-4. **Descartar** exclui o mapeamento inteiro, depois de confirmar (não precisa ter alterações).
-5. **Copiar JSON** é o mesmo botão da subaba Automático, aplicado ao perfil salvo inteiro: copia `{ "locator": "seletor" }`. Edições ainda não salvas não entram, e campos sem locator ficam de fora.
-6. Use **Marcar**/**Desmarcar**, ao lado do tipo de cada campo, para destacar o elemento na página monitorada, como na subaba Automático. O botão usa o seletor digitado, mesmo antes de salvar, e fica desativado em mapeamentos de outro site.
+4. **Excluir mapeamento**, no fim do cartão aberto e longe do Salvar, apaga o mapeamento inteiro depois de confirmar (não precisa ter alterações).
+5. **Copiar JSON** faz o mesmo que **Copiar JSON dos seletores** da subaba Campos, aplicado ao perfil salvo inteiro: copia `{ "locator": "seletor" }`. Edições ainda não salvas não entram, e campos sem locator ficam de fora.
+6. Use **Marcar**/**Desmarcar**, ao lado do tipo de cada campo, para destacar o elemento na página monitorada, como na subaba Campos. O botão usa o seletor digitado, mesmo antes de salvar, e fica desativado em mapeamentos de outro site.
 
-Seletores vazios ou com sintaxe CSS inválida não são salvos. Um seletor editado à mão passa a ter a regra `manual`. Se o mapeamento editado estiver carregado na subaba Automático, ele é atualizado na hora. Como a edição não depende da página aberta, a validação é só de sintaxe: use o Playground para conferir se o seletor encontra o elemento.
+Seletores vazios ou com sintaxe CSS inválida não são salvos. Um seletor editado à mão passa a ter a regra `manual`. Se o mapeamento editado estiver carregado na subaba Campos, ele é atualizado na hora. Como a edição não depende da página aberta, a validação é só de sintaxe: use a subaba Testar seletor para conferir se o seletor encontra o elemento.
 
-Seletores inválidos são sinalizados no próprio campo. O gerador prioriza `id` único, atributos de teste, ARIA/semânticos, `value`, `ng-model`, `name` e `type`; classes e estilos não são usados. Fallbacks estruturais ficam marcados como frágeis. **Copiar JSON**, na subaba Automático, copia somente os pares `locatorName: selector`.
+Seletores inválidos são sinalizados no próprio campo. O gerador prioriza `id` único, atributos de teste, ARIA/semânticos, `value`, `ng-model`, `name` e `type`; classes e estilos não são usados. Fallbacks estruturais ficam marcados como frágeis. **Copiar JSON dos seletores**, no menu **⋯** da subaba Campos, copia somente os pares `locatorName: selector`.
 
 ## Armazenamento e privacidade
 
@@ -166,7 +170,7 @@ Os testes de interface usam o `src/popup.html` real e mocks explícitos das Chro
 
 ### Nenhum campo foi encontrado
 
-Confirme que a aba ativa é uma página `http://` ou `https://`, que o formulário já foi carregado e que você selecionou a URL base correta. Clique em **Escanear campos** após a aplicação terminar a navegação. Páginas `chrome://`, `edge://`, lojas de extensões, arquivos locais e outras páginas protegidas não podem ser escaneadas.
+Confirme que a aba ativa é uma página `http://` ou `https://`, que o formulário já foi carregado e que você selecionou a URL base correta. Clique em **Escanear** após a aplicação terminar a navegação. Páginas `chrome://`, `edge://`, lojas de extensões, arquivos locais e outras páginas protegidas não podem ser escaneadas.
 
 ### A extensão foi recarregada e o preenchimento parou
 
@@ -174,7 +178,7 @@ Recarregue a extensão em `chrome://extensions` ou `edge://extensions` e abra no
 
 ### Um seletor não marca ou não preenche o campo
 
-Use **Localizar** para confirmar se o elemento existe na página atual. Verifique se o seletor é válido e único no Playground. Em aplicações dinâmicas, use **🎯** ou **Remapear todos** depois que os campos forem renderizados.
+Use **Localizar** para confirmar se o elemento existe na página atual. Verifique se o seletor é válido e único na subaba Testar seletor. Em aplicações dinâmicas, use **Capturar** ou **Remapear todos** (menu **⋯**) depois que os campos forem renderizados.
 
 ### A cobertura falha no CI
 
