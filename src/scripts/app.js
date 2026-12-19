@@ -413,11 +413,12 @@ function copyMappingJson(fields, button) {
 async function copyText(value, button) {
   try {
     await navigator.clipboard.writeText(value);
-    const original = button.textContent;
+    // Guarda o HTML (não só o texto) para devolver também o ícone SVG dos botões.
+    const original = button.innerHTML;
     button.textContent = "✓";
     button.classList.add("copied");
     setTimeout(() => {
-      button.textContent = original;
+      button.innerHTML = original;
       button.classList.remove("copied");
     }, 1200);
   } catch (error) {

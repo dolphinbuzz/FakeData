@@ -382,7 +382,7 @@ describe("popup app - gerador de dados", () => {
     const contato = groups[1];
     expect([...contato.querySelectorAll(".field-label")].map((el) => el.textContent))
       .toEqual(["E-mail", "Telefone", "Telefone fixo", "WhatsApp", "Segundo e-mail"]);
-    expect(contato.querySelector(".result-group-count").textContent).toBe("5");
+    expect(contato.querySelector(".result-group-count").textContent).toBe("5 campos");
   });
 
   it("mantém aberto na próxima geração o grupo que o usuário abriu", () => {

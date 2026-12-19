@@ -161,7 +161,7 @@ export function initGeneratorPanel({ state, refs, copyText }) {
       <div class="result-field">
         <span class="field-label">${escapeHtml(label)}</span>
         <span class="field-value" title="${value}">${value}</span>
-        <button class="copy-field-button" type="button" aria-label="Copiar ${escapeHtml(label)}" data-value="${value}">⧉</button>
+        <button class="copy-field-button" type="button" aria-label="Copiar ${escapeHtml(label)}" data-value="${value}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"></path></svg></button>
       </div>`;
   }
 
@@ -175,7 +175,7 @@ export function initGeneratorPanel({ state, refs, copyText }) {
       if (!group.title) return rows;
       return `
         <details class="result-group" data-group="${escapeHtml(group.title)}" ${openResultGroups.has(group.title) ? "open" : ""}>
-          <summary><span>${escapeHtml(group.title)}</span><span class="result-group-count">${group.labels.length}</span></summary>
+          <summary><span>${escapeHtml(group.title)}</span><span class="result-group-count">${group.labels.length} ${group.labels.length === 1 ? "campo" : "campos"}</span></summary>
           <div class="result-group-fields">${rows}</div>
         </details>`;
     }).join("");

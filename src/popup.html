@@ -17,7 +17,7 @@
         </div>
         <div class="hero-actions">
           <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Ativar tema claro">
-            <span aria-hidden="true">☀</span>
+            <svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
           </button>
           <button id="maximize-button" class="maximize-button" type="button" title="Abrir em uma nova aba" aria-label="Abrir extensão em uma nova aba">
             <svg class="maximize-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -133,7 +133,7 @@
           </section>
           <p id="page-fields-status" class="page-fields-status">Abra uma página com um formulário para começar.</p>
           <div id="empty-state" class="empty-state" hidden>
-            <span class="empty-state__icon">📋</span>
+            <svg class="empty-state__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"></rect><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"></path></svg>
             <h3 class="empty-state__title" id="empty-state-title">Nenhum campo encontrado</h3>
             <p class="empty-state__subtitle" id="empty-state-subtitle">Abra uma página com um formulário e clique em "Escanear" para começar.</p>
             <button id="empty-state-scan" class="empty-state__cta" type="button">Escanear campos</button>
@@ -159,7 +159,10 @@
           <label class="saved-mappings-label" for="selector-playground-input">Verificar seletor CSS</label>
           <div class="selector-playground-controls">
             <input id="selector-playground-input" type="text" placeholder="Ex.: form input[name='email']" aria-label="Seletor CSS para verificar">
-            <button id="selector-playground-target" class="copy-all-button" type="button" title="Capturar seletor na página" aria-label="Capturar seletor na página">🎯</button>
+            <button id="selector-playground-target" class="toolbar-button" type="button" title="Clicar num elemento da página para usar o seletor dele" aria-label="Capturar seletor na página">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l6 16 2.5-6.5L20 10z"></path></svg>
+              <span>Capturar</span>
+            </button>
             <span id="selector-playground-count" class="selector-playground-count" aria-live="polite">—</span>
           </div>
           <button id="selector-playground-mark" class="copy-all-button selector-playground-mark" type="button" disabled>Marcar encontrados</button>
@@ -175,39 +178,41 @@
 
       <div id="generator-panel" class="tab-panel" role="tabpanel" aria-labelledby="generator-tab" hidden>
       <section class="generator-panel" aria-labelledby="generator-title">
-        <div class="section-heading">
-          <div>
-            <span class="eyebrow">Gerador</span>
-            <h2 id="generator-title">Escolha o tipo de dado</h2>
-          </div>
-        </div>
-
+        <h2 id="generator-title" class="visually-hidden">Gerar dados</h2>
         <div class="type-grid" role="group" aria-label="Tipo de dado">
           <button class="type-button active" type="button" data-type="person">
-            <span class="type-icon" aria-hidden="true">👤</span>
+            <svg class="type-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>
             <span>Pessoa</span>
           </button>
           <button class="type-button" type="button" data-type="vehicle">
-            <span class="type-icon" aria-hidden="true">🚗</span>
+            <svg class="type-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16v3M19 16v3M3 16h18v-4l-2-6H5l-2 6z"></path><circle cx="7.5" cy="13" r="1"></circle><circle cx="16.5" cy="13" r="1"></circle></svg>
             <span>Veículo</span>
           </button>
           <button class="type-button" type="button" data-type="company">
-            <span class="type-icon" aria-hidden="true">🏢</span>
+            <svg class="type-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4h11v17M15 9h5v12M2 21h20M8 8h3M8 12h3M8 16h3"></path></svg>
             <span>Empresa</span>
           </button>
         </div>
 
-        <div class="generator-location-row">
-          <label class="uf-control" for="uf-select">
-            <span class="options-label">UF dos dados</span>
+        <div class="generator-run-options">
+          <label class="generator-run-option uf-control" for="uf-select">
+            <span>UF</span>
             <select id="uf-select">
               <option value="ALL">Todas as UFs</option>
             </select>
           </label>
-          <button id="open-vehicle-catalog-button" class="copy-all-button vehicle-catalog-trigger" type="button" hidden>
-            Cadastrar Marca x Modelo
-          </button>
+          <label class="generator-run-option" for="batch-size">
+            <span>Quantidade</span>
+            <input id="batch-size" type="number" min="1" max="100" step="1" value="1" inputmode="numeric" title="De 1 a 100 registros">
+          </label>
+          <label class="generator-run-option" for="seed-value">
+            <span>Seed <small>(opcional)</small></span>
+            <input id="seed-value" type="text" placeholder="qa-2026" autocomplete="off" title="Com a mesma seed, os mesmos dados são gerados de novo">
+          </label>
         </div>
+        <button id="open-vehicle-catalog-button" class="copy-all-button vehicle-catalog-trigger" type="button" hidden>
+          Cadastrar Marca x Modelo
+        </button>
 
         <div id="person-options" class="format-options">
           <details class="format-options-collapsible">
@@ -292,28 +297,15 @@
           </details>
         </div>
 
-        <div class="generator-run-options">
-          <label class="generator-run-option" for="batch-size">
-            <span>Quantidade</span>
-            <input id="batch-size" type="number" min="1" max="100" step="1" value="1" inputmode="numeric" title="De 1 a 100 registros">
-          </label>
-          <label class="generator-run-option" for="seed-value">
-            <span>Seed <small>(vazio = aleatório)</small></span>
-            <input id="seed-value" type="text" placeholder="ex.: qa-2026" autocomplete="off">
-          </label>
-        </div>
         <button id="generate-button" class="generate-button" type="button">
-          <span aria-hidden="true">✦</span>
-          Gerar <span id="generate-label">Pessoa</span>
+          <svg class="generate-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3"></path></svg>
+          <span>Gerar <span id="generate-label">Pessoa</span></span>
         </button>
       </section>
 
       <section id="result-section" class="result-section is-hidden" aria-live="polite">
         <div class="result-heading">
-          <div>
-            <span class="eyebrow">Resultado</span>
-            <h2 id="result-title">Pessoa gerada</h2>
-          </div>
+          <h2 id="result-title">Pessoa gerada</h2>
           <div class="result-actions">
             <button id="copy-json-button" class="copy-all-button" type="button">Copiar JSON</button>
             <div class="menu-anchor">
@@ -361,11 +353,10 @@
       <div class="mapping-modal-backdrop" data-vehicle-modal-close></div>
       <section class="mapping-modal-dialog vehicle-catalog-dialog" role="dialog" aria-modal="true" aria-labelledby="vehicle-catalog-modal-title">
         <div class="vehicle-catalog-modal-heading">
-          <div>
-            <span class="eyebrow">Configuração</span>
-            <h2 id="vehicle-catalog-modal-title">Cadastrar Marca x Modelo</h2>
-          </div>
-          <button id="close-vehicle-catalog-button" class="copy-all-button" type="button" aria-label="Fechar catálogo">×</button>
+          <h2 id="vehicle-catalog-modal-title">Cadastrar Marca x Modelo</h2>
+          <button id="close-vehicle-catalog-button" class="icon-button" type="button" aria-label="Fechar catálogo">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+          </button>
         </div>
         <div class="vehicle-catalog-form">
           <input id="vehicle-brand-input" type="text" maxlength="60" placeholder="Marca">

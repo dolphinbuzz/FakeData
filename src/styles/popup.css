@@ -1,35 +1,81 @@
+/* Identidade "Ficha": ficha cadastral preenchida a caneta azul e conferida com marca-texto.
+   Cada cor tem uma função só: caneta = ação principal, marca-texto = campo marcado,
+   carimbo = excluir/erro/seletor frágil, visto = preenchido. Fontes empacotadas em src/fonts
+   (SIL OFL 1.1), sem chamada de rede. */
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/atkinson-hyperlegible-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/atkinson-hyperlegible-700.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("../fonts/jetbrains-mono.woff2") format("woff2");
+}
+
 :root {
   color-scheme: dark;
-  --background: #10131a;
-  --surface: #171c26;
-  --surface-soft: #1e2531;
-  --border: #2a3444;
-  --text: #f4f7fb;
-  --muted: #8f9bad;
-  --accent: #6d5dfc;
-  --accent-light: #8c7fff;
-  --success: #46d39a;
---loading-bg: #2a3444;
---empty-bg: #171c26;
---empty-text: #8f9bad;
---focus-ring: #6d5dfc;
+  --font-ui: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --background: #171a1f;
+  --surface: #20242b;
+  --surface-soft: #272c34;
+  --border: #343a44;
+  --text: #eceef1;
+  --muted: #9aa3ae;
+  --accent: #2f5ef5;
+  --accent-light: #4a74f7;
+  --accent-soft: #1e2a52;
+  --on-accent: #ffffff;
+  --success: #3fb37f;
+  --mark: #f2d531;
+  --on-mark: #1b1a10;
+  --mark-soft: #3a3517;
+  --danger: #e5534b;
+  --danger-soft: #3a1f1e;
+  --ok-soft: #173326;
+  --loading-bg: #343a44;
+  --empty-bg: #20242b;
+  --empty-text: #9aa3ae;
+  --focus-ring: #4a74f7;
 }
 
 [data-theme="light"] {
   color-scheme: light;
-  --background: #f4f6fb;
+  --background: #f4f5f7;
   --surface: #ffffff;
-  --surface-soft: #edf0f7;
-  --border: #d9deea;
-  --text: #1d2433;
-  --muted: #667085;
-  --accent: #5a4bea;
-  --accent-light: #5a4bea;
-  --success: #16805a;
---loading-bg: #d9deea;
---empty-bg: #ffffff;
---empty-text: #667085;
---focus-ring: #5a4bea;
+  --surface-soft: #eceef2;
+  --border: #d5d9e0;
+  --text: #1a1d22;
+  --muted: #5a6371;
+  --accent: #2450e0;
+  --accent-light: #1d43c4;
+  --accent-soft: #e3e9fd;
+  --on-accent: #ffffff;
+  --success: #17805a;
+  --mark: #f2d531;
+  --on-mark: #1b1a10;
+  --mark-soft: #fbf3c4;
+  --danger: #c0352d;
+  --danger-soft: #fbe6e4;
+  --ok-soft: #dff3ea;
+  --loading-bg: #d5d9e0;
+  --empty-bg: #ffffff;
+  --empty-text: #5a6371;
+  --focus-ring: #2450e0;
 }
 
 * {
@@ -43,7 +89,7 @@ body {
   margin: 0;
   background: var(--background);
   color: var(--text);
-  font: 14px/1.4 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font: 13px/1.4 var(--font-ui);
 }
 
 /* Painel lateral e aba: a largura acompanha a janela em vez dos 390px fixos do popup. */
@@ -231,7 +277,7 @@ footer {
   place-items: center;
   border-radius: 12px;
   background: linear-gradient(135deg, var(--accent), #a36cff);
-  box-shadow: 0 8px 22px #6d5dfc38;
+  box-shadow: none;
   font-size: 13px;
   font-weight: 800;
   letter-spacing: -.04em;
@@ -315,7 +361,7 @@ h2 {
 
 .qa-badge {
   padding: 4px 7px;
-  border: 1px solid #6d5dfc66;
+  border: 1px solid var(--accent);
   border-radius: 6px;
   color: var(--accent-light);
   font-size: 10px;
@@ -344,12 +390,12 @@ h2 {
 }
 
 .type-button:hover {
-  border-color: #586579;
+  border-color: var(--muted);
 }
 
 .type-button.active {
   border-color: var(--accent);
-  background: #6d5dfc1c;
+  background: var(--accent-soft);
   color: var(--text);
 }
 
@@ -704,7 +750,7 @@ h2 {
 
 .selector-editor-selector {
   flex: 1 1 120px;
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-family: var(--font-code);
 }
 
 .selector-editor-type {
@@ -745,7 +791,7 @@ h2 {
 
 .selector-editor-name-input[aria-invalid="true"],
 .selector-editor-selector[aria-invalid="true"] {
-  border-color: #d05c6b;
+  border-color: var(--danger);
 }
 
 .selector-editor-actions {
@@ -770,7 +816,7 @@ h2 {
 .selector-editor-error {
   margin: 0;
   padding: 0 10px;
-  color: #d05c6b;
+  color: var(--danger);
   font-size: 11px;
 }
 
@@ -930,8 +976,8 @@ h2 {
 }
 
 .danger-button:hover {
-  border-color: #d05c6b;
-  color: #d05c6b;
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
 .mapping-modal[hidden] {
@@ -1013,7 +1059,7 @@ h2 {
 .mapping-modal-error {
   min-height: 16px;
   margin: 6px 0 0;
-  color: #d05c6b;
+  color: var(--danger);
   font-size: 10px;
 }
 
@@ -1321,7 +1367,7 @@ footer a:hover {
 
 .copy-all-button:hover {
   color: var(--text);
-  border-color: #586579;
+  border-color: var(--muted);
 }
 
 .copy-all-button:disabled {
@@ -1483,26 +1529,13 @@ footer {
 }
 
 .clear-all-button:hover {
-  border-color: #d05c6b;
-  color: #d05c6b;
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
 /* ===== Nova organização da aba Mapear campos ===== */
 :root {
   --app-pad-x: 24px;
-  --mark: #f2d531;
-  --mark-soft: rgb(242 213 49 / 14%);
-  --danger: #e5606b;
-  --danger-soft: rgb(229 96 107 / 14%);
-  --ok-soft: rgb(70 211 154 / 14%);
-}
-
-[data-theme="light"] {
-  --mark: #7a6200;
-  --mark-soft: rgb(214 176 0 / 16%);
-  --danger: #c23b47;
-  --danger-soft: rgb(194 59 71 / 10%);
-  --ok-soft: rgb(22 128 90 / 12%);
 }
 
 .app {
@@ -1912,7 +1945,7 @@ footer {
 }
 
 .page-field-selector {
-  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-family: var(--font-code);
 }
 
 .page-field-selector,
@@ -2212,4 +2245,605 @@ footer {
 
 .result-group .result-field {
   background: var(--surface-soft);
+}
+
+/* =====================================================================
+   Estilo "Ficha" em toda a extensão (proposta aprovada). Vem por último de
+   propósito: sobrescreve as regras antigas com a mesma especificidade.
+   ===================================================================== */
+
+/* Ícones de traço: herdam a cor do texto do botão. */
+.theme-icon,
+.maximize-icon,
+.sidepanel-icon,
+.type-icon,
+.generate-icon,
+.empty-state__icon,
+.copy-field-button svg,
+.selector-playground-controls svg,
+.vehicle-catalog-modal-heading svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+/* Cabeçalho compacto. */
+.hero {
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.brand-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+h1 {
+  font-size: 15px;
+  letter-spacing: 0;
+}
+
+.hero p {
+  margin-top: 0;
+  font-size: 11px;
+}
+
+.hero-actions {
+  gap: 4px;
+}
+
+.theme-toggle,
+.maximize-button,
+.open-sidepanel-button {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.theme-toggle:hover,
+.theme-toggle:focus-visible,
+.maximize-button:hover,
+.maximize-button:focus-visible,
+.open-sidepanel-button:hover,
+.open-sidepanel-button:focus-visible {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.theme-icon,
+.maximize-icon,
+.sidepanel-icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* Abas principais sublinhadas a caneta. */
+.app-tabs {
+  display: flex;
+  gap: 0;
+  margin-bottom: 14px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.app-tab {
+  flex: 1;
+  margin-bottom: -1px;
+  padding: 9px 0 10px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  font-size: 13px;
+}
+
+.app-tab.active {
+  border-bottom-color: var(--accent);
+  background: transparent;
+  color: var(--text);
+}
+
+/* Subabas segmentadas. */
+.mapping-subtabs {
+  gap: 4px;
+  margin-top: 12px;
+  padding: 3px;
+  border-bottom: 0;
+  border-radius: 9px;
+  background: var(--surface);
+}
+
+.mapping-subtab {
+  flex: 1 0 auto;
+  padding: 6px 10px;
+  border-bottom: 0;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.mapping-subtab.active {
+  background: var(--surface-soft);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text);
+}
+
+/* Hierarquia de botões: caneta (principal) > secundário com borda > fantasma. */
+.copy-all-button {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 11px;
+  border-color: var(--border);
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.copy-all-button:hover {
+  border-color: var(--accent);
+}
+
+.generate-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+.generate-button:hover {
+  background: var(--accent-light);
+}
+
+.compact-button {
+  min-height: 32px;
+  padding: 0 14px;
+  font-size: 12px;
+}
+
+.toolbar-button,
+.bar-button,
+.page-field-fill,
+.page-field-actions button {
+  font-weight: 700;
+}
+
+.toolbar-button {
+  background: var(--surface);
+}
+
+.mapping-action-bar {
+  background: var(--surface);
+}
+
+.bar-button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.icon-button {
+  background: var(--surface-soft);
+}
+
+/* Menus ⋯. */
+.action-menu {
+  background: var(--surface-soft);
+}
+
+.action-menu-item:hover,
+.action-menu-item:focus-visible {
+  background: var(--surface);
+}
+
+.action-menu-item kbd,
+.shortcut-help kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  font-family: var(--font-code);
+  font-size: 10px;
+}
+
+/* Rótulos em frase, sem caixa alta espaçada. */
+.options-label,
+.selector-editor-site {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.options-label {
+  font-size: 11px;
+}
+
+.selector-editor-site {
+  font-size: 11px;
+}
+
+/* Cartão de campo. */
+.page-field {
+  gap: 8px;
+  padding: 11px;
+  background: var(--surface);
+}
+
+.page-field.is-marked {
+  border-color: var(--mark);
+  box-shadow: inset 3px 0 0 var(--mark);
+}
+
+.page-field-label {
+  font-size: 14px;
+}
+
+.field-chip {
+  min-height: 20px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+
+.chip-marked {
+  background: var(--mark);
+  color: var(--on-mark);
+}
+
+.chip-warning {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.page-field.is-marked [data-action="highlight"],
+.selector-editor-mark.is-marked {
+  border-color: var(--mark);
+  background: var(--mark);
+  color: var(--on-mark);
+}
+
+.page-field-selector,
+.selector-editor-selector,
+.selector-playground-controls input,
+#seed-value {
+  font-family: var(--font-code);
+}
+
+.page-field-selector,
+.page-field-type,
+.page-field-fixed-value {
+  font-size: 12px;
+}
+
+.page-field-fixed-toggle,
+.floating-controls-toggle input,
+.checkbox-option input {
+  accent-color: var(--accent);
+}
+
+/* Testar seletor. */
+.selector-playground-controls svg {
+  width: 15px;
+  height: 15px;
+}
+
+.selector-playground-controls input {
+  min-height: 32px;
+  font-size: 12px;
+}
+
+/* Selector Edition. */
+.selector-editor-profile {
+  border-radius: 10px;
+}
+
+.selector-editor-name {
+  font-size: 14px;
+}
+
+.selector-editor-mark {
+  font-weight: 700;
+}
+
+/* Gerar dados: tipo segmentado, opções numa linha e botão a caneta. */
+.type-grid {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--surface);
+}
+
+.type-button {
+  flex: 1;
+  flex-direction: row;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.type-button:hover {
+  color: var(--text);
+}
+
+.type-button.active {
+  border: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.type-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.generator-run-options {
+  grid-template-columns: minmax(0, 1fr) 68px minmax(0, 1fr);
+  margin: 0 0 12px;
+}
+
+.generator-run-option {
+  font-weight: 400;
+}
+
+.generator-run-option > span {
+  font-size: 12px;
+}
+
+.uf-control {
+  display: grid;
+  margin: 0;
+}
+
+.uf-control select,
+.generator-run-option input {
+  min-height: 34px;
+  padding: 0 9px;
+  border-radius: 7px;
+  background: var(--surface-soft);
+  font-size: 12px;
+}
+
+.vehicle-catalog-trigger {
+  margin: 0 0 12px;
+}
+
+.format-options {
+  margin: 0 0 12px;
+  border-radius: 9px;
+}
+
+.format-options-collapsible > summary.options-label {
+  color: var(--text);
+  font-size: 13px;
+}
+
+#generate-button {
+  min-height: 40px;
+  font-size: 14px;
+}
+
+.generate-icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* Resultado: grupos recolhíveis com linhas de chave e valor separadas por pauta. */
+.result-section {
+  margin-top: 20px;
+}
+
+.result-heading h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.result-group summary {
+  justify-content: flex-start;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.result-group summary::after {
+  content: none;
+}
+
+.result-group summary::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-right: 2px;
+  border-right: 1.6px solid var(--muted);
+  border-bottom: 1.6px solid var(--muted);
+  transform: rotate(-45deg);
+}
+
+.result-group[open] summary::before {
+  transform: rotate(45deg) translate(-2px, -1px);
+}
+
+.result-group-fields {
+  gap: 0;
+  padding: 0 10px 4px;
+}
+
+.result-fields:has(> .result-field) {
+  gap: 0;
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+}
+
+.result-field,
+.result-group .result-field {
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  min-height: 36px;
+  padding: 6px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.result-fields > .result-field:first-child,
+.result-group-fields > .result-field:first-child {
+  border-top: 0;
+}
+
+.field-value {
+  font-size: 13px;
+}
+
+.copy-field-button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  border-radius: 6px;
+}
+
+.copy-field-button svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Estado vazio: convite para agir, sem emoji. */
+.empty-state {
+  border-style: solid;
+  background: var(--surface);
+}
+
+.empty-state__icon {
+  width: 32px;
+  height: 32px;
+  margin-bottom: 10px;
+  color: var(--muted);
+  opacity: 1;
+}
+
+.empty-state__title {
+  font-size: 15px;
+}
+
+.empty-state__subtitle {
+  font-size: 12px;
+}
+
+.empty-state__cta {
+  min-height: 34px;
+  padding: 0 16px;
+  font-size: 12px;
+}
+
+/* Modais. */
+.mapping-modal-dialog {
+  border-radius: 12px;
+}
+
+.mapping-modal-dialog h2,
+.vehicle-catalog-modal-heading h2 {
+  font-size: 15px;
+}
+
+.mapping-modal-dialog input,
+.vehicle-catalog-form input {
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 7px;
+  background: var(--surface-soft);
+  font: inherit;
+  font-size: 13px;
+}
+
+.vehicle-catalog-modal {
+  font-size: 13px;
+}
+
+.mapping-modal-error {
+  font-size: 11px;
+}
+
+/* O atributo hidden sempre vence o display definido pelos componentes acima. */
+[hidden] {
+  display: none !important;
+}
+
+.result-group[open] summary::after {
+  content: none;
+}
+
+/* Em telas de 300 px as três subabas dividem a largura sem sair do controle. */
+@media (max-width: 360px) {
+  .mapping-subtab {
+    flex: 1 1 auto;
+    padding: 6px 4px;
+    font-size: 11px;
+  }
+
+  /* UF ganha a linha inteira; Quantidade e Seed dividem a de baixo. */
+  .generator-run-options {
+    grid-template-columns: 68px minmax(0, 1fr);
+  }
+
+  .generator-run-options .uf-control {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Mesma seta dos grupos de resultado em todos os blocos recolhíveis. */
+.format-options-collapsible > summary,
+.conditional-rules > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+}
+
+.format-options-collapsible > summary::-webkit-details-marker,
+.conditional-rules > summary::-webkit-details-marker {
+  display: none;
+}
+
+.format-options-collapsible > summary::before,
+.conditional-rules > summary::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-right: 1.6px solid var(--muted);
+  border-bottom: 1.6px solid var(--muted);
+  transform: rotate(-45deg);
+}
+
+.format-options-collapsible[open] > summary::before,
+.conditional-rules[open] > summary::before {
+  transform: rotate(45deg) translate(-2px, -1px);
 }

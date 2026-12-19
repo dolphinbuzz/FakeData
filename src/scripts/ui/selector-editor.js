@@ -51,7 +51,10 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
   function markButtonMarkup(baseUrl, selector, label) {
     const enabled = canMarkOn(baseUrl);
     const title = enabled ? `Marcar ${label} na página` : "Abra uma página deste site para marcar o campo";
-    return `<button class="selector-editor-mark" type="button" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}"${enabled ? "" : " disabled"}>${markButtonText(selector)}</button>`;
+    const text = markButtonText(selector);
+    // Marcado = marca-texto amarelo, a mesma cor do destaque na página.
+    const markedClass = text === "Desmarcar" ? " is-marked" : "";
+    return `<button class="selector-editor-mark${markedClass}" type="button" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}"${enabled ? "" : " disabled"}>${text}</button>`;
   }
 
   function fieldsMarkup(profile, baseUrl) {
@@ -245,7 +248,10 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     list.querySelectorAll(".selector-editor-field").forEach((row) => {
       const button = row.querySelector(".selector-editor-mark");
       const input = row.querySelector(".selector-editor-selector");
-      if (button && input) button.textContent = markButtonText(input.value.trim());
+      if (button && input) {
+        button.textContent = markButtonText(input.value.trim());
+        button.classList.toggle("is-marked", button.textContent === "Desmarcar");
+      }
     });
   }
 
