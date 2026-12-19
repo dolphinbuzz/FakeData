@@ -17,7 +17,7 @@ chrome.windows.getCurrent((win) => {
   isPopup = win.type === "popup";
 });
 ```
-- Popup: `applyPopupMode(true)` → oculta Generator, Testar seletor, Selector Edition, + Campo, Salvar e itens extras do menu ⋯
+- Popup: `applyPopupMode(true)` → oculta Generator, Testar seletor, Editar seletores, + Campo, Salvar e itens extras do menu ⋯
 - Side Panel/Tab: Interface completa
 
 ## Estrutura de Abas
@@ -26,14 +26,14 @@ chrome.windows.getCurrent((win) => {
 | Aba | ID | Conteúdo |
 |-----|-----|----------|
 | **Gerar Dados** | `generator-tab` | Pessoa/Veículo/Empresa, opções, resultado |
-| **Mapear Campos** | `mapping-tab` | Campos + Testar seletor + Selector Edition |
+| **Mapear Campos** | `mapping-tab` | Campos + Testar seletor + Editar seletores |
 
 ### Sub-abas (Mapping)
 | Sub-aba | ID | Conteúdo |
 |---------|-----|----------|
 | **Campos** | `automatic-mapping-tab` | Scan, lista campos, ações |
 | **Testar seletor** | `playground-mapping-tab` | CSS selector testing |
-| **Selector Edition** | `selector-edition-mapping-tab` | Edita seletor e tipo dos mapeamentos salvos |
+| **Editar seletores** | `selector-edition-mapping-tab` | Edita seletor e tipo dos mapeamentos salvos |
 
 ## Gerar Dados (Aba Generator)
 
@@ -80,7 +80,7 @@ chrome.windows.getCurrent((win) => {
 - Validação seletor inválido (borda vermelha)
 - Copiar JSON: `{locatorName: selector}`
 
-### Selector Edition
+### Editar seletores (antes "Selector Edition")
 - Lista todos os mapeamentos salvos de todos os sites (`readAllProfiles`), agrupados por base URL; relê o storage sempre que a subaba é aberta
 - Clique num mapeamento → um por vez aberto, com seletor CSS (input) e tipo (select com `MAPPING_TYPES`) lado a lado; em telas estreitas o tipo desce
 - **Salvar alterações**: valida sintaxe (`isValidCssSelector`), grava com `writeProfiles`, recalcula a auditoria; seletor alterado vira `selectorRule: "manual"` e perde a `selectorSuggestion`
@@ -138,7 +138,7 @@ chrome.windows.getCurrent((win) => {
 - `src/scripts/ui/selector-playground.js` - Subaba Testar seletor
 - `src/scripts/ui/action-menu.js` - Menus ⋯ e painel de opções de preenchimento
 - `src/scripts/domain/result-groups.js` - Grupos dos resultados de Pessoa
-- `src/scripts/ui/selector-editor.js` - Subaba Selector Edition (edição de mapeamentos salvos)
+- `src/scripts/ui/selector-editor.js` - Subaba Editar seletores (edição de mapeamentos salvos)
 - `src/scripts/ui/profile-controls.js` - Perfis e modal de mapeamento
 - `src/scripts/ui/navigation-controls.js` - Tema, navegação, atalhos e modos popup/aba/painel
 - `src/scripts/ui/page-fields-panel.js` - Lista, scan, preenchimento e ações dos campos

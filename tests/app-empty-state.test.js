@@ -57,7 +57,7 @@ describe("popup app - empty state do painel de campos", () => {
       "Nenhum campo encontrado nesta página"
     );
     expect(document.querySelector("#empty-state-subtitle").textContent).toContain(
-      "não possui inputs, selects ou textareas detectáveis"
+      "não possui campos de formulário detectáveis"
     );
   });
 

@@ -85,7 +85,7 @@ export function initPageFieldsPanel({
 
     if (hasPageUrl) {
       emptyStateTitle.textContent = "Nenhum campo encontrado nesta página";
-      emptyStateSubtitle.textContent = "A página carregada não possui inputs, selects ou textareas detectáveis. Tente recarregar a página ou verificar se o formulário está visível.";
+      emptyStateSubtitle.textContent = "A página carregada não possui campos de formulário detectáveis. Tente recarregar a página ou verificar se o formulário está visível.";
       return;
     }
 
