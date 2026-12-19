@@ -103,7 +103,7 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     });
   });
 
-  generateButton.addEventListener("click", generate);
+  generateButton.addEventListener("click", () => generate({ recordHistory: true }));
   ufSelect.addEventListener("change", () => {
     addressOverride = null;
     loadMunicipios();
@@ -288,17 +288,20 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     }
   }
 
-  function generate() {
+  // Só o clique em Gerar guarda no histórico. As gerações automáticas (abertura da extensão,
+  // troca de tipo, UF ou catálogo) só atualizam a tela, para o histórico ter apenas o que o
+  // usuário pediu.
+  function generate({ recordHistory = false } = {}) {
     if (state.selectedType === "person" && cepInput && String(cepInput.value || "").trim() && !addressOverride) {
       prepareAddressForGeneration().then((addressFallbackMessage) => {
-        generateRecords(addressFallbackMessage);
+        generateRecords(addressFallbackMessage, recordHistory);
       });
       return;
     }
-    generateRecords("");
+    generateRecords("", recordHistory);
   }
 
-  function generateRecords(addressFallbackMessage = "") {
+  function generateRecords(addressFallbackMessage = "", recordHistory = false) {
     const definition = data[state.selectedType];
     let count;
     try {
@@ -333,13 +336,17 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     setBatchActionsEnabled(true);
     state.currentResult = currentBatch[0];
 
-    history = pushHistory(history, {
-      type: state.selectedType,
-      label: definition.title,
-      records: currentBatch
-    });
-    displayedEntryId = history[0] ? history[0].id : null;
-    renderHistory();
+    if (recordHistory) {
+      history = pushHistory(history, {
+        type: state.selectedType,
+        label: definition.title,
+        records: currentBatch
+      });
+      displayedEntryId = history[0] ? history[0].id : null;
+      renderHistory();
+    } else {
+      displayedEntryId = null;
+    }
 
     resultTitle.textContent = count > 1 ? `${definition.label}: ${count} registros` : definition.title;
     if (batchStatus) {

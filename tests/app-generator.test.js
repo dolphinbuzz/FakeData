@@ -339,6 +339,33 @@ describe("popup app - gerador de dados", () => {
     expect(document.querySelector("#batch-status").textContent).toBe("Selecione uma geração do histórico.");
   });
 
+  // Card reaberto (2ª vez): ao reabrir a extensão apareciam dois "históricos de Pessoa" que o
+  // usuário não gerou, vindos das gerações automáticas da abertura.
+  const historyIds = () => [...document.querySelector("#generation-history").options].slice(1).map((o) => o.value);
+
+  it("abre a extensão com o histórico vazio, mesmo mostrando um resultado", () => {
+    expect(getResultFieldValues().length).toBeGreaterThan(0);
+    expect(historyIds()).toEqual([]);
+    expect(document.querySelector("#generation-history").options[0].textContent).toBe("Histórico");
+  });
+
+  it("não guarda no histórico as gerações automáticas ao trocar o tipo", () => {
+    click("#generator-tab");
+    click('.type-button[data-type="vehicle"]');
+    click('.type-button[data-type="company"]');
+    click('.type-button[data-type="person"]');
+    expect(historyIds()).toEqual([]);
+  });
+
+  it("guarda no histórico uma entrada por clique em Gerar", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    expect(historyIds()).toHaveLength(1);
+    click('.type-button[data-type="vehicle"]');
+    click("#generate-button");
+    expect(historyIds()).toHaveLength(2);
+  });
+
   // Card reaberto: excluir a geração exibida deixava os dados na tela, parecendo que nada mudou.
   it("excluir a geração exibida também limpa o resultado da tela", () => {
     click("#generator-tab");
