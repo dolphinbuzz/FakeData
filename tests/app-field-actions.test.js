@@ -214,15 +214,15 @@ describe("popup app - ações da lista de campos", () => {
   it("volta os botões de marcação ao estado desmarcado após limpar todos", async () => {
     click("#mark-all-button");
     await nextTick();
-    expect(document.querySelector("#mark-all-button").textContent).toBe("Desmarcar todos");
-    expect([...document.querySelectorAll(".page-field [data-action='highlight']")].map((button) => button.textContent))
+    expect(document.querySelector("#mark-all-button span").textContent).toBe("Desmarcar todos");
+    expect([...document.querySelectorAll(".page-field [data-action='highlight']")].map((button) => button.textContent.trim()))
       .toEqual(["Desmarcar", "Desmarcar"]);
 
     click("#clear-all-button");
     await nextTick();
 
-    expect(document.querySelector("#mark-all-button").textContent).toBe("Marcar todos");
-    expect([...document.querySelectorAll(".page-field [data-action='highlight']")].map((button) => button.textContent))
+    expect(document.querySelector("#mark-all-button span").textContent).toBe("Marcar todos");
+    expect([...document.querySelectorAll(".page-field [data-action='highlight']")].map((button) => button.textContent.trim()))
       .toEqual(["Marcar", "Marcar"]);
   });
 

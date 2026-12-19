@@ -12,6 +12,7 @@ import { initSelectorPlayground } from "./ui/selector-playground.js";
 import { initSelectorEditor } from "./ui/selector-editor.js";
 import { initProfileControls } from "./ui/profile-controls.js";
 import { initNavigationControls } from "./ui/navigation-controls.js";
+import { initActionMenu, initFillOptionsPanel } from "./ui/action-menu.js";
 
 import { state } from "./state/app-store.js";
 
@@ -39,6 +40,7 @@ const importProfilesButton = document.querySelector("#import-profiles-button");
 const importProfilesInput = document.querySelector("#import-profiles-input");
 const pageFieldsElement = document.querySelector("#page-fields");
 const pageFieldsStatus = document.querySelector("#page-fields-status");
+const pageFieldsCount = document.querySelector("#page-fields-count");
 const monitoredTabSelect = document.querySelector("#monitored-tab-select");
 // Atribuído em initPageFieldsPanel (mais abaixo); lido por funções declaradas antes.
 // eslint-disable-next-line prefer-const
@@ -67,6 +69,7 @@ const generatorPanel = initGeneratorPanel({
     exportCsvButton: document.querySelector("#export-csv-button"),
     exportSqlButton: document.querySelector("#export-sql-button"),
     exportXmlButton: document.querySelector("#export-xml-button"),
+    downloadMenuButton: document.querySelector("#download-menu-button"),
     generationHistory: document.querySelector("#generation-history"),
     restoreHistoryButton: document.querySelector("#restore-history-button"),
     personOptions: document.querySelector("#person-options"),
@@ -208,6 +211,7 @@ pageFieldsPanel = initPageFieldsPanel({
   refs: {
     pageFieldsElement,
     pageFieldsStatus,
+    pageFieldsCount,
     emptyStateElement,
     emptyStateTitle,
     emptyStateSubtitle,
@@ -243,6 +247,17 @@ pageFieldsPanel = initPageFieldsPanel({
   copyMappingJson,
   generateFieldValue: generatorPanel.generateFieldValue,
   generateAllFieldValues: generatorPanel.generateAllFieldValues
+});
+
+// Menus ⋯ (opções do mapeamento e mais ações) e o painel de opções de preenchimento.
+initActionMenu(document.querySelector("#mapping-options-button"), document.querySelector("#mapping-options-menu"));
+initActionMenu(document.querySelector("#more-actions-button"), document.querySelector("#more-actions-menu"));
+initActionMenu(document.querySelector("#download-menu-button"), document.querySelector("#download-menu"));
+initFillOptionsPanel({
+  openButton: document.querySelector("#fill-options-button"),
+  closeButton: document.querySelector("#close-fill-options-button"),
+  panel: document.querySelector("#fill-options-panel"),
+  returnFocusTo: document.querySelector("#more-actions-button")
 });
 
 vehicleCatalogPanel.load();

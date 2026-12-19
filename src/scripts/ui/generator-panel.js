@@ -8,6 +8,7 @@ import { resolveFieldValue } from "../domain/field-value.js";
 import { resolveVehicleContext } from "../domain/vehicle-context.js";
 import { fetchAddressByCep, fetchMunicipiosByUf } from "../domain/address-api.js";
 import { downloadFile } from "./download.js";
+import { groupResultLabels } from "../domain/result-groups.js";
 
 export function initGeneratorPanel({ state, refs, copyText }) {
   const {
@@ -23,6 +24,7 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     exportCsvButton,
     exportSqlButton,
     exportXmlButton,
+    downloadMenuButton,
     generationHistory,
     restoreHistoryButton,
     personOptions,
@@ -149,18 +151,40 @@ export function initGeneratorPanel({ state, refs, copyText }) {
         ? `${currentBatch.length} registros restaurados do histórico.`
         : "Registro restaurado do histórico.";
     }
-    renderResultFields(Object.keys(currentBatch[0]));
+    renderResultFields(Object.keys(currentBatch[0]), entry.type);
     resultSection.classList.remove("is-hidden");
   }
 
-  function renderResultFields(labels) {
-    resultFields.innerHTML = labels.map((label) => `
+  function resultFieldMarkup(label) {
+    const value = escapeHtml(state.currentResult[label]);
+    return `
       <div class="result-field">
         <span class="field-label">${escapeHtml(label)}</span>
-        <span class="field-value" title="${escapeHtml(state.currentResult[label])}">${escapeHtml(state.currentResult[label])}</span>
-        <button class="copy-field-button" type="button" aria-label="Copiar ${escapeHtml(label)}" data-value="${escapeHtml(state.currentResult[label])}">⧉</button>
-      </div>
-    `).join("");
+        <span class="field-value" title="${value}">${value}</span>
+        <button class="copy-field-button" type="button" aria-label="Copiar ${escapeHtml(label)}" data-value="${value}">⧉</button>
+      </div>`;
+  }
+
+  // Grupos abertos pelo usuário continuam abertos na próxima geração; o primeiro começa aberto.
+  const openResultGroups = new Set(["Identificação"]);
+
+  function renderResultFields(labels, type) {
+    const groups = groupResultLabels(type, labels);
+    resultFields.innerHTML = groups.map((group) => {
+      const rows = group.labels.map(resultFieldMarkup).join("");
+      if (!group.title) return rows;
+      return `
+        <details class="result-group" data-group="${escapeHtml(group.title)}" ${openResultGroups.has(group.title) ? "open" : ""}>
+          <summary><span>${escapeHtml(group.title)}</span><span class="result-group-count">${group.labels.length}</span></summary>
+          <div class="result-group-fields">${rows}</div>
+        </details>`;
+    }).join("");
+    resultFields.querySelectorAll(".result-group").forEach((details) => {
+      details.addEventListener("toggle", () => {
+        if (details.open) openResultGroups.add(details.dataset.group);
+        else openResultGroups.delete(details.dataset.group);
+      });
+    });
     resultFields.querySelectorAll(".copy-field-button").forEach((button) => {
       button.addEventListener("click", () => copyText(button.dataset.value, button));
     });
@@ -294,13 +318,13 @@ export function initGeneratorPanel({ state, refs, copyText }) {
         ? `${successMessage} ${addressFallbackMessage}`
         : successMessage;
     }
-    renderResultFields(definition.fields.map(([label]) => label));
+    renderResultFields(definition.fields.map(([label]) => label), state.selectedType);
     // Sem rolagem automática: a tela fica onde o usuário estava ao escolher o tipo.
     if (resultSection) resultSection.classList.remove("is-hidden");
   }
 
   function setBatchActionsEnabled(enabled) {
-    [copyJsonButton, exportJsonButton, exportCsvButton, exportSqlButton, exportXmlButton].forEach((button) => {
+    [copyJsonButton, downloadMenuButton, exportJsonButton, exportCsvButton, exportSqlButton, exportXmlButton].forEach((button) => {
       if (button) button.disabled = !enabled;
     });
   }

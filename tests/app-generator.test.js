@@ -343,6 +343,66 @@ describe("popup app - gerador de dados", () => {
     expect(document.querySelector("#copy-json-button").disabled).toBe(true);
   });
 
+  it("desativa o menu Baixar sem registros válidos e reativa depois de gerar", () => {
+    click("#generator-tab");
+    document.querySelector("#batch-size").value = "101";
+    click("#generate-button");
+    expect(document.querySelector("#download-menu-button").disabled).toBe(true);
+
+    document.querySelector("#batch-size").value = "1";
+    click("#generate-button");
+    expect(document.querySelector("#download-menu-button").disabled).toBe(false);
+  });
+
+  it("junta os quatro formatos num único menu Baixar", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    const menu = document.querySelector("#download-menu");
+    expect(menu.hidden).toBe(true);
+    click("#download-menu-button");
+    expect(menu.hidden).toBe(false);
+    expect([...menu.querySelectorAll("[role='menuitem']")].map((item) => item.textContent)).toEqual(["JSON", "CSV", "SQL", "XML"]);
+  });
+
+  it("pede quantidade e seed antes do botão Gerar", () => {
+    const generate = document.querySelector("#generate-button");
+    for (const id of ["#batch-size", "#seed-value"]) {
+      const position = document.querySelector(id).compareDocumentPosition(generate);
+      expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
+  it("agrupa os campos de Pessoa por assunto, com só Identificação aberta", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    const groups = [...document.querySelectorAll("#result-fields .result-group")];
+    expect(groups.map((group) => group.dataset.group))
+      .toEqual(["Identificação", "Contato", "Endereço", "Documentos", "Financeiro", "Digital e técnico"]);
+    expect(groups.filter((group) => group.open).map((group) => group.dataset.group)).toEqual(["Identificação"]);
+    const contato = groups[1];
+    expect([...contato.querySelectorAll(".field-label")].map((el) => el.textContent))
+      .toEqual(["E-mail", "Telefone", "Telefone fixo", "WhatsApp", "Segundo e-mail"]);
+    expect(contato.querySelector(".result-group-count").textContent).toBe("5");
+  });
+
+  it("mantém aberto na próxima geração o grupo que o usuário abriu", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    const financeiro = document.querySelector('.result-group[data-group="Financeiro"]');
+    financeiro.open = true;
+    financeiro.dispatchEvent(new Event("toggle"));
+    click("#generate-button");
+    expect(document.querySelector('.result-group[data-group="Financeiro"]').open).toBe(true);
+  });
+
+  it("mostra Veículo numa lista única, sem grupos", () => {
+    click("#generator-tab");
+    click('.type-button[data-type="vehicle"]');
+    click("#generate-button");
+    expect(document.querySelector("#result-fields .result-group")).toBeNull();
+    expect(document.querySelectorAll("#result-fields > .result-field").length).toBeGreaterThan(5);
+  });
+
   it("exporta o lote atual como arquivos JSON, CSV, SQL e XML", () => {
     const originalCreateObjectURL = URL.createObjectURL;
     const originalRevokeObjectURL = URL.revokeObjectURL;

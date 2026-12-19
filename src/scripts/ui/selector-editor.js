@@ -70,11 +70,11 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
           </div>
         </div>`;
     }).join("");
-    // Ações no topo do mapeamento aberto. Salvar começa desativado e só habilita quando algo muda.
+    // Salvar e Copiar JSON no topo do mapeamento aberto; Salvar começa desativado e só habilita
+    // quando algo muda. Excluir fica no fim do cartão, longe do Salvar, para não ser clicado por engano.
     return `
       <div class="selector-editor-actions">
         <button class="generate-button compact-button selector-editor-save" type="button" disabled>Salvar alterações</button>
-        <button class="copy-all-button selector-editor-discard" type="button" title="Excluir este mapeamento">Descartar</button>
         <button class="copy-all-button selector-editor-copy-json" type="button">Copiar JSON</button>
       </div>
       <label class="selector-editor-name-field">
@@ -83,7 +83,11 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
       </label>
       <div class="selector-editor-fields">${rows}</div>
       <p class="selector-editor-error" role="alert"></p>
-      <p class="selector-editor-feedback" aria-live="polite"></p>`;
+      <p class="selector-editor-feedback" aria-live="polite"></p>
+      <div class="selector-editor-footer">
+        <span class="selector-editor-hint">Salvar fica desativado até haver alteração.</span>
+        <button class="selector-editor-discard danger-link" type="button" title="Excluir este mapeamento">Excluir mapeamento</button>
+      </div>`;
   }
 
   function render() {
@@ -151,7 +155,7 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     if (button) button.disabled = !isDirty(article);
   }
 
-  // Descartar exclui o mapeamento inteiro (com confirmação, como o botão Excluir).
+  // Excluir mapeamento apaga o mapeamento inteiro (com confirmação, como o botão Excluir).
   function remove(article) {
     const { baseUrl, profileId } = article.dataset;
     const profile = findProfile(baseUrl, profileId);

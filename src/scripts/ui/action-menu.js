@@ -1,0 +1,75 @@
+// Menu de ações aberto por um botão (⋯): abre e fecha pelo botão, fecha com Escape,
+// com clique fora ou depois de escolher um item, e navega pelos itens com as setas.
+export function initActionMenu(button, menu) {
+  if (!button || !menu) return { open() {}, close() {} };
+
+  const visibleItems = () => [...menu.querySelectorAll('[role="menuitem"]')]
+    .filter((item) => !item.hidden && !item.disabled);
+
+  function onDocumentClick(event) {
+    if (button.contains(event.target) || menu.contains(event.target)) return;
+    close();
+  }
+
+  function open() {
+    menu.hidden = false;
+    button.setAttribute("aria-expanded", "true");
+    document.addEventListener("click", onDocumentClick, true);
+    const [first] = visibleItems();
+    if (first) first.focus();
+  }
+
+  function close({ restoreFocus = false } = {}) {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    button.setAttribute("aria-expanded", "false");
+    document.removeEventListener("click", onDocumentClick, true);
+    if (restoreFocus) button.focus();
+  }
+
+  button.addEventListener("click", () => {
+    if (menu.hidden) open();
+    else close();
+  });
+
+  // O listener do item (registrado pelo módulo dono da ação) roda antes deste, na fase de bolha.
+  menu.addEventListener("click", (event) => {
+    if (event.target.closest('[role="menuitem"]')) close();
+  });
+
+  menu.addEventListener("keydown", (event) => {
+    const items = visibleItems();
+    const index = items.indexOf(document.activeElement);
+    if (event.key === "Escape") {
+      event.preventDefault();
+      close({ restoreFocus: true });
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!items.length) return;
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      items[(index + step + items.length) % items.length].focus();
+    } else if (event.key === "Tab") {
+      close();
+    }
+  });
+
+  return { open, close };
+}
+
+// Painel "Opções de preenchimento", aberto pelo item do menu Mais.
+export function initFillOptionsPanel({ openButton, closeButton, panel, returnFocusTo }) {
+  if (!panel) return;
+  if (openButton) {
+    openButton.addEventListener("click", () => {
+      panel.hidden = false;
+      const firstControl = panel.querySelector("select, input, textarea, summary");
+      if (firstControl) firstControl.focus();
+    });
+  }
+  if (closeButton) {
+    closeButton.addEventListener("click", () => {
+      panel.hidden = true;
+      if (returnFocusTo) returnFocusTo.focus();
+    });
+  }
+}

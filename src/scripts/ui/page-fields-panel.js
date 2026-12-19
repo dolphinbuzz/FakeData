@@ -36,6 +36,7 @@ export function initPageFieldsPanel({
   const {
     pageFieldsElement,
     pageFieldsStatus,
+    pageFieldsCount,
     emptyStateElement,
     emptyStateTitle,
     emptyStateSubtitle,
@@ -188,15 +189,24 @@ export function initPageFieldsPanel({
       const options = getTypeOptionsMarkup(field);
       const selectedType = MAPPING_TYPES.find(([value]) => value === field.dataType);
       const typeLabel = selectedType ? selectedType[1] : field.dataType;
+      const marked = state.markedSelectors.has(field.selector);
+      const hasWarning = field.selector && (field.selectorStatus !== "stable" || field.selectorSuggestion);
+      const warningText = field.selectorSuggestion || "Este campo possui um problema no mapeamento.";
+      const warningLabel = field.selectorStatus === "template" ? "Seletor do template" : "Seletor frágil";
       return `
-        <div class="page-field" data-index="${index}">
+        <div class="page-field${marked ? " is-marked" : ""}" data-index="${index}">
           <div class="page-field-heading">
             <span class="page-field-label" title="${escapeHtml(field.label)}">${escapeHtml(field.label)}</span>
             <input class="page-field-label-editor" type="text" aria-label="Nome do campo mapeado" value="${escapeHtml(field.label)}" hidden>
-            <button type="button" class="page-field-edit-label" title="Editar nome do campo" aria-label="Editar nome do campo">✎</button>
-            ${field.selector && (field.selectorStatus !== "stable" || field.selectorSuggestion) ? `<span class="field-warning" title="${escapeHtml(field.selectorSuggestion || "Este campo possui um problema no mapeamento.")}" aria-label="${escapeHtml(field.selectorSuggestion || "Este campo possui um problema no mapeamento.")}">!</span>` : ""}
-            ${field.required ? `<span class="field-required" title="Campo obrigatório">obrigatório</span>` : ""}
-            <span class="muted">${escapeHtml(field.inputType || field.tagName)}</span>
+            <button type="button" class="page-field-edit-label" title="Editar nome do campo" aria-label="Editar nome do campo">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"></path></svg>
+            </button>
+            <span class="muted page-field-kind">${escapeHtml(field.inputType || field.tagName)}</span>
+          </div>
+          <div class="page-field-chips">
+            <span class="field-chip chip-marked" ${marked ? "" : "hidden"}>Marcado na página</span>
+            ${hasWarning ? `<span class="field-chip chip-warning field-warning" title="${escapeHtml(warningText)}" aria-label="${escapeHtml(`${warningLabel}: ${warningText}`)}">${warningLabel}</span>` : ""}
+            ${field.required ? `<span class="field-chip chip-required field-required" title="Campo obrigatório">obrigatório</span>` : ""}
           </div>
           <div class="page-field-type-control">
             <button type="button" class="page-field-type" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="page-field-type-options-${index}" aria-label="Tipo para ${escapeHtml(field.label)}" value="${escapeHtml(field.dataType)}">
@@ -209,18 +219,27 @@ export function initPageFieldsPanel({
               <p class="page-field-type-no-results" role="status" hidden>Nenhum tipo corresponde à busca</p>
             </div>
           </div>
-          <input class="page-field-selector" type="text" aria-label="Seletor para ${escapeHtml(field.label)}" value="${escapeHtml(field.selector)}">
-          <label class="page-field-fixed"><input class="page-field-fixed-toggle" type="checkbox" ${field.fixed ? "checked" : ""}> Fixar valor</label>
-          <input class="page-field-fixed-value" type="text" aria-label="Valor para ${escapeHtml(field.label)}" placeholder="Valor" value="${escapeHtml((field.fixed ? field.fixedValue : field.value) || "")}" ${field.fixed ? "" : "disabled"}>
+          <input class="page-field-selector" type="text" aria-label="Seletor para ${escapeHtml(field.label)}" value="${escapeHtml(field.selector)}" spellcheck="false">
+          <div class="page-field-value-row">
+            <input class="page-field-fixed-value" type="text" aria-label="Valor para ${escapeHtml(field.label)}" placeholder="Gerado ao preencher" value="${escapeHtml((field.fixed ? field.fixedValue : field.value) || "")}" ${field.fixed ? "" : "disabled"}>
+            <label class="page-field-fixed" title="Usar sempre este valor em vez de gerar um novo"><input class="page-field-fixed-toggle" type="checkbox" ${field.fixed ? "checked" : ""}> Fixar</label>
+            <button type="button" data-action="fill" class="page-field-fill" title="Preencher este campo na página com o dado gerado ou o valor fixado" aria-label="Preencher ${escapeHtml(field.label)}">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>
+              <span>Preencher</span>
+            </button>
+          </div>
           <div class="page-field-actions">
-            <button type="button" data-action="highlight">${state.markedSelectors.has(field.selector) ? "Desmarcar" : "Marcar"}</button>
-            <button type="button" data-action="locate" title="Localizar campo na página" aria-label="Localizar ${escapeHtml(field.label)}">⌖</button>
-            <button type="button" data-action="target" title="Capturar o próximo clique na página" aria-label="Capturar seletor do próximo clique">🎯</button>
-            <button type="button" data-action="fill" class="page-field-fill" title="Preencher campo com dado gerado ou valor fixado" aria-label="Preencher ${escapeHtml(field.label)}">
-              <svg class="page-field-fill-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M8 4h8v3H8zM6 7h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"></path>
-                <path d="M8 13h8M13 10l3 3-3 3"></path>
-              </svg>
+            <button type="button" data-action="highlight" title="Destacar o campo na página">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l4-1 10-10-3-3L6 15zM14 7l3 3"></path></svg>
+              <span>${marked ? "Desmarcar" : "Marcar"}</span>
+            </button>
+            <button type="button" data-action="locate" title="Rolar a página até o campo" aria-label="Localizar ${escapeHtml(field.label)}">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"></circle><path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path></svg>
+              <span>Localizar</span>
+            </button>
+            <button type="button" data-action="target" title="Clicar num elemento da página para usar o seletor dele" aria-label="Capturar seletor do próximo clique">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8-6 2-2 6z"></path></svg>
+              <span>Capturar</span>
             </button>
           </div>
         </div>
@@ -229,6 +248,16 @@ export function initPageFieldsPanel({
 
     syncPageFieldControls();
     renderEmptyState();
+    renderFieldCount();
+  }
+
+  // Contagem na barra de ferramentas da lista ("5 campos").
+  function renderFieldCount() {
+    if (!pageFieldsCount) return;
+    const total = state.pageFields.length;
+    pageFieldsCount.innerHTML = total
+      ? `<b>${total} ${total === 1 ? "campo" : "campos"}</b>`
+      : "Nenhum campo";
   }
 
   // A7: os eventos da lista são tratados por delegação no container `#page-fields`,
@@ -288,7 +317,12 @@ export function initPageFieldsPanel({
       const field = state.pageFields[Number(row.dataset.index)];
       const button = row.querySelector('[data-action="highlight"]');
       if (!field || !button) return;
-      button.textContent = state.markedSelectors.has(field.selector) ? "Desmarcar" : "Marcar";
+      const marked = state.markedSelectors.has(field.selector);
+      const label = button.querySelector("span") || button;
+      label.textContent = marked ? "Desmarcar" : "Marcar";
+      row.classList.toggle("is-marked", marked);
+      const chip = row.querySelector(".chip-marked");
+      if (chip) chip.hidden = !marked;
     });
   }
 
@@ -511,7 +545,9 @@ export function initPageFieldsPanel({
   function updateMarkAllButton() {
     if (!markAllButton) return;
     const allMarked = state.pageFields.length > 0 && state.pageFields.every((field) => state.markedSelectors.has(field.selector));
-    markAllButton.textContent = allMarked ? "Desmarcar todos" : "Marcar todos";
+    // No menu Mais o botão tem o rótulo num <span> e o atalho num <kbd>: troca só o rótulo.
+    const label = markAllButton.querySelector("span") || markAllButton;
+    label.textContent = allMarked ? "Desmarcar todos" : "Marcar todos";
   }
 
   function toggleMarkAllFields() {
