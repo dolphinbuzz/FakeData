@@ -2,7 +2,7 @@ import { createGeneratorData, generateMappedValue as generateMappedValuePure, pa
 import { DDDS, ESTADOS } from "../data/estados.js";
 import { escapeHtml } from "../domain/html-utils.js";
 import { parseBatchSize, serializeRecordsAsCsv, serializeRecordsAsJson, serializeRecordsAsSql, serializeRecordsAsXml } from "../domain/batch-export.js";
-import { formatHistoryLabel, getHistoryEntry, pushHistory } from "../domain/generation-history.js";
+import { formatHistoryLabel, getHistoryEntry, pushHistory, removeHistoryEntry } from "../domain/generation-history.js";
 import { withSeed } from "../domain/random-source.js";
 import { resolveFieldValue } from "../domain/field-value.js";
 import { resolveVehicleContext } from "../domain/vehicle-context.js";
@@ -27,6 +27,7 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     downloadMenuButton,
     generationHistory,
     restoreHistoryButton,
+    deleteHistoryButton,
     personOptions,
     companyOptions,
     openVehicleCatalogButton,
@@ -123,6 +124,7 @@ export function initGeneratorPanel({ state, refs, copyText }) {
   if (exportSqlButton) exportSqlButton.addEventListener("click", () => downloadBatch("sql"));
   if (exportXmlButton) exportXmlButton.addEventListener("click", () => downloadBatch("xml"));
   if (restoreHistoryButton) restoreHistoryButton.addEventListener("click", restoreHistory);
+  if (deleteHistoryButton) deleteHistoryButton.addEventListener("click", deleteHistoryEntry);
   renderHistory();
 
   function renderHistory() {
@@ -132,6 +134,18 @@ export function initGeneratorPanel({ state, refs, copyText }) {
       ...history.map((entry) =>
         `<option value="${escapeHtml(entry.id)}">${escapeHtml(formatHistoryLabel(entry))}</option>`)
     ].join("");
+  }
+
+  // Tira a geração selecionada do histórico; o resultado exibido na tela continua como está.
+  function deleteHistoryEntry() {
+    const entry = getHistoryEntry(history, generationHistory ? generationHistory.value : "");
+    if (!entry) {
+      if (batchStatus) batchStatus.textContent = "Selecione uma geração do histórico para excluir.";
+      return;
+    }
+    history = removeHistoryEntry(history, entry.id);
+    renderHistory();
+    if (batchStatus) batchStatus.textContent = "Geração excluída do histórico.";
   }
 
   function restoreHistory() {

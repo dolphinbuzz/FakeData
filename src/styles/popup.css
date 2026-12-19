@@ -2991,3 +2991,25 @@ h1 {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
+
+/* Excluir do histórico: ícone de lixeira na cor de "excluir". */
+.history-delete-button {
+  flex: none;
+  color: var(--danger);
+}
+
+.history-delete-button svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.history-delete-button:hover,
+.history-delete-button:focus-visible {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}

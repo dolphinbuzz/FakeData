@@ -72,6 +72,7 @@ const generatorPanel = initGeneratorPanel({
     downloadMenuButton: document.querySelector("#download-menu-button"),
     generationHistory: document.querySelector("#generation-history"),
     restoreHistoryButton: document.querySelector("#restore-history-button"),
+    deleteHistoryButton: document.querySelector("#delete-history-button"),
     personOptions: document.querySelector("#person-options"),
     companyOptions: document.querySelector("#company-options"),
     openVehicleCatalogButton,

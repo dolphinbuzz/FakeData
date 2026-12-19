@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   formatHistoryLabel,
   getHistoryEntry,
-  pushHistory
+  pushHistory,
+  removeHistoryEntry
 } from "../src/scripts/domain/generation-history.js";
 
 describe("histórico de geração", () => {
@@ -60,5 +61,18 @@ describe("histórico de geração", () => {
     expect(getHistoryEntry(historico, "inexistente")).toBeNull();
     expect(formatHistoryLabel(historico[0])).toContain("Pessoa gerada (2 registros)");
     expect(formatHistoryLabel(null)).toBe("");
+  });
+
+  it("remove só a geração pedida, sem alterar a lista original", () => {
+    let historico = [];
+    historico = pushHistory(historico, { id: "a", records: [{ Nome: "Ana" }] });
+    historico = pushHistory(historico, { id: "b", records: [{ Nome: "Bia" }] });
+
+    const restante = removeHistoryEntry(historico, "a");
+
+    expect(restante.map((entry) => entry.id)).toEqual(["b"]);
+    expect(historico.map((entry) => entry.id)).toEqual(["b", "a"]);
+    expect(removeHistoryEntry(historico, "inexistente").map((entry) => entry.id)).toEqual(["b", "a"]);
+    expect(removeHistoryEntry(null, "a")).toEqual([]);
   });
 });

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Localizar não destacava campos de páginas que zeram o contorno com `outline: none !important` (ex.: First Name em demo.automationtesting.in)
+- Clicar em Localizar duas vezes seguidas deixava o campo marcado para sempre; agora cada clique reinicia o tempo
+- A etiqueta "Preenchido" não aparecia nos campos depois de Preencher ou Preencher todos
+- O menu Mais ações não tinha Aplicar template, Preenchimento condicional e Atalhos de teclado; menus e Selector Edition sem ícones
+- Não era possível excluir gerações do histórico em Gerar dados; agora há o botão Excluir ao lado de Restaurar
+
 ### Changed
 - Aba Mapear campos reorganizada: Página e Mapeamento num cartão compacto, com Renomear, Exportar, Importar e Excluir num menu ⋯; barra da lista com a contagem de campos, Escanear, + Campo e um menu ⋯ com as ações raras (Marcar todos, Remapear todos, Desfazer preenchimento, Copiar JSON dos seletores, Opções de preenchimento); Limpar, Salvar e Preencher todos numa barra fixa no rodapé, sempre visível ao rolar a lista
 - Identidade visual "Ficha" em toda a extensão (popup, painel, aba, modais e página de privacidade): caneta azul para a ação principal, marca-texto amarelo para campo marcado, vermelho só para excluir e erros, fontes Atkinson Hyperlegible e JetBrains Mono empacotadas (sem rede), cabeçalho compacto, abas sublinhadas, subabas e tipos de dado em controle segmentado e ícones SVG no lugar de emojis

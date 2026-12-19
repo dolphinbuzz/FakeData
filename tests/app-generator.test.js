@@ -315,6 +315,40 @@ describe("popup app - gerador de dados", () => {
     expect(getResultFieldValues()).not.toEqual(segundaGeracao);
   });
 
+  it("exclui do histórico a geração selecionada", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    click("#generate-button");
+    const select = document.querySelector("#generation-history");
+    const ids = [...select.options].slice(1).map((option) => option.value);
+    const total = ids.length;
+    expect(select.options[0].textContent).toBe(`Histórico (${total})`);
+
+    select.value = ids[0];
+    click("#delete-history-button");
+
+    const restantes = [...select.options].slice(1).map((option) => option.value);
+    expect(restantes).toEqual(ids.slice(1));
+    expect(select.options[0].textContent).toBe(`Histórico (${total - 1})`);
+    expect(document.querySelector("#batch-status").textContent).toBe("Geração excluída do histórico.");
+
+    // Excluída, não pode mais ser restaurada.
+    select.value = ids[0];
+    click("#restore-history-button");
+    expect(document.querySelector("#batch-status").textContent).toBe("Selecione uma geração do histórico.");
+  });
+
+  it("pede para selecionar uma geração antes de excluir", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    const select = document.querySelector("#generation-history");
+    const antes = select.options.length;
+    select.value = "";
+    click("#delete-history-button");
+    expect(select.options.length).toBe(antes);
+    expect(document.querySelector("#batch-status").textContent).toBe("Selecione uma geração do histórico para excluir.");
+  });
+
   it("gera um lote e copia todos os registros como JSON", async () => {
     click("#generator-tab");
     document.querySelector("#batch-size").value = "3";
