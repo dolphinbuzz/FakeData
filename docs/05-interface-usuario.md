@@ -97,7 +97,9 @@ chrome.windows.getCurrent((win) => {
 - Ações (menu ⋯ do mapeamento): Renomear (modal), Exportar, Importar, Excluir (confirmação)
 
 ## Temas
-- **Light/Dark**: Toggle ☀/☾ no header
+- **Identidade "Ficha"** (ADR 009): caneta azul `--accent` (ação principal), marca-texto `--mark` (campo marcado), carimbo `--danger` (excluir, erro, seletor frágil), visto `--success` (preenchido)
+- **Fontes**: Atkinson Hyperlegible (`--font-ui`) e JetBrains Mono (`--font-code`, só em código), em `src/fonts/` com licença OFL
+- **Light/Dark**: botão com ícone SVG de sol/lua no header
 - Persistência: `localStorage.fakedata-theme`
 - CSS Custom Properties: `--fg`, `--bg`, `--accent`, `--border`, `--muted`
 - Aplicado no `documentElement.dataset.theme`

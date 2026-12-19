@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Aba Mapear campos reorganizada: Página e Mapeamento num cartão compacto, com Renomear, Exportar, Importar e Excluir num menu ⋯; barra da lista com a contagem de campos, Escanear, + Campo e um menu ⋯ com as ações raras (Marcar todos, Remapear todos, Desfazer preenchimento, Copiar JSON dos seletores, Opções de preenchimento); Limpar, Salvar e Preencher todos numa barra fixa no rodapé, sempre visível ao rolar a lista
+- Identidade visual "Ficha" em toda a extensão (popup, painel, aba, modais e página de privacidade): caneta azul para a ação principal, marca-texto amarelo para campo marcado, vermelho só para excluir e erros, fontes Atkinson Hyperlegible e JetBrains Mono empacotadas (sem rede), cabeçalho compacto, abas sublinhadas, subabas e tipos de dado em controle segmentado e ícones SVG no lugar de emojis
 - Subabas renomeadas: Automático → Campos e Playground → Testar seletor
 - Cartões de campo sem botões só de ícone (Marcar, Localizar, Capturar e Preencher com texto), Preencher ao lado do valor e etiquetas de estado (Marcado na página, Seletor frágil)
 - Selector Edition: Descartar vira Excluir mapeamento e vai para o rodapé do cartão aberto, longe do Salvar
