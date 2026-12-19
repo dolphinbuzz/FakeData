@@ -93,7 +93,6 @@
                 <div id="more-actions-menu" class="action-menu" role="menu" aria-label="Mais ações" hidden>
                   <button id="mark-all-button" class="action-menu-item" type="button" role="menuitem" title="Destacar todos os campos na página (Alt+Shift+M)" aria-label="Marcar todos. Atalho: Alt+Shift+M"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5-8 8H6v-5z"></path><path d="M4 21h9"></path></svg><span>Marcar todos</span><kbd>Alt+Shift+M</kbd></button>
                   <button id="remap-all-button" class="action-menu-item" type="button" role="menuitem" title="Gerar de novo o seletor de todos os campos"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"></path></svg><span>Remapear todos</span></button>
-                  <button id="apply-template-menu-button" class="action-menu-item" type="button" role="menuitem" aria-controls="fill-options-panel"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"></rect><path d="M4 9h16M9 9v11"></path></svg><span>Aplicar template de formulário…</span></button>
                   <button id="undo-fill-button" class="action-menu-item" type="button" role="menuitem" title="Desfazer o último preenchimento"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10a6 6 0 0 1 0 12h-3"></path></svg><span>Desfazer preenchimento</span></button>
                   <button id="copy-audit-button" class="action-menu-item" type="button" role="menuitem" title="Copiar { nome do campo: seletor } de todo o mapeamento"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4c-3 0-3 2-3 4s-1 4-3 4c2 0 3 2 3 4s0 4 3 4M15 4c3 0 3 2 3 4s1 4 3 4c-2 0-3 2-3 4s0 4-3 4"></path></svg><span>Copiar JSON dos seletores</span></button>
                   <button id="fill-options-button" class="action-menu-item" type="button" role="menuitem" aria-controls="fill-options-panel"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"></path></svg><span>Opções de preenchimento…</span></button>
@@ -108,13 +107,6 @@
               <button id="close-fill-options-button" class="icon-button" type="button" aria-label="Fechar opções de preenchimento">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
               </button>
-            </div>
-            <div class="template-controls">
-              <label class="mapping-context-label" for="form-template-select">Template de formulário</label>
-              <div class="mapping-context-controls">
-                <select id="form-template-select" aria-label="Selecionar template de formulário"></select>
-                <button id="apply-template-button" class="copy-all-button" type="button">Aplicar</button>
-              </div>
             </div>
             <div class="fill-options-row">
               <label class="fill-delay-label" title="Intervalo entre preenchimentos para evitar race conditions">

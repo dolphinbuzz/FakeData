@@ -19,8 +19,6 @@ import { state } from "./state/app-store.js";
 const openVehicleCatalogButton = document.querySelector("#open-vehicle-catalog-button");
 const scanFieldsButton = document.querySelector("#scan-fields-button");
 const addSelectorButton = document.querySelector("#add-selector-button");
-const formTemplateSelect = document.querySelector("#form-template-select");
-const applyTemplateButton = document.querySelector("#apply-template-button");
 const markAllButton = document.querySelector("#mark-all-button");
 const saveMappingsButton = document.querySelector("#save-mappings-button");
 const fillAllButton = document.querySelector("#fill-all-button");
@@ -218,8 +216,6 @@ pageFieldsPanel = initPageFieldsPanel({
     scanFieldsButton,
     emptyStateScanButton,
     addSelectorButton,
-    formTemplateSelect,
-    applyTemplateButton,
     markAllButton,
     saveMappingsButton,
     fillAllButton,
@@ -258,7 +254,6 @@ initFillOptionsPanel({
   panel: document.querySelector("#fill-options-panel"),
   returnFocusTo: document.querySelector("#more-actions-button"),
   shortcuts: [
-    { button: document.querySelector("#apply-template-menu-button"), target: formTemplateSelect },
     { button: document.querySelector("#shortcuts-menu-button"), target: document.querySelector("#shortcut-help") }
   ]
 });

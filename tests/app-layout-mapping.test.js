@@ -93,9 +93,14 @@ describe("popup app - organização da aba Mapear campos", () => {
     expect($("#fill-options-panel").hidden).toBe(false);
     expect($("#more-actions-menu").hidden).toBe(true);
     expect($("#fill-options-panel").contains(document.activeElement)).toBe(true);
-    // Intervalo, botões flutuantes e template ficam no painel.
-    for (const id of ["#fill-delay", "#floating-controls-toggle", "#form-template-select"]) {
+    // Intervalo e botões flutuantes ficam no painel.
+    for (const id of ["#fill-delay", "#floating-controls-toggle"]) {
       expect($("#fill-options-panel").contains($(id))).toBe(true);
+    }
+    // Os templates de formulário foram removidos: nada deles resta no popup.
+    expect(document.body.textContent).not.toMatch(/template/i);
+    for (const id of ["#form-template-select", "#apply-template-button", "#apply-template-menu-button"]) {
+      expect($(id)).toBeNull();
     }
 
     click("#close-fill-options-button");
@@ -109,7 +114,6 @@ describe("popup app - organização da aba Mapear campos", () => {
     expect(items.map((item) => item.querySelector("span").textContent.trim())).toEqual([
       "Marcar todos",
       "Remapear todos",
-      "Aplicar template de formulário…",
       "Desfazer preenchimento",
       "Copiar JSON dos seletores",
       "Opções de preenchimento…",
@@ -121,7 +125,6 @@ describe("popup app - organização da aba Mapear campos", () => {
   });
 
   it.each([
-    ["#apply-template-menu-button", "#form-template-select"],
     ["#shortcuts-menu-button", "#shortcut-help"]
   ])("%s abre as opções de preenchimento já em %s", async (itemId, targetId) => {
     await setup();

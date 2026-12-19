@@ -828,13 +828,6 @@ h2 {
   margin-top: 12px;
 }
 
-.template-controls {
-  display: grid;
-  gap: 6px;
-  grid-template-columns: minmax(0, 1fr);
-  margin: 12px 0;
-}
-
 .fill-delay-label {
   display: inline-flex;
   align-items: center;
@@ -1561,8 +1554,7 @@ footer {
   font-weight: 700;
 }
 
-.mapping-context select,
-.template-controls select {
+.mapping-context select {
   width: 100%;
   min-width: 0;
   padding: 7px 8px;
@@ -1743,10 +1735,6 @@ footer {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 14px;
-}
-
-.fill-options-panel .template-controls {
-  margin: 6px 0 0;
 }
 
 .fill-options-panel .shortcut-help {

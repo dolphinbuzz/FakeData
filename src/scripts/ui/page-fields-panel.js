@@ -3,7 +3,6 @@
 import { MAPPING_TYPES } from "../data/mapping-types.js";
 import { createTypeMenu, getTypeOptionsMarkup } from "./type-menu.js";
 import { createProfilesTransfer } from "./profiles-transfer.js";
-import { buildTemplateFields, FORM_TEMPLATES } from "../data/form-templates.js";
 import { ACTIONS } from "../messages.js";
 import { escapeHtml } from "../domain/html-utils.js";
 import { mergeScannedFields } from "../domain/field-merge.js";
@@ -42,8 +41,6 @@ export function initPageFieldsPanel({
     scanFieldsButton,
     emptyStateScanButton,
     addSelectorButton,
-    formTemplateSelect,
-    applyTemplateButton,
     markAllButton,
     saveMappingsButton,
     fillAllButton,
@@ -201,7 +198,8 @@ export function initPageFieldsPanel({
       const marked = state.markedSelectors.has(field.selector);
       const hasWarning = field.selector && (field.selectorStatus !== "stable" || field.selectorSuggestion);
       const warningText = field.selectorSuggestion || "Este campo possui um problema no mapeamento.";
-      const warningLabel = field.selectorStatus === "template" ? "Seletor do template" : "Seletor frágil";
+      // Mapeamentos antigos podem ter selectorStatus "template" (funcionalidade removida): caem em "Seletor frágil".
+      const warningLabel = "Seletor frágil";
       return `
         <div class="page-field${marked ? " is-marked" : ""}${field.filled ? " is-filled" : ""}" data-index="${index}">
           <div class="page-field-heading">
@@ -507,35 +505,6 @@ export function initPageFieldsPanel({
       })),
       visible: state.floatingControlsVisible
     }, () => {});
-  }
-
-  if (formTemplateSelect) {
-    formTemplateSelect.innerHTML = FORM_TEMPLATES
-      .map((template) => `<option value="${escapeHtml(template.id)}">${escapeHtml(template.label)}</option>`)
-      .join("");
-  }
-
-  if (applyTemplateButton) {
-    applyTemplateButton.addEventListener("click", () => {
-      const templateId = formTemplateSelect ? formTemplateSelect.value : "";
-      let fields;
-      try {
-        fields = buildTemplateFields(templateId);
-      } catch {
-        setStatus("Selecione um template válido.");
-        return;
-      }
-      const existentes = new Set(state.pageFields.map((field) => `${field.label}::${field.dataType}`));
-      const novos = fields.filter((field) => !existentes.has(`${field.label}::${field.dataType}`));
-      state.pageFields = state.pageFields.concat(novos);
-      renderPageFields();
-      updateMarkAllButton();
-      if (pageFieldsStatus) {
-        pageFieldsStatus.textContent = novos.length
-          ? `Template aplicado: ${novos.length} campo(s) adicionado(s). Informe os seletores reais.`
-          : "Todos os campos do template já estão mapeados.";
-      }
-    });
   }
 
   function addNewSelector() {
