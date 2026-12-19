@@ -257,28 +257,42 @@ describe("popup app - preenchimento", () => {
     expect(getLastSentMessage(chromeMock, ACTIONS.FILL_ALL).delay).toBe(150);
   });
 
-  it("aplica regras de preenchimento condicional antes de enviar", async () => {
+  it("Preencher todos envia o valor fixado e o gerado, mesmo com perfil antigo que tinha regras condicionais", async () => {
+    appUtils.cleanup();
+    chromeMock = createChromeMock({
+      scanFields: scannedFields,
+      profiles: [{
+        id: "profile-1",
+        name: "Cadastro antigo",
+        pageUrl: "https://sistema.example.test/cadastro",
+        // Chave de uma versão antiga: o preenchimento condicional foi removido e ela deve ser ignorada.
+        conditionalRules: [{ when: { field: "E-mail", operator: "notEmpty" }, then: [{ field: "CPF", value: "99999999999" }] }],
+        fields: [
+          { ...scannedFields[0], dataType: "email", fixed: true, fixedValue: "fixo@example.test" },
+          { ...scannedFields[1], dataType: "cpf", fixed: false, fixedValue: "" }
+        ],
+      }],
+    });
+    createPopupDOM();
+    appUtils = await loadApp(chromeMock);
+    expect(document.querySelector("#saved-mappings-select").value).toBe("profile-1");
+
     appUtils.clearSentMessages();
-    document.querySelector("#conditional-rules").value = JSON.stringify([
-      {
-        when: { field: "E-mail", operator: "notEmpty" },
-        then: [{ field: "CPF", value: "99999999999" }]
-      }
-    ]);
     click("#fill-all-button");
 
     const fillAllMessage = getLastSentMessage(chromeMock, ACTIONS.FILL_ALL);
-    const cpf = fillAllMessage.fields.find((field) => field.selector === "#cpf");
-    expect(cpf.value).toBe("99999999999");
+    expect(fillAllMessage.fields.map((field) => field.selector)).toEqual(["#email", "#cpf"]);
+    expect(fillAllMessage.fields[0].value).toBe("fixo@example.test");
+    expect(fillAllMessage.fields[1].value).toMatch(/^\d{3}\.\d{3}\.\d{3}-\d{2}$|^\d{11}$/);
+    expect(fillAllMessage.fields[1].value).not.toBe("99999999999");
+    expect(getPageFieldsStatus()).toBe("2 de 2 campo(s) preenchido(s).");
   });
 
-  it("recusa regras condicionais inválidas sem enviar preenchimento", async () => {
-    appUtils.clearSentMessages();
-    document.querySelector("#conditional-rules").value = "{ json inválido";
-    click("#fill-all-button");
-
-    expect(getLastSentMessage(chromeMock, ACTIONS.FILL_ALL)).toBeUndefined();
-    expect(getPageFieldsStatus()).toContain("JSON malformado");
+  it("não oferece preenchimento condicional na interface", () => {
+    expect(document.querySelector("#conditional-rules")).toBeNull();
+    expect(document.querySelector("#conditional-rules-menu-button")).toBeNull();
+    expect(document.querySelector("#more-actions-menu").textContent).not.toMatch(/condicional/i);
+    expect(document.querySelector("#fill-options-panel").textContent).not.toMatch(/condicional/i);
   });
 
   it("envia o desfazer do último preenchimento", async () => {

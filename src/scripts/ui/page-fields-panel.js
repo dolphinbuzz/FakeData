@@ -4,7 +4,6 @@ import { MAPPING_TYPES } from "../data/mapping-types.js";
 import { createTypeMenu, getTypeOptionsMarkup } from "./type-menu.js";
 import { createProfilesTransfer } from "./profiles-transfer.js";
 import { buildTemplateFields, FORM_TEMPLATES } from "../data/form-templates.js";
-import { applyConditionalRules, parseConditionalRules } from "../domain/conditional-fill.js";
 import { ACTIONS } from "../messages.js";
 import { escapeHtml } from "../domain/html-utils.js";
 import { mergeScannedFields } from "../domain/field-merge.js";
@@ -55,7 +54,6 @@ export function initPageFieldsPanel({
     copyAuditButton,
     fillDelay,
     undoFillButton,
-    conditionalRules,
     exportProfilesButton,
     importProfilesButton,
     importProfilesInput
@@ -681,18 +679,9 @@ export function initPageFieldsPanel({
     // P1: só campos fixados participam da escolha do veículo; os demais entram
     // com `value` vazio para não influenciar a coerência marca/modelo.
     const values = generateAllFieldValues(state.pageFields);
-    let resolved;
-    try {
-      const rules = parseConditionalRules(conditionalRules ? conditionalRules.value : "");
-      const base = state.pageFields.map((field, index) => ({ ...field, value: values[index] }));
-      resolved = rules.length ? applyConditionalRules(base, rules) : base;
-    } catch (error) {
-      setStatus(error.message);
-      return;
-    }
-    const fields = resolved.map((field) => ({
+    const fields = state.pageFields.map((field, index) => ({
       selector: field.selector,
-      value: field.value
+      value: values[index]
     }));
     sendToPage({ action: ACTIONS.FILL_ALL, fields, delay: parseFillDelay() }, (response, error) => {
       if (!error && response) {
