@@ -103,6 +103,39 @@ describe("popup app - organização da aba Mapear campos", () => {
     expect(document.activeElement).toBe($("#more-actions-button"));
   });
 
+  it("lista no menu ⋯ as opções da proposta, todas com ícone", async () => {
+    await setup();
+    const items = [...$("#more-actions-menu").querySelectorAll('[role="menuitem"]')];
+    expect(items.map((item) => item.querySelector("span").textContent.trim())).toEqual([
+      "Marcar todos",
+      "Remapear todos",
+      "Aplicar template de formulário…",
+      "Preenchimento condicional (JSON)…",
+      "Desfazer preenchimento",
+      "Copiar JSON dos seletores",
+      "Opções de preenchimento…",
+      "Atalhos de teclado"
+    ]);
+    expect(items.every((item) => item.querySelector("svg"))).toBe(true);
+    const mappingItems = [...$("#mapping-options-menu").querySelectorAll('[role="menuitem"]')];
+    expect(mappingItems.every((item) => item.querySelector("svg"))).toBe(true);
+  });
+
+  it.each([
+    ["#apply-template-menu-button", "#form-template-select"],
+    ["#conditional-rules-menu-button", "#conditional-rules"],
+    ["#shortcuts-menu-button", "#shortcut-help"]
+  ])("%s abre as opções de preenchimento já em %s", async (itemId, targetId) => {
+    await setup();
+    click("#more-actions-button");
+    click(itemId);
+    expect($("#fill-options-panel").hidden).toBe(false);
+    expect($("#more-actions-menu").hidden).toBe(true);
+    expect(document.activeElement).toBe($(targetId));
+    // As regras condicionais ficam num bloco recolhível: ele precisa abrir.
+    if (targetId === "#conditional-rules") expect($(".conditional-rules").open).toBe(true);
+  });
+
   it("mostra quantos campos a página tem na barra da lista", async () => {
     await setup();
     await nextTick();

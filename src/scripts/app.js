@@ -257,7 +257,12 @@ initFillOptionsPanel({
   openButton: document.querySelector("#fill-options-button"),
   closeButton: document.querySelector("#close-fill-options-button"),
   panel: document.querySelector("#fill-options-panel"),
-  returnFocusTo: document.querySelector("#more-actions-button")
+  returnFocusTo: document.querySelector("#more-actions-button"),
+  shortcuts: [
+    { button: document.querySelector("#apply-template-menu-button"), target: formTemplateSelect },
+    { button: document.querySelector("#conditional-rules-menu-button"), target: document.querySelector("#conditional-rules") },
+    { button: document.querySelector("#shortcuts-menu-button"), target: document.querySelector("#shortcut-help") }
+  ]
 });
 
 vehicleCatalogPanel.load();

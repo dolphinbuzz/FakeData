@@ -2916,3 +2916,78 @@ h1 {
 .page-field.is-filled:not(.is-marked) {
   border-color: color-mix(in srgb, var(--success) 40%, var(--border));
 }
+
+/* Ícones dos itens de menu e dos botões do Selector Edition (proposta "Ficha"). */
+.menu-icon,
+.button-icon,
+.selector-editor-chevron {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.menu-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+}
+
+.action-menu-item {
+  justify-content: flex-start;
+  gap: 9px;
+}
+
+.action-menu-item kbd {
+  margin-left: auto;
+}
+
+.danger-item .menu-icon {
+  color: var(--danger);
+}
+
+.button-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.selector-editor-actions button,
+.selector-editor-mark,
+.selector-editor-discard {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.selector-editor-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.selector-editor-chevron {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+  transition: transform .15s ease;
+}
+
+.selector-editor-profile.is-open .selector-editor-chevron {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .selector-editor-chevron {
+    transition: none;
+  }
+}
+
+/* O atalho do menu ⋯ leva o foco até a ajuda de atalhos. */
+.shortcut-help:focus-visible {
+  border-radius: 6px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}

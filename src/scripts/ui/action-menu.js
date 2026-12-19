@@ -57,15 +57,23 @@ export function initActionMenu(button, menu) {
 }
 
 // Painel "Opções de preenchimento", aberto pelo item do menu Mais.
-export function initFillOptionsPanel({ openButton, closeButton, panel, returnFocusTo }) {
+export function initFillOptionsPanel({ openButton, closeButton, panel, returnFocusTo, shortcuts = [] }) {
   if (!panel) return;
-  if (openButton) {
-    openButton.addEventListener("click", () => {
-      panel.hidden = false;
-      const firstControl = panel.querySelector("select, input, textarea, summary");
-      if (firstControl) firstControl.focus();
-    });
+  // Abre o painel e leva o foco ao controle pedido (abrindo o bloco recolhível que o contém).
+  function openAt(target) {
+    panel.hidden = false;
+    const details = target && target.closest("details");
+    if (details) details.open = true;
+    const focusTarget = target || panel.querySelector("select, input, textarea, summary");
+    if (!focusTarget) return;
+    focusTarget.focus();
+    if (target && typeof target.scrollIntoView === "function") target.scrollIntoView({ block: "nearest" });
   }
+  if (openButton) openButton.addEventListener("click", () => openAt(null));
+  // Itens do menu ⋯ que vão direto a uma parte do painel (template, regras, atalhos).
+  shortcuts.forEach(({ button, target }) => {
+    if (button && target) button.addEventListener("click", () => openAt(target));
+  });
   if (closeButton) {
     closeButton.addEventListener("click", () => {
       panel.hidden = true;

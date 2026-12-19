@@ -245,6 +245,13 @@ describe("popup app - Selector Edition", () => {
     const article = profileArticle("perfil-cadastro");
     expect([...article.querySelectorAll(".selector-editor-actions button")].map((b) => b.textContent))
       .toEqual(["Salvar alterações", "Copiar JSON"]);
+    // Como na proposta: todos os botões do cartão aberto têm ícone, e o cabeçalho tem a seta.
+    const iconButtons = [
+      ...article.querySelectorAll(".selector-editor-actions button, .selector-editor-mark, .selector-editor-discard")
+    ];
+    expect(iconButtons.length).toBeGreaterThan(3);
+    expect(iconButtons.every((button) => button.querySelector("svg"))).toBe(true);
+    expect(article.querySelector(".selector-editor-toggle svg.selector-editor-chevron")).not.toBeNull();
 
     // Edição não salva não entra: o JSON vem do perfil salvo.
     type('.selector-editor-field[data-index="0"] .selector-editor-selector', "#nao-salvo");
