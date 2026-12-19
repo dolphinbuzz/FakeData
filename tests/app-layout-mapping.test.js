@@ -129,4 +129,15 @@ describe("popup app - organização da aba Mapear campos", () => {
     // A barra vem depois da lista, para ficar presa no rodapé enquanto ela rola.
     expect($("#page-fields").compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  it("põe os créditos e o link de Privacidade dentro da barra, abaixo dos botões", async () => {
+    await setup();
+    const credits = $(".mapping-action-bar .bar-credits");
+    expect(credits).not.toBeNull();
+    expect(credits.textContent.replace(/\s+/g, " ").trim()).toBe("Feito para QAs Chrome & Edge Privacidade");
+    expect(credits.querySelector("a").getAttribute("href")).toBe("privacy.html");
+    expect($("#fill-all-button").compareDocumentPosition(credits) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // O rodapé solto continua existindo para as telas sem barra (Gerar dados, Testar seletor).
+    expect($(".app-footer a").getAttribute("href")).toBe("privacy.html");
+  });
 });

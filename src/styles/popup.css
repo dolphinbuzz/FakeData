@@ -2835,3 +2835,61 @@ h1 {
 .conditional-rules[open] > summary::before {
   transform: rotate(45deg) translate(-2px, -1px);
 }
+
+/* Créditos dentro da barra fixa da subaba Campos. Enquanto ela aparece, o rodapé
+   solto some e a barra fica sempre colada no fim da tela, sem subir no fim da rolagem. */
+.mapping-action-bar {
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+}
+
+.bar-credits {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.bar-credits a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.bar-credits a:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.app:has(#automatic-mapping-panel:not([hidden])):has(#mapping-panel:not([hidden])) {
+  padding-bottom: 0;
+}
+
+.app:has(#automatic-mapping-panel:not([hidden])):has(#mapping-panel:not([hidden])) > .app-footer {
+  display: none;
+}
+
+/* Com poucos campos, a barra desce até o fim da tela em vez de flutuar no meio. */
+#mapping-panel,
+#page-fields-section,
+#automatic-mapping-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+#automatic-mapping-panel > .mapping-action-bar {
+  margin-top: auto;
+}
+
+/* No painel lateral a página ocupa ao menos a altura da janela, como na aba. */
+:root[data-view="sidepanel"] .app {
+  min-height: 100vh;
+}
+
+#automatic-mapping-panel > #page-fields {
+  margin-bottom: 12px;
+}
