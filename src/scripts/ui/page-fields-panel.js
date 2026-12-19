@@ -116,7 +116,7 @@ export function initPageFieldsPanel({
         if (failedSelectors.has(field.selector)) return;
         field.value = "";
         field.fixedValue = "";
-        field.filled = false;
+        setFieldFilled(field, false, null);
         state.markedSelectors.delete(field.selector);
       });
       updateMarkAllButton();
@@ -174,6 +174,7 @@ export function initPageFieldsPanel({
             preserveCurrent
           });
           state.markedSelectors = new Set();
+          restoreFilledFields();
           updateMarkAllButton();
           renderPageFields();
           pageFieldsStatus.textContent = state.pageFields.length
@@ -181,6 +182,15 @@ export function initPageFieldsPanel({
             : "Nenhum campo editável encontrado nesta página.";
         });
       });
+    });
+  }
+
+  // A releitura cria os campos de novo: recupera etiqueta e valor dos que já foram preenchidos.
+  function restoreFilledFields() {
+    const filledOnPage = state.filledFields.get(filledKey());
+    state.pageFields.forEach((field) => {
+      field.filled = Boolean(filledOnPage && filledOnPage.has(field.selector));
+      if (field.filled && !field.fixed) field.value = filledOnPage.get(field.selector);
     });
   }
 
@@ -279,9 +289,20 @@ export function initPageFieldsPanel({
     return pageFieldsElement.querySelector(`.page-field[data-index="${index}"]`);
   }
 
+  function filledKey() {
+    return state.activeTab && state.activeTab.id ? `${state.activeTab.id}|${state.activePageUrl}` : "";
+  }
+
   // Etiqueta "Preenchido": só em memória (não vai para o perfil salvo).
   function setFieldFilled(field, filled, row = getPageFieldRow(field)) {
     field.filled = filled;
+    const key = filledKey();
+    if (key) {
+      if (!state.filledFields.has(key)) state.filledFields.set(key, new Map());
+      const filledOnPage = state.filledFields.get(key);
+      if (filled) filledOnPage.set(field.selector, field.value);
+      else filledOnPage.delete(field.selector);
+    }
     if (!row) return;
     row.classList.toggle("is-filled", filled);
     const chip = row.querySelector(".chip-filled");
@@ -766,6 +787,7 @@ export function initPageFieldsPanel({
     scanPageFields,
     renderPageFields,
     updateMarkAllButton,
-    updatePageFieldValueInput
+    updatePageFieldValueInput,
+    setFieldFilled
   };
 }

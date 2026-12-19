@@ -286,6 +286,8 @@ if (chrome.tabs && chrome.tabs.onActivated) {
 if (chrome.tabs && chrome.tabs.onUpdated) {
   chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
     if (!changeInfo || (!changeInfo.url && changeInfo.status !== "complete")) return;
+    // Página recarregada ou navegada: os campos voltam vazios, então as etiquetas "Preenchido" saem.
+    if (changeInfo.status === "complete") forgetFilledFields(tabId);
     const shouldScan = changeInfo.status === "complete" && state.selectedTabId === tabId;
     refreshMonitoredTabOptions(() => {
       if (shouldScan) pageFieldsPanel.scanPageFields();
@@ -294,6 +296,7 @@ if (chrome.tabs && chrome.tabs.onUpdated) {
 }
 if (chrome.tabs && chrome.tabs.onRemoved) {
   chrome.tabs.onRemoved.addListener((tabId) => {
+    forgetFilledFields(tabId);
     const selectedTabRemoved = state.selectedTabId === tabId;
     if (selectedTabRemoved) {
       state.selectedTabId = null;
@@ -334,6 +337,7 @@ if (chrome.runtime && chrome.runtime.onMessage) {
           field.value = String(value);
           if (field.fixed) field.fixedValue = String(value);
           pageFieldsPanel.updatePageFieldValueInput(field);
+          pageFieldsPanel.setFieldFilled(field, true);
         }
         sendResponse({ filled });
       }, false);
@@ -361,6 +365,12 @@ function clearDisplayedPageFields(statusMessage) {
   pageFieldsPanel.renderPageFields();
   selectorPlayground.reset();
   if (pageFieldsStatus) pageFieldsStatus.textContent = statusMessage;
+}
+
+function forgetFilledFields(tabId) {
+  [...state.filledFields.keys()]
+    .filter((key) => key.startsWith(`${tabId}|`))
+    .forEach((key) => state.filledFields.delete(key));
 }
 
 function resetActivePage() {

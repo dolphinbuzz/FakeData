@@ -268,12 +268,19 @@ describe("popup app - etiqueta Preenchido", () => {
   const filledChip = (row) => row.querySelector(".chip-filled");
   const isFilled = (row) => row.classList.contains("is-filled") && !filledChip(row).hidden;
 
+  // Responde às ações pedidas e deixa as demais (ex.: SCAN_FIELDS) com o mock padrão.
   function respondTo(handlers) {
+    const original = chromeMock.tabs.sendMessage.getMockImplementation();
     chromeMock.tabs.sendMessage.mockImplementation((tabId, message, callback) => {
       const handler = handlers[message.action];
-      callback(handler ? handler(message) : {});
+      if (handler) callback(handler(message));
+      else original(tabId, message, callback);
     });
   }
+
+  const fillAll = () => respondTo({
+    [ACTIONS.FILL_ALL]: (message) => ({ filled: message.fields.length, total: message.fields.length, failed: [] })
+  });
 
   it("começa sem a etiqueta e mostra Preenchido no campo preenchido com Preencher", () => {
     expect(rows().every((row) => !isFilled(row))).toBe(true);
@@ -321,6 +328,47 @@ describe("popup app - etiqueta Preenchido", () => {
 
     click("#fill-all-button");
     click("#undo-fill-button");
+    expect(rows().some(isFilled)).toBe(false);
+  });
+
+  // Card reaberto: a etiqueta sumia quando a extensão relia os campos sozinha.
+  it("mantém a etiqueta quando a extensão relê os campos ao voltar para a aba", async () => {
+    fillAll();
+    click("#fill-all-button");
+    expect(rows().every(isFilled)).toBe(true);
+
+    chromeMock.tabs.onActivated.addListener.mock.calls[0][0]();
+    await nextTick();
+
+    expect(rows().length).toBeGreaterThan(0);
+    expect(rows().every(isFilled)).toBe(true);
+  });
+
+  it("mantém a etiqueta quando a página muda depois de preenchida", async () => {
+    fillAll();
+    click("#fill-all-button");
+    const listener = appUtils.getAppMessageListener();
+    listener(
+      { action: ACTIONS.PAGE_CONTENT_CHANGED, changeType: "dom", url: "https://sistema.example.test/cadastro?etapa=1#dados" },
+      { tab: { id: 10, url: "https://sistema.example.test/cadastro?etapa=1#dados" } }
+    );
+    await nextTick();
+    expect(rows().every(isFilled)).toBe(true);
+  });
+
+  it("mostra a etiqueta ao preencher pelo botão flutuante da página", () => {
+    const listener = appUtils.getAppMessageListener();
+    listener({ action: ACTIONS.PAGE_FIELD_FILL_REQUEST, key: "#email::0", selector: "#email" }, { tab: { id: 10 } }, () => {});
+    const row = rows().find((item) => item.querySelector(".page-field-selector").value === "#email");
+    expect(isFilled(row)).toBe(true);
+  });
+
+  it("tira a etiqueta quando a página é recarregada", async () => {
+    fillAll();
+    click("#fill-all-button");
+    chromeMock.tabs.onUpdated.addListener.mock.calls[0][0](10, { status: "complete" });
+    await nextTick();
+    expect(rows().length).toBeGreaterThan(0);
     expect(rows().some(isFilled)).toBe(false);
   });
 });
