@@ -7,7 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Localizar não destacava campos de páginas que zeram o contorno com `outline: none !important` (ex.: First Name em demo.automationtesting.in)
+- Clicar em Localizar duas vezes seguidas deixava o campo marcado para sempre; agora cada clique reinicia o tempo
+- A etiqueta "Preenchido" não aparecia nos campos depois de Preencher ou Preencher todos
+- O menu Mais ações não tinha Aplicar template, Preenchimento condicional e Atalhos de teclado; menus e Selector Edition sem ícones
+- Não era possível excluir gerações do histórico em Gerar dados; agora há o botão Excluir ao lado de Restaurar, e excluir a geração que está na tela limpa também o resultado. O histórico guarda só o que for gerado pelo botão Gerar: as gerações automáticas (ao abrir a extensão e ao trocar tipo, UF ou catálogo) não entram mais nele
+- A etiqueta "Preenchido" sumia quando a extensão relia os campos (ao voltar para a aba ou quando a página mudava) e não aparecia ao preencher pelos botões flutuantes
+
 ### Changed
+- Aba Mapear campos reorganizada: Página e Mapeamento num cartão compacto, com Renomear, Exportar, Importar e Excluir num menu ⋯; barra da lista com a contagem de campos, Escanear, + Campo e um menu ⋯ com as ações raras (Marcar todos, Remapear todos, Desfazer preenchimento, Copiar JSON dos seletores, Opções de preenchimento); Limpar, Salvar e Preencher todos numa barra fixa no rodapé, sempre visível ao rolar a lista
+- Identidade visual "Ficha" em toda a extensão (popup, painel, aba, modais e página de privacidade): caneta azul para a ação principal, marca-texto amarelo para campo marcado, vermelho só para excluir e erros, fontes Atkinson Hyperlegible e JetBrains Mono empacotadas (sem rede), cabeçalho compacto, abas sublinhadas, subabas e tipos de dado em controle segmentado e ícones SVG no lugar de emojis
+- Na subaba Campos, os créditos e o link de Privacidade ficam dentro da barra fixa, abaixo dos botões, e a barra fica sempre colada no fim da tela (não sobe mais ao chegar no fim da rolagem nem flutua quando há poucos campos)
+- Subabas renomeadas: Automático → Campos e Playground → Testar seletor
+- Cartões de campo sem botões só de ícone (Marcar, Localizar, Capturar e Preencher com texto), Preencher ao lado do valor e etiquetas de estado (Marcado na página, Seletor frágil)
+- Selector Edition: Descartar vira Excluir mapeamento e vai para o rodapé do cartão aberto, longe do Salvar
+- Gerar dados: Quantidade e Seed antes do botão Gerar; os quatro downloads num único menu Baixar; resultados de Pessoa agrupados por assunto em blocos recolhíveis
 - Mutation testing no CI passa a rodar uma vez por semana (domingo 06:00 UTC) ou manualmente, e não mais a cada push para `main`
 
 ### Added

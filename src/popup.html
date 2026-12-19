@@ -17,7 +17,7 @@
         </div>
         <div class="hero-actions">
           <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Ativar tema claro">
-            <span aria-hidden="true">☀</span>
+            <svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
           </button>
           <button id="maximize-button" class="maximize-button" type="button" title="Abrir em uma nova aba" aria-label="Abrir extensão em uma nova aba">
             <svg class="maximize-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -44,82 +44,136 @@
 
       <div id="mapping-panel" class="tab-panel active" role="tabpanel" aria-labelledby="mapping-tab">
       <section id="page-fields-section" class="page-fields-section" aria-labelledby="page-fields-title">
-        <div class="result-heading">
-          <div>
-            <span class="eyebrow">Página atual</span>
-            <h2 id="page-fields-title">Mapear campos</h2>
-          </div>
-        </div>
-        <div class="saved-mappings">
-          <label class="saved-mappings-label" for="monitored-tab-select">Página monitorada</label>
+        <h2 id="page-fields-title" class="visually-hidden">Mapear campos</h2>
+        <div class="mapping-context">
+          <label class="mapping-context-label" for="monitored-tab-select">Página</label>
           <select id="monitored-tab-select" aria-label="Selecionar página monitorada">
             <option value="">Detectando páginas abertas...</option>
           </select>
-          <label class="saved-mappings-label" for="saved-mappings-select">Seletores salvos</label>
-          <div class="saved-mappings-controls">
+          <label class="mapping-context-label" for="saved-mappings-select">Mapeamento</label>
+          <div class="mapping-context-controls">
             <select id="saved-mappings-select" aria-label="Selecionar mapeamento salvo">
               <option value="">Nenhum mapeamento selecionado</option>
             </select>
-            <button id="rename-mapping-button" class="copy-all-button" type="button">Renomear</button>
-            <button id="delete-mapping-button" class="copy-all-button danger-button" type="button">Excluir</button>
-            <button id="export-profiles-button" class="copy-all-button" type="button">Exportar</button>
-            <button id="import-profiles-button" class="copy-all-button" type="button">Importar</button>
+            <div class="menu-anchor">
+              <button id="mapping-options-button" class="icon-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="mapping-options-menu" aria-label="Opções do mapeamento" title="Renomear, exportar, importar ou excluir">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg>
+              </button>
+              <div id="mapping-options-menu" class="action-menu" role="menu" aria-label="Opções do mapeamento" hidden>
+                <button id="rename-mapping-button" class="action-menu-item" type="button" role="menuitem"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg><span>Renomear mapeamento</span></button>
+                <button id="export-profiles-button" class="action-menu-item" type="button" role="menuitem"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"></path></svg><span>Exportar mapeamentos</span></button>
+                <button id="import-profiles-button" class="action-menu-item" type="button" role="menuitem"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg><span>Importar mapeamentos</span></button>
+                <button id="delete-mapping-button" class="action-menu-item danger-item" type="button" role="menuitem"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg><span>Excluir mapeamento</span></button>
+              </div>
+            </div>
             <input id="import-profiles-input" type="file" accept="application/json,.json" hidden>
           </div>
         </div>
         <div class="mapping-subtabs" role="tablist" aria-label="Modo de mapeamento">
-          <button id="automatic-mapping-tab" class="mapping-subtab active" type="button" role="tab" aria-selected="true" aria-controls="automatic-mapping-panel">Automático</button>
-          <button id="playground-mapping-tab" class="mapping-subtab" type="button" role="tab" aria-selected="false" aria-controls="playground-mapping-panel" tabindex="-1">Playground</button>
+          <button id="automatic-mapping-tab" class="mapping-subtab active" type="button" role="tab" aria-selected="true" aria-controls="automatic-mapping-panel">Campos</button>
+          <button id="playground-mapping-tab" class="mapping-subtab" type="button" role="tab" aria-selected="false" aria-controls="playground-mapping-panel" tabindex="-1">Testar seletor</button>
           <button id="selector-edition-mapping-tab" class="mapping-subtab" type="button" role="tab" aria-selected="false" aria-controls="selector-edition-mapping-panel" tabindex="-1">Selector Edition</button>
         </div>
         <div id="automatic-mapping-panel" class="mapping-subpanel" role="tabpanel" aria-labelledby="automatic-mapping-tab">
-          <p class="shortcut-help">Atalhos: <kbd>Alt+Shift+S</kbd> escanear, <kbd>Alt+Shift+P</kbd> preencher, <kbd>Alt+Shift+F</kbd> alternar botões, <kbd>Alt+Shift+L</kbd> salvar e <kbd>Alt+Shift+M</kbd> marcar.</p>
-          <details class="conditional-rules">
-            <summary>Preenchimento condicional (JSON)</summary>
-            <textarea id="conditional-rules" rows="3" placeholder='[{"when":{"field":"Estado","equals":"SP"},"then":[{"field":"Cidade","value":"Campinas"}]}]' aria-label="Regras de preenchimento condicional em JSON"></textarea>
-            <p class="options-hint">Regras avaliadas antes do "Preencher todos". Operadores: equals, notEquals, contains, empty, notEmpty.</p>
-          </details>
-          <div class="template-controls">
-            <label class="saved-mappings-label" for="form-template-select">Template de formulário</label>
-            <div class="saved-mappings-controls">
-              <select id="form-template-select" aria-label="Selecionar template de formulário"></select>
-              <button id="apply-template-button" class="copy-all-button" type="button">Aplicar template</button>
+          <div class="mapping-toolbar">
+            <span id="page-fields-count" class="mapping-count" aria-live="polite">Nenhum campo</span>
+            <div class="mapping-toolbar-actions">
+              <button id="scan-fields-button" class="toolbar-button" type="button" title="Ler os campos da página (Alt+Shift+S)" aria-label="Escanear campos. Atalho: Alt+Shift+S">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"></path></svg>
+                <span>Escanear</span>
+              </button>
+              <button id="add-selector-button" class="toolbar-button" type="button" title="Adicionar um campo pelo seletor CSS">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+                <span>Campo</span>
+              </button>
+              <div class="menu-anchor">
+                <button id="more-actions-button" class="icon-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="more-actions-menu" aria-label="Mais ações" title="Mais ações">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg>
+                </button>
+                <div id="more-actions-menu" class="action-menu" role="menu" aria-label="Mais ações" hidden>
+                  <button id="mark-all-button" class="action-menu-item" type="button" role="menuitem" title="Destacar todos os campos na página (Alt+Shift+M)" aria-label="Marcar todos. Atalho: Alt+Shift+M"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5-8 8H6v-5z"></path><path d="M4 21h9"></path></svg><span>Marcar todos</span><kbd>Alt+Shift+M</kbd></button>
+                  <button id="remap-all-button" class="action-menu-item" type="button" role="menuitem" title="Gerar de novo o seletor de todos os campos"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"></path></svg><span>Remapear todos</span></button>
+                  <button id="apply-template-menu-button" class="action-menu-item" type="button" role="menuitem" aria-controls="fill-options-panel"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"></rect><path d="M4 9h16M9 9v11"></path></svg><span>Aplicar template de formulário…</span></button>
+                  <button id="conditional-rules-menu-button" class="action-menu-item" type="button" role="menuitem" aria-controls="fill-options-panel"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2"></circle><circle cx="6" cy="18" r="2"></circle><circle cx="18" cy="9" r="2"></circle><path d="M6 8v8M8 18h4a6 6 0 0 0 6-6v-1"></path></svg><span>Preenchimento condicional (JSON)…</span></button>
+                  <button id="undo-fill-button" class="action-menu-item" type="button" role="menuitem" title="Desfazer o último preenchimento"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10a6 6 0 0 1 0 12h-3"></path></svg><span>Desfazer preenchimento</span></button>
+                  <button id="copy-audit-button" class="action-menu-item" type="button" role="menuitem" title="Copiar { nome do campo: seletor } de todo o mapeamento"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4c-3 0-3 2-3 4s-1 4-3 4c2 0 3 2 3 4s0 4 3 4M15 4c3 0 3 2 3 4s1 4 3 4c-2 0-3 2-3 4s0 4-3 4"></path></svg><span>Copiar JSON dos seletores</span></button>
+                  <button id="fill-options-button" class="action-menu-item" type="button" role="menuitem" aria-controls="fill-options-panel"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"></path></svg><span>Opções de preenchimento…</span></button>
+                  <button id="shortcuts-menu-button" class="action-menu-item" type="button" role="menuitem" aria-controls="fill-options-panel"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="m11 12 9-9M17 6l3 3"></path></svg><span>Atalhos de teclado</span></button>
+                </div>
+              </div>
             </div>
           </div>
-          <div class="mapping-header-actions">
-            <button id="scan-fields-button" class="copy-all-button" type="button" title="Escanear campos (Alt+Shift+S)" aria-label="Escanear campos. Atalho: Alt+Shift+S">Escanear campos</button>
-            <button id="add-selector-button" class="copy-all-button" type="button">Adicionar seletor</button>
-            <button id="mark-all-button" class="copy-all-button" type="button" title="Marcar todos (Alt+Shift+M)" aria-label="Marcar todos. Atalho: Alt+Shift+M">Marcar todos</button>
-            <button id="save-mappings-button" class="copy-all-button" type="button" title="Salvar seletores (Alt+Shift+L)" aria-label="Salvar seletores. Atalho: Alt+Shift+L">Salvar seletores</button>
-            <button id="remap-all-button" class="copy-all-button" type="button">Remapear todos</button>
-            <button id="copy-audit-button" class="copy-all-button" type="button">Copiar JSON</button>
-            <label class="fill-delay-label" title="Intervalo entre preenchimentos para evitar race conditions">
-              <span>Delay (ms)</span>
-              <input id="fill-delay" type="number" min="0" max="2000" step="50" value="0" aria-label="Intervalo entre preenchimentos em milissegundos">
-            </label>
-            <button id="undo-fill-button" class="copy-all-button" type="button" title="Desfazer o último preenchimento">Desfazer</button>
-            <button id="fill-all-button" class="generate-button compact-button" type="button" title="Preencher todos (Alt+Shift+P)" aria-label="Preencher todos. Atalho: Alt+Shift+P">Preencher todos</button>
-            <button id="clear-all-button" class="clear-all-button" type="button" title="Limpar preenchimentos" aria-label="Limpar preenchimentos. Atalho: Alt+Shift+C">Limpar todos</button>
-            <label class="floating-controls-toggle" title="Mostrar ou ocultar botões flutuantes (Alt+Shift+F)">
-              <input id="floating-controls-toggle" type="checkbox" checked aria-label="Mostrar ou ocultar botões flutuantes. Atalho: Alt+Shift+F">
-              <span>Botões flutuantes</span>
-            </label>
-          </div>
+          <section id="fill-options-panel" class="fill-options-panel" aria-labelledby="fill-options-title" hidden>
+            <div class="fill-options-heading">
+              <h3 id="fill-options-title">Opções de preenchimento</h3>
+              <button id="close-fill-options-button" class="icon-button" type="button" aria-label="Fechar opções de preenchimento">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+              </button>
+            </div>
+            <div class="template-controls">
+              <label class="mapping-context-label" for="form-template-select">Template de formulário</label>
+              <div class="mapping-context-controls">
+                <select id="form-template-select" aria-label="Selecionar template de formulário"></select>
+                <button id="apply-template-button" class="copy-all-button" type="button">Aplicar</button>
+              </div>
+            </div>
+            <details class="conditional-rules">
+              <summary>Preenchimento condicional (JSON)</summary>
+              <textarea id="conditional-rules" rows="3" placeholder='[{"when":{"field":"Estado","equals":"SP"},"then":[{"field":"Cidade","value":"Campinas"}]}]' aria-label="Regras de preenchimento condicional em JSON"></textarea>
+              <p class="options-hint">Regras avaliadas antes do "Preencher todos". Operadores: equals, notEquals, contains, empty, notEmpty.</p>
+            </details>
+            <div class="fill-options-row">
+              <label class="fill-delay-label" title="Intervalo entre preenchimentos para evitar race conditions">
+                <span>Intervalo entre campos (ms)</span>
+                <input id="fill-delay" type="number" min="0" max="2000" step="50" value="0" aria-label="Intervalo entre preenchimentos em milissegundos">
+              </label>
+              <label class="floating-controls-toggle" title="Mostrar ou ocultar botões flutuantes (Alt+Shift+F)">
+                <input id="floating-controls-toggle" type="checkbox" checked aria-label="Mostrar ou ocultar botões flutuantes. Atalho: Alt+Shift+F">
+                <span>Botões flutuantes na página</span>
+              </label>
+            </div>
+            <p id="shortcut-help" class="shortcut-help" tabindex="-1">Atalhos: <kbd>Alt+Shift+S</kbd> escanear, <kbd>Alt+Shift+P</kbd> preencher, <kbd>Alt+Shift+F</kbd> botões flutuantes, <kbd>Alt+Shift+L</kbd> salvar, <kbd>Alt+Shift+M</kbd> marcar e <kbd>Alt+Shift+C</kbd> limpar.</p>
+          </section>
           <p id="page-fields-status" class="page-fields-status">Abra uma página com um formulário para começar.</p>
           <div id="empty-state" class="empty-state" hidden>
-            <span class="empty-state__icon">📋</span>
+            <svg class="empty-state__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"></rect><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"></path></svg>
             <h3 class="empty-state__title" id="empty-state-title">Nenhum campo encontrado</h3>
-            <p class="empty-state__subtitle" id="empty-state-subtitle">Abra uma página com um formulário e clique em "Escanear campos" para começar.</p>
+            <p class="empty-state__subtitle" id="empty-state-subtitle">Abra uma página com um formulário e clique em "Escanear" para começar.</p>
             <button id="empty-state-scan" class="empty-state__cta" type="button">Escanear campos</button>
           </div>
           <div id="page-fields" class="page-fields"></div>
+          <div class="mapping-action-bar">
+            <button id="clear-all-button" class="bar-button ghost" type="button" title="Apagar os valores preenchidos na página" aria-label="Limpar preenchimentos. Atalho: Alt+Shift+C">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"></path></svg>
+              <span>Limpar</span>
+            </button>
+            <button id="save-mappings-button" class="bar-button" type="button" title="Salvar o mapeamento (Alt+Shift+L)" aria-label="Salvar mapeamento. Atalho: Alt+Shift+L">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"></path></svg>
+              <span>Salvar</span>
+            </button>
+            <button id="fill-all-button" class="bar-button primary" type="button" title="Preencher todos os campos (Alt+Shift+P)" aria-label="Preencher todos. Atalho: Alt+Shift+P">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>
+              <span>Preencher todos</span>
+            </button>
+            <!-- Créditos dentro da barra: no fim da página a barra não se desloca por causa do rodapé. -->
+            <p class="bar-credits">
+              <span>Feito para QAs</span>
+              <span class="dot" aria-hidden="true"></span>
+              <span>Chrome &amp; Edge</span>
+              <span class="dot" aria-hidden="true"></span>
+              <a href="privacy.html" target="_blank">Privacidade</a>
+            </p>
+          </div>
         </div>
         <div id="playground-mapping-panel" class="mapping-subpanel" role="tabpanel" aria-labelledby="playground-mapping-tab" hidden>
         <div class="selector-playground">
           <label class="saved-mappings-label" for="selector-playground-input">Verificar seletor CSS</label>
           <div class="selector-playground-controls">
             <input id="selector-playground-input" type="text" placeholder="Ex.: form input[name='email']" aria-label="Seletor CSS para verificar">
-            <button id="selector-playground-target" class="copy-all-button" type="button" title="Capturar seletor na página" aria-label="Capturar seletor na página">🎯</button>
+            <button id="selector-playground-target" class="toolbar-button" type="button" title="Clicar num elemento da página para usar o seletor dele" aria-label="Capturar seletor na página">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l6 16 2.5-6.5L20 10z"></path></svg>
+              <span>Capturar</span>
+            </button>
             <span id="selector-playground-count" class="selector-playground-count" aria-live="polite">—</span>
           </div>
           <button id="selector-playground-mark" class="copy-all-button selector-playground-mark" type="button" disabled>Marcar encontrados</button>
@@ -135,39 +189,41 @@
 
       <div id="generator-panel" class="tab-panel" role="tabpanel" aria-labelledby="generator-tab" hidden>
       <section class="generator-panel" aria-labelledby="generator-title">
-        <div class="section-heading">
-          <div>
-            <span class="eyebrow">Gerador</span>
-            <h2 id="generator-title">Escolha o tipo de dado</h2>
-          </div>
-        </div>
-
+        <h2 id="generator-title" class="visually-hidden">Gerar dados</h2>
         <div class="type-grid" role="group" aria-label="Tipo de dado">
           <button class="type-button active" type="button" data-type="person">
-            <span class="type-icon" aria-hidden="true">👤</span>
+            <svg class="type-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>
             <span>Pessoa</span>
           </button>
           <button class="type-button" type="button" data-type="vehicle">
-            <span class="type-icon" aria-hidden="true">🚗</span>
+            <svg class="type-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16v3M19 16v3M3 16h18v-4l-2-6H5l-2 6z"></path><circle cx="7.5" cy="13" r="1"></circle><circle cx="16.5" cy="13" r="1"></circle></svg>
             <span>Veículo</span>
           </button>
           <button class="type-button" type="button" data-type="company">
-            <span class="type-icon" aria-hidden="true">🏢</span>
+            <svg class="type-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4h11v17M15 9h5v12M2 21h20M8 8h3M8 12h3M8 16h3"></path></svg>
             <span>Empresa</span>
           </button>
         </div>
 
-        <div class="generator-location-row">
-          <label class="uf-control" for="uf-select">
-            <span class="options-label">UF dos dados</span>
+        <div class="generator-run-options">
+          <label class="generator-run-option uf-control" for="uf-select">
+            <span>UF</span>
             <select id="uf-select">
               <option value="ALL">Todas as UFs</option>
             </select>
           </label>
-          <button id="open-vehicle-catalog-button" class="copy-all-button vehicle-catalog-trigger" type="button" hidden>
-            Cadastrar Marca x Modelo
-          </button>
+          <label class="generator-run-option" for="batch-size">
+            <span>Quantidade</span>
+            <input id="batch-size" type="number" min="1" max="100" step="1" value="1" inputmode="numeric" title="De 1 a 100 registros">
+          </label>
+          <label class="generator-run-option" for="seed-value">
+            <span>Seed <small>(opcional)</small></span>
+            <input id="seed-value" type="text" placeholder="qa-2026" autocomplete="off" title="Com a mesma seed, os mesmos dados são gerados de novo">
+          </label>
         </div>
+        <button id="open-vehicle-catalog-button" class="copy-all-button vehicle-catalog-trigger" type="button" hidden>
+          Cadastrar Marca x Modelo
+        </button>
 
         <div id="person-options" class="format-options">
           <details class="format-options-collapsible">
@@ -253,43 +309,38 @@
         </div>
 
         <button id="generate-button" class="generate-button" type="button">
-          <span aria-hidden="true">✦</span>
-          Gerar <span id="generate-label">Pessoa</span>
+          <svg class="generate-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3"></path></svg>
+          <span>Gerar <span id="generate-label">Pessoa</span></span>
         </button>
-        <div class="batch-controls">
-          <label for="batch-size">Quantidade de registros (1–100)</label>
-          <input id="batch-size" type="number" min="1" max="100" step="1" value="1" inputmode="numeric">
-        </div>
-        <div class="batch-controls">
-          <label for="seed-value">Seed (vazio = aleatório)</label>
-          <input id="seed-value" type="text" placeholder="ex.: qa-2026" autocomplete="off">
-        </div>
       </section>
 
       <section id="result-section" class="result-section is-hidden" aria-live="polite">
         <div class="result-heading">
-          <div>
-            <span class="eyebrow">Resultado</span>
-            <h2 id="result-title">Pessoa gerada</h2>
+          <h2 id="result-title">Pessoa gerada</h2>
+          <div class="result-actions">
+            <button id="copy-json-button" class="copy-all-button" type="button">Copiar JSON</button>
+            <div class="menu-anchor">
+              <button id="download-menu-button" class="copy-all-button download-menu-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="download-menu">Baixar <span aria-hidden="true">▾</span></button>
+              <div id="download-menu" class="action-menu" role="menu" aria-label="Baixar registros" hidden>
+                <button id="export-json-button" class="action-menu-item" type="button" role="menuitem">JSON</button>
+                <button id="export-csv-button" class="action-menu-item" type="button" role="menuitem">CSV</button>
+                <button id="export-sql-button" class="action-menu-item" type="button" role="menuitem">SQL</button>
+                <button id="export-xml-button" class="action-menu-item" type="button" role="menuitem">XML</button>
+              </div>
+            </div>
           </div>
-          <button id="copy-json-button" class="copy-all-button" type="button">Copiar JSON</button>
-        </div>
-        <div class="batch-export-actions">
-          <button id="export-json-button" class="copy-all-button" type="button">Baixar JSON</button>
-          <button id="export-csv-button" class="copy-all-button" type="button">Baixar CSV</button>
-          <button id="export-sql-button" class="copy-all-button" type="button">Baixar SQL</button>
-          <button id="export-xml-button" class="copy-all-button" type="button">Baixar XML</button>
         </div>
         <div class="history-controls">
           <select id="generation-history" class="option-select" aria-label="Histórico de gerações"></select>
           <button id="restore-history-button" class="copy-all-button" type="button">Restaurar</button>
+          <button id="delete-history-button" class="copy-all-button history-delete-button" type="button" title="Excluir do histórico a geração selecionada"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg><span>Excluir</span></button>
         </div>
         <p id="batch-status" class="batch-status" role="status" aria-live="polite"></p>
         <div id="result-fields" class="result-fields"></div>
       </section>
       </div>
 
-      <footer>
+      <footer class="app-footer">
         <span>Feito para QAs</span>
         <span class="dot" aria-hidden="true"></span>
         <span>Chrome &amp; Edge</span>
@@ -314,11 +365,10 @@
       <div class="mapping-modal-backdrop" data-vehicle-modal-close></div>
       <section class="mapping-modal-dialog vehicle-catalog-dialog" role="dialog" aria-modal="true" aria-labelledby="vehicle-catalog-modal-title">
         <div class="vehicle-catalog-modal-heading">
-          <div>
-            <span class="eyebrow">Configuração</span>
-            <h2 id="vehicle-catalog-modal-title">Cadastrar Marca x Modelo</h2>
-          </div>
-          <button id="close-vehicle-catalog-button" class="copy-all-button" type="button" aria-label="Fechar catálogo">×</button>
+          <h2 id="vehicle-catalog-modal-title">Cadastrar Marca x Modelo</h2>
+          <button id="close-vehicle-catalog-button" class="icon-button" type="button" aria-label="Fechar catálogo">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+          </button>
         </div>
         <div class="vehicle-catalog-form">
           <input id="vehicle-brand-input" type="text" maxlength="60" placeholder="Marca">

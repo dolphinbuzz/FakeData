@@ -44,6 +44,19 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     return Boolean(state.activeBaseUrl) && baseUrl === state.activeBaseUrl;
   }
 
+  // Ícones de traço do cartão (mesmos desenhos da proposta "Ficha").
+  const ICONS = {
+    mark: '<path d="m14 5 5 5-8 8H6v-5z"></path><path d="M4 21h9"></path>',
+    save: '<path d="M5 4h11l3 3v13H5z"></path><path d="M8 4v5h7V4M8 20v-6h8v6"></path>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"></path>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path>',
+    chevron: '<path d="m9 6 6 6-6 6"></path>'
+  };
+
+  function icon(name, className = "button-icon") {
+    return `<svg class="${className}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+  }
+
   function markButtonText(selector) {
     return state.markedSelectors.has(selector) ? "Desmarcar" : "Marcar";
   }
@@ -51,7 +64,10 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
   function markButtonMarkup(baseUrl, selector, label) {
     const enabled = canMarkOn(baseUrl);
     const title = enabled ? `Marcar ${label} na página` : "Abra uma página deste site para marcar o campo";
-    return `<button class="selector-editor-mark" type="button" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}"${enabled ? "" : " disabled"}>${markButtonText(selector)}</button>`;
+    const text = markButtonText(selector);
+    // Marcado = marca-texto amarelo, a mesma cor do destaque na página.
+    const markedClass = text === "Desmarcar" ? " is-marked" : "";
+    return `<button class="selector-editor-mark${markedClass}" type="button" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}"${enabled ? "" : " disabled"}>${icon("mark")}<span>${text}</span></button>`;
   }
 
   function fieldsMarkup(profile, baseUrl) {
@@ -70,12 +86,12 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
           </div>
         </div>`;
     }).join("");
-    // Ações no topo do mapeamento aberto. Salvar começa desativado e só habilita quando algo muda.
+    // Salvar e Copiar JSON no topo do mapeamento aberto; Salvar começa desativado e só habilita
+    // quando algo muda. Excluir fica no fim do cartão, longe do Salvar, para não ser clicado por engano.
     return `
       <div class="selector-editor-actions">
-        <button class="generate-button compact-button selector-editor-save" type="button" disabled>Salvar alterações</button>
-        <button class="copy-all-button selector-editor-discard" type="button" title="Excluir este mapeamento">Descartar</button>
-        <button class="copy-all-button selector-editor-copy-json" type="button">Copiar JSON</button>
+        <button class="generate-button compact-button selector-editor-save" type="button" disabled>${icon("save")}<span>Salvar alterações</span></button>
+        <button class="copy-all-button selector-editor-copy-json" type="button">${icon("copy")}<span>Copiar JSON</span></button>
       </div>
       <label class="selector-editor-name-field">
         <span class="selector-editor-field-label">Nome do mapeamento</span>
@@ -83,7 +99,11 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
       </label>
       <div class="selector-editor-fields">${rows}</div>
       <p class="selector-editor-error" role="alert"></p>
-      <p class="selector-editor-feedback" aria-live="polite"></p>`;
+      <p class="selector-editor-feedback" aria-live="polite"></p>
+      <div class="selector-editor-footer">
+        <span class="selector-editor-hint">Salvar fica desativado até haver alteração.</span>
+        <button class="selector-editor-discard danger-link" type="button" title="Excluir este mapeamento">${icon("trash")}<span>Excluir mapeamento</span></button>
+      </div>`;
   }
 
   function render() {
@@ -104,7 +124,7 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
           return `
             <article class="selector-editor-profile${isOpen ? " is-open" : ""}" data-base-url="${escapeHtml(group.baseUrl)}" data-profile-id="${escapeHtml(profile.id)}">
               <button class="selector-editor-toggle" type="button" aria-expanded="${isOpen}">
-                <span class="selector-editor-name">${escapeHtml(profile.name || "Sem nome")}</span>
+                <span class="selector-editor-name">${icon("chevron", "selector-editor-chevron")}${escapeHtml(profile.name || "Sem nome")}</span>
                 <span class="selector-editor-meta">${count} campo(s) · ${escapeHtml(profile.pageUrl || "")}</span>
               </button>
               ${isOpen ? fieldsMarkup(profile, group.baseUrl) : ""}
@@ -151,7 +171,7 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     if (button) button.disabled = !isDirty(article);
   }
 
-  // Descartar exclui o mapeamento inteiro (com confirmação, como o botão Excluir).
+  // Excluir mapeamento apaga o mapeamento inteiro (com confirmação, como o botão Excluir).
   function remove(article) {
     const { baseUrl, profileId } = article.dataset;
     const profile = findProfile(baseUrl, profileId);
@@ -241,7 +261,12 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     list.querySelectorAll(".selector-editor-field").forEach((row) => {
       const button = row.querySelector(".selector-editor-mark");
       const input = row.querySelector(".selector-editor-selector");
-      if (button && input) button.textContent = markButtonText(input.value.trim());
+      if (button && input) {
+        const text = markButtonText(input.value.trim());
+        const label = button.querySelector("span") || button;
+        label.textContent = text;
+        button.classList.toggle("is-marked", text === "Desmarcar");
+      }
     });
   }
 

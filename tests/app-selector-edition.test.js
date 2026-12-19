@@ -57,7 +57,7 @@ describe("popup app - Selector Edition", () => {
   it("fica ao lado de Playground e alterna os painéis das subabas", async () => {
     await setup();
     const tabs = [...document.querySelectorAll(".mapping-subtabs .mapping-subtab")].map((tab) => tab.textContent.trim());
-    expect(tabs).toEqual(["Automático", "Playground", "Selector Edition"]);
+    expect(tabs).toEqual(["Campos", "Testar seletor", "Selector Edition"]);
 
     await openSelectorEdition();
     expect(document.querySelector("#selector-edition-mapping-panel").hidden).toBe(false);
@@ -160,7 +160,7 @@ describe("popup app - Selector Edition", () => {
     expect(storedProfile(SITE, "perfil-cadastro").fields[0].selector).toBe("#email");
   });
 
-  it("mostra Salvar e Descartar só com o mapeamento aberto, acima dos campos", async () => {
+  it("mostra Salvar no topo e Excluir mapeamento no fim, só com o mapeamento aberto", async () => {
     await setup();
     await openSelectorEdition();
     expect(document.querySelector(".selector-editor-save")).toBeNull();
@@ -171,6 +171,10 @@ describe("popup app - Selector Edition", () => {
     const order = [...article.children].map((el) => el.className.split(" ")[0]);
     expect(order.indexOf("selector-editor-actions")).toBeLessThan(order.indexOf("selector-editor-fields"));
     expect(order.indexOf("selector-editor-toggle")).toBeLessThan(order.indexOf("selector-editor-actions"));
+    // Excluir fica no rodapé do cartão, depois dos campos e longe do Salvar.
+    expect(order.at(-1)).toBe("selector-editor-footer");
+    expect(article.querySelector(".selector-editor-actions .selector-editor-discard")).toBeNull();
+    expect(article.querySelector(".selector-editor-footer .selector-editor-discard").textContent).toBe("Excluir mapeamento");
   });
 
   it("habilita Salvar só quando algum campo muda e desabilita ao voltar ao original", async () => {
@@ -240,7 +244,14 @@ describe("popup app - Selector Edition", () => {
     click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
     const article = profileArticle("perfil-cadastro");
     expect([...article.querySelectorAll(".selector-editor-actions button")].map((b) => b.textContent))
-      .toEqual(["Salvar alterações", "Descartar", "Copiar JSON"]);
+      .toEqual(["Salvar alterações", "Copiar JSON"]);
+    // Como na proposta: todos os botões do cartão aberto têm ícone, e o cabeçalho tem a seta.
+    const iconButtons = [
+      ...article.querySelectorAll(".selector-editor-actions button, .selector-editor-mark, .selector-editor-discard")
+    ];
+    expect(iconButtons.length).toBeGreaterThan(3);
+    expect(iconButtons.every((button) => button.querySelector("svg"))).toBe(true);
+    expect(article.querySelector(".selector-editor-toggle svg.selector-editor-chevron")).not.toBeNull();
 
     // Edição não salva não entra: o JSON vem do perfil salvo.
     type('.selector-editor-field[data-index="0"] .selector-editor-selector', "#nao-salvo");
@@ -268,9 +279,8 @@ describe("popup app - Selector Edition", () => {
     click(".selector-editor-copy-json");
     await nextTick();
     expect(navigator.clipboard.writeText.mock.calls.at(-1)[0]).toBe(fromAutomatic);
-    // Mesmo botão: mesma classe e a mesma confirmação "✓" ao copiar.
+    // Mesma função de cópia: a mesma confirmação "✓" nos dois botões.
     for (const button of [document.querySelector("#copy-audit-button"), document.querySelector(".selector-editor-copy-json")]) {
-      expect(button.classList.contains("copy-all-button")).toBe(true);
       expect(button.classList.contains("copied")).toBe(true);
       expect(button.textContent).toBe("✓");
     }
@@ -292,7 +302,7 @@ describe("popup app - Selector Edition", () => {
     });
   });
 
-  it("Descartar exclui o mapeamento depois de confirmar, mesmo sem alterações", async () => {
+  it("Excluir mapeamento apaga o mapeamento depois de confirmar, mesmo sem alterações", async () => {
     await setup({ extraSites: { [OTHER_SITE]: { pages: [otherProfile] } } });
     const select = document.querySelector("#saved-mappings-select");
     select.value = "perfil-cadastro";
@@ -383,7 +393,7 @@ describe("popup app - Selector Edition", () => {
     expect(feedback()).toBe("CPF marcado.");
     // O estado é o mesmo da aba Automático.
     click("#automatic-mapping-tab");
-    const autoButtons = [...document.querySelectorAll('.page-field [data-action="highlight"]')].map((b) => b.textContent);
+    const autoButtons = [...document.querySelectorAll('.page-field [data-action="highlight"]')].map((b) => b.textContent.trim());
     expect(autoButtons).toEqual(["Marcar", "Desmarcar"]);
 
     // Ao voltar, o mapeamento continua aberto e o botão reflete o estado atual.

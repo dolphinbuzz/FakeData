@@ -18,6 +18,11 @@ export function pushHistory(history, entry, { limit = DEFAULT_HISTORY_LIMIT, now
   return [item, ...lista].slice(0, Math.max(1, limit));
 }
 
+// Devolve uma nova lista sem a geração pedida (não altera a original).
+export function removeHistoryEntry(history, id) {
+  return (Array.isArray(history) ? history : []).filter((entry) => entry.id !== id);
+}
+
 export function getHistoryEntry(history, id) {
   return (Array.isArray(history) ? history : []).find((entry) => entry.id === id) || null;
 }

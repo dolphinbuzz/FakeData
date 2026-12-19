@@ -12,6 +12,7 @@ import { initSelectorPlayground } from "./ui/selector-playground.js";
 import { initSelectorEditor } from "./ui/selector-editor.js";
 import { initProfileControls } from "./ui/profile-controls.js";
 import { initNavigationControls } from "./ui/navigation-controls.js";
+import { initActionMenu, initFillOptionsPanel } from "./ui/action-menu.js";
 
 import { state } from "./state/app-store.js";
 
@@ -39,6 +40,7 @@ const importProfilesButton = document.querySelector("#import-profiles-button");
 const importProfilesInput = document.querySelector("#import-profiles-input");
 const pageFieldsElement = document.querySelector("#page-fields");
 const pageFieldsStatus = document.querySelector("#page-fields-status");
+const pageFieldsCount = document.querySelector("#page-fields-count");
 const monitoredTabSelect = document.querySelector("#monitored-tab-select");
 // Atribuído em initPageFieldsPanel (mais abaixo); lido por funções declaradas antes.
 // eslint-disable-next-line prefer-const
@@ -67,8 +69,10 @@ const generatorPanel = initGeneratorPanel({
     exportCsvButton: document.querySelector("#export-csv-button"),
     exportSqlButton: document.querySelector("#export-sql-button"),
     exportXmlButton: document.querySelector("#export-xml-button"),
+    downloadMenuButton: document.querySelector("#download-menu-button"),
     generationHistory: document.querySelector("#generation-history"),
     restoreHistoryButton: document.querySelector("#restore-history-button"),
+    deleteHistoryButton: document.querySelector("#delete-history-button"),
     personOptions: document.querySelector("#person-options"),
     companyOptions: document.querySelector("#company-options"),
     openVehicleCatalogButton,
@@ -208,6 +212,7 @@ pageFieldsPanel = initPageFieldsPanel({
   refs: {
     pageFieldsElement,
     pageFieldsStatus,
+    pageFieldsCount,
     emptyStateElement,
     emptyStateTitle,
     emptyStateSubtitle,
@@ -245,6 +250,22 @@ pageFieldsPanel = initPageFieldsPanel({
   generateAllFieldValues: generatorPanel.generateAllFieldValues
 });
 
+// Menus ⋯ (opções do mapeamento e mais ações) e o painel de opções de preenchimento.
+initActionMenu(document.querySelector("#mapping-options-button"), document.querySelector("#mapping-options-menu"));
+initActionMenu(document.querySelector("#more-actions-button"), document.querySelector("#more-actions-menu"));
+initActionMenu(document.querySelector("#download-menu-button"), document.querySelector("#download-menu"));
+initFillOptionsPanel({
+  openButton: document.querySelector("#fill-options-button"),
+  closeButton: document.querySelector("#close-fill-options-button"),
+  panel: document.querySelector("#fill-options-panel"),
+  returnFocusTo: document.querySelector("#more-actions-button"),
+  shortcuts: [
+    { button: document.querySelector("#apply-template-menu-button"), target: formTemplateSelect },
+    { button: document.querySelector("#conditional-rules-menu-button"), target: document.querySelector("#conditional-rules") },
+    { button: document.querySelector("#shortcuts-menu-button"), target: document.querySelector("#shortcut-help") }
+  ]
+});
+
 vehicleCatalogPanel.load();
 migrateLegacyProfiles(() => {
   loadFloatingControlsPreference(() => {
@@ -265,6 +286,8 @@ if (chrome.tabs && chrome.tabs.onActivated) {
 if (chrome.tabs && chrome.tabs.onUpdated) {
   chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
     if (!changeInfo || (!changeInfo.url && changeInfo.status !== "complete")) return;
+    // Página recarregada ou navegada: os campos voltam vazios, então as etiquetas "Preenchido" saem.
+    if (changeInfo.status === "complete") forgetFilledFields(tabId);
     const shouldScan = changeInfo.status === "complete" && state.selectedTabId === tabId;
     refreshMonitoredTabOptions(() => {
       if (shouldScan) pageFieldsPanel.scanPageFields();
@@ -273,6 +296,7 @@ if (chrome.tabs && chrome.tabs.onUpdated) {
 }
 if (chrome.tabs && chrome.tabs.onRemoved) {
   chrome.tabs.onRemoved.addListener((tabId) => {
+    forgetFilledFields(tabId);
     const selectedTabRemoved = state.selectedTabId === tabId;
     if (selectedTabRemoved) {
       state.selectedTabId = null;
@@ -313,6 +337,7 @@ if (chrome.runtime && chrome.runtime.onMessage) {
           field.value = String(value);
           if (field.fixed) field.fixedValue = String(value);
           pageFieldsPanel.updatePageFieldValueInput(field);
+          pageFieldsPanel.setFieldFilled(field, true);
         }
         sendResponse({ filled });
       }, false);
@@ -340,6 +365,12 @@ function clearDisplayedPageFields(statusMessage) {
   pageFieldsPanel.renderPageFields();
   selectorPlayground.reset();
   if (pageFieldsStatus) pageFieldsStatus.textContent = statusMessage;
+}
+
+function forgetFilledFields(tabId) {
+  [...state.filledFields.keys()]
+    .filter((key) => key.startsWith(`${tabId}|`))
+    .forEach((key) => state.filledFields.delete(key));
 }
 
 function resetActivePage() {
@@ -398,11 +429,12 @@ function copyMappingJson(fields, button) {
 async function copyText(value, button) {
   try {
     await navigator.clipboard.writeText(value);
-    const original = button.textContent;
+    // Guarda o HTML (não só o texto) para devolver também o ícone SVG dos botões.
+    const original = button.innerHTML;
     button.textContent = "✓";
     button.classList.add("copied");
     setTimeout(() => {
-      button.textContent = original;
+      button.innerHTML = original;
       button.classList.remove("copied");
     }, 1200);
   } catch (error) {

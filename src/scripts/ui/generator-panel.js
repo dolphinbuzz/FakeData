@@ -2,12 +2,13 @@ import { createGeneratorData, generateMappedValue as generateMappedValuePure, pa
 import { DDDS, ESTADOS } from "../data/estados.js";
 import { escapeHtml } from "../domain/html-utils.js";
 import { parseBatchSize, serializeRecordsAsCsv, serializeRecordsAsJson, serializeRecordsAsSql, serializeRecordsAsXml } from "../domain/batch-export.js";
-import { formatHistoryLabel, getHistoryEntry, pushHistory } from "../domain/generation-history.js";
+import { formatHistoryLabel, getHistoryEntry, pushHistory, removeHistoryEntry } from "../domain/generation-history.js";
 import { withSeed } from "../domain/random-source.js";
 import { resolveFieldValue } from "../domain/field-value.js";
 import { resolveVehicleContext } from "../domain/vehicle-context.js";
 import { fetchAddressByCep, fetchMunicipiosByUf } from "../domain/address-api.js";
 import { downloadFile } from "./download.js";
+import { groupResultLabels } from "../domain/result-groups.js";
 
 export function initGeneratorPanel({ state, refs, copyText }) {
   const {
@@ -23,8 +24,10 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     exportCsvButton,
     exportSqlButton,
     exportXmlButton,
+    downloadMenuButton,
     generationHistory,
     restoreHistoryButton,
+    deleteHistoryButton,
     personOptions,
     companyOptions,
     openVehicleCatalogButton,
@@ -75,6 +78,8 @@ export function initGeneratorPanel({ state, refs, copyText }) {
   const data = createGeneratorData(generatorConfig);
   let currentBatch = [];
   let history = [];
+  // Geração que está na tela agora (para saber se a exclusão precisa limpar o resultado).
+  let displayedEntryId = null;
 
   ESTADOS.forEach((estado) => {
     const option = document.createElement("option");
@@ -98,7 +103,7 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     });
   });
 
-  generateButton.addEventListener("click", generate);
+  generateButton.addEventListener("click", () => generate({ recordHistory: true }));
   ufSelect.addEventListener("change", () => {
     addressOverride = null;
     loadMunicipios();
@@ -121,6 +126,7 @@ export function initGeneratorPanel({ state, refs, copyText }) {
   if (exportSqlButton) exportSqlButton.addEventListener("click", () => downloadBatch("sql"));
   if (exportXmlButton) exportXmlButton.addEventListener("click", () => downloadBatch("xml"));
   if (restoreHistoryButton) restoreHistoryButton.addEventListener("click", restoreHistory);
+  if (deleteHistoryButton) deleteHistoryButton.addEventListener("click", deleteHistoryEntry);
   renderHistory();
 
   function renderHistory() {
@@ -132,6 +138,29 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     ].join("");
   }
 
+  // Tira a geração selecionada do histórico; o resultado exibido na tela continua como está.
+  function deleteHistoryEntry() {
+    const entry = getHistoryEntry(history, generationHistory ? generationHistory.value : "");
+    if (!entry) {
+      if (batchStatus) batchStatus.textContent = "Selecione uma geração do histórico para excluir.";
+      return;
+    }
+    history = removeHistoryEntry(history, entry.id);
+    renderHistory();
+    if (entry.id !== displayedEntryId) {
+      if (batchStatus) batchStatus.textContent = "Geração excluída do histórico.";
+      return;
+    }
+    // Era a geração exibida: os dados saem da tela também, senão parece que nada foi excluído.
+    displayedEntryId = null;
+    currentBatch = [];
+    state.currentResult = null;
+    setBatchActionsEnabled(false);
+    resultTitle.textContent = "Nenhum resultado na tela";
+    resultFields.innerHTML = "";
+    if (batchStatus) batchStatus.textContent = "Geração excluída do histórico. Gere novos dados ou restaure outra geração.";
+  }
+
   function restoreHistory() {
     const entry = getHistoryEntry(history, generationHistory ? generationHistory.value : "");
     if (!entry) {
@@ -139,6 +168,7 @@ export function initGeneratorPanel({ state, refs, copyText }) {
       return;
     }
     currentBatch = entry.records.map((record) => ({ ...record }));
+    displayedEntryId = entry.id;
     setBatchActionsEnabled(true);
     state.currentResult = currentBatch[0];
     resultTitle.textContent = currentBatch.length > 1
@@ -149,18 +179,40 @@ export function initGeneratorPanel({ state, refs, copyText }) {
         ? `${currentBatch.length} registros restaurados do histórico.`
         : "Registro restaurado do histórico.";
     }
-    renderResultFields(Object.keys(currentBatch[0]));
+    renderResultFields(Object.keys(currentBatch[0]), entry.type);
     resultSection.classList.remove("is-hidden");
   }
 
-  function renderResultFields(labels) {
-    resultFields.innerHTML = labels.map((label) => `
+  function resultFieldMarkup(label) {
+    const value = escapeHtml(state.currentResult[label]);
+    return `
       <div class="result-field">
         <span class="field-label">${escapeHtml(label)}</span>
-        <span class="field-value" title="${escapeHtml(state.currentResult[label])}">${escapeHtml(state.currentResult[label])}</span>
-        <button class="copy-field-button" type="button" aria-label="Copiar ${escapeHtml(label)}" data-value="${escapeHtml(state.currentResult[label])}">⧉</button>
-      </div>
-    `).join("");
+        <span class="field-value" title="${value}">${value}</span>
+        <button class="copy-field-button" type="button" aria-label="Copiar ${escapeHtml(label)}" data-value="${value}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"></path></svg></button>
+      </div>`;
+  }
+
+  // Grupos abertos pelo usuário continuam abertos na próxima geração; o primeiro começa aberto.
+  const openResultGroups = new Set(["Identificação"]);
+
+  function renderResultFields(labels, type) {
+    const groups = groupResultLabels(type, labels);
+    resultFields.innerHTML = groups.map((group) => {
+      const rows = group.labels.map(resultFieldMarkup).join("");
+      if (!group.title) return rows;
+      return `
+        <details class="result-group" data-group="${escapeHtml(group.title)}" ${openResultGroups.has(group.title) ? "open" : ""}>
+          <summary><span>${escapeHtml(group.title)}</span><span class="result-group-count">${group.labels.length} ${group.labels.length === 1 ? "campo" : "campos"}</span></summary>
+          <div class="result-group-fields">${rows}</div>
+        </details>`;
+    }).join("");
+    resultFields.querySelectorAll(".result-group").forEach((details) => {
+      details.addEventListener("toggle", () => {
+        if (details.open) openResultGroups.add(details.dataset.group);
+        else openResultGroups.delete(details.dataset.group);
+      });
+    });
     resultFields.querySelectorAll(".copy-field-button").forEach((button) => {
       button.addEventListener("click", () => copyText(button.dataset.value, button));
     });
@@ -236,17 +288,20 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     }
   }
 
-  function generate() {
+  // Só o clique em Gerar guarda no histórico. As gerações automáticas (abertura da extensão,
+  // troca de tipo, UF ou catálogo) só atualizam a tela, para o histórico ter apenas o que o
+  // usuário pediu.
+  function generate({ recordHistory = false } = {}) {
     if (state.selectedType === "person" && cepInput && String(cepInput.value || "").trim() && !addressOverride) {
       prepareAddressForGeneration().then((addressFallbackMessage) => {
-        generateRecords(addressFallbackMessage);
+        generateRecords(addressFallbackMessage, recordHistory);
       });
       return;
     }
-    generateRecords("");
+    generateRecords("", recordHistory);
   }
 
-  function generateRecords(addressFallbackMessage = "") {
+  function generateRecords(addressFallbackMessage = "", recordHistory = false) {
     const definition = data[state.selectedType];
     let count;
     try {
@@ -267,6 +322,7 @@ export function initGeneratorPanel({ state, refs, copyText }) {
       // Sem isso uma exceção nos geradores deixava o botão "sem efeito": nada
       // mudava na tela e o erro só aparecia no console.
       currentBatch = [];
+      displayedEntryId = null;
       state.currentResult = null;
       setBatchActionsEnabled(false);
       const message = `Não foi possível gerar os dados: ${error && error.message ? error.message : error}`;
@@ -280,12 +336,17 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     setBatchActionsEnabled(true);
     state.currentResult = currentBatch[0];
 
-    history = pushHistory(history, {
-      type: state.selectedType,
-      label: definition.title,
-      records: currentBatch
-    });
-    renderHistory();
+    if (recordHistory) {
+      history = pushHistory(history, {
+        type: state.selectedType,
+        label: definition.title,
+        records: currentBatch
+      });
+      displayedEntryId = history[0] ? history[0].id : null;
+      renderHistory();
+    } else {
+      displayedEntryId = null;
+    }
 
     resultTitle.textContent = count > 1 ? `${definition.label}: ${count} registros` : definition.title;
     if (batchStatus) {
@@ -294,13 +355,13 @@ export function initGeneratorPanel({ state, refs, copyText }) {
         ? `${successMessage} ${addressFallbackMessage}`
         : successMessage;
     }
-    renderResultFields(definition.fields.map(([label]) => label));
+    renderResultFields(definition.fields.map(([label]) => label), state.selectedType);
     // Sem rolagem automática: a tela fica onde o usuário estava ao escolher o tipo.
     if (resultSection) resultSection.classList.remove("is-hidden");
   }
 
   function setBatchActionsEnabled(enabled) {
-    [copyJsonButton, exportJsonButton, exportCsvButton, exportSqlButton, exportXmlButton].forEach((button) => {
+    [copyJsonButton, downloadMenuButton, exportJsonButton, exportCsvButton, exportSqlButton, exportXmlButton].forEach((button) => {
       if (button) button.disabled = !enabled;
     });
   }

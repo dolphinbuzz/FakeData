@@ -213,6 +213,57 @@ describe("content script", () => {
     expect(document.querySelector("#email").scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "center" });
   });
 
+  describe("Localizar (destaque temporário)", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const email = () => document.querySelector("#email");
+    const highlightEmail = () => sendContentMessage({ action: ACTIONS.HIGHLIGHT_FIELD, selector: "#email" });
+
+    it("usa !important para vencer páginas com outline: none !important", async () => {
+      // demo.automationtesting.in tem `.form-control { outline: none !important }`.
+      expect(await highlightEmail()).toEqual({ highlighted: true });
+      expect(email().style.getPropertyValue("outline")).toContain("#ef4444");
+      expect(email().style.getPropertyPriority("outline")).toBe("important");
+    });
+
+    it("reinicia o tempo a cada clique e some no fim, mesmo com cliques seguidos", async () => {
+      await highlightEmail();
+      vi.advanceTimersByTime(700);
+      await highlightEmail();
+      // 700 ms depois do segundo clique o primeiro tempo já teria acabado: continua destacado.
+      vi.advanceTimersByTime(1000);
+      expect(email().style.getPropertyValue("outline")).toContain("#ef4444");
+      vi.advanceTimersByTime(500);
+      expect(email().style.getPropertyValue("outline")).toBe("");
+      expect(email().style.getPropertyPriority("outline")).toBe("");
+    });
+
+    it("devolve o estilo original do campo, inclusive a prioridade", async () => {
+      email().style.setProperty("outline", "1px dashed blue", "important");
+      await highlightEmail();
+      await highlightEmail();
+      vi.advanceTimersByTime(1500);
+      expect(email().style.getPropertyValue("outline")).toBe("1px dashed blue");
+      expect(email().style.getPropertyPriority("outline")).toBe("important");
+    });
+
+    it("não apaga a marcação de um campo marcado durante o destaque", async () => {
+      await highlightEmail();
+      await sendContentMessage({ action: ACTIONS.MARK_FIELD, selector: "#email" });
+      vi.advanceTimersByTime(1500);
+      expect(email().style.getPropertyValue("outline")).toContain("#ef4444");
+      // Ao desmarcar, volta ao estilo de antes de tudo, não ao vermelho do destaque.
+      await sendContentMessage({ action: ACTIONS.UNMARK_FIELD, selector: "#email" });
+      expect(email().style.getPropertyValue("outline")).toBe("");
+    });
+  });
+
   it("remove controles antigos ao sincronizar uma lista vazia", async () => {
     await sendContentMessage({
       action: ACTIONS.UPDATE_PAGE_FIELD_CONTROLS,

@@ -20,7 +20,7 @@ Sistema de preenchimento automático de campos mapeados, suportando múltiplos t
 - O ano gerado é coerente com o modelo escolhido quando o catálogo possui faixa conhecida, no formato `AAAA/AAAA` (P2 parcial)
 
 ### Limpar Todos
-- Botão "Limpar todos" no painel / atalho `Alt+Shift+C`
+- Botão "Limpar" na barra fixa do painel / atalho `Alt+Shift+C`
 - Envia `CLEAR_PAGE_FIELDS` ao content script e limpa de fato os campos da página
 - Inputs, textareas, selects, custom selects, checkbox/radio e `contenteditable` recebem os eventos nativos
 - Falhas por seletor são contabilizadas sem interromper os demais campos

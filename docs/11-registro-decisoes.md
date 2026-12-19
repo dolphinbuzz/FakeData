@@ -91,3 +91,13 @@ que também traz os ADRs 009 e 010. Os módulos citados aqui são anteriores à 
 - Funções puras exportadas = fácil testar
 - `app.js`/`content.js` mais difíceis - meta 90%
 **Alternatives Considered**: Jest - rejeitado por config ESM complexa. Playwright - overkill para unit.
+## ADR 009: Identidade visual "Ficha" com fontes empacotadas
+**Status**: Accepted
+**Date**: 2026-12-19
+**Context**: Os botões tinham todos o mesmo peso e não diziam o que faziam; a proposta de UX aprovada ("Ficha": ficha cadastral preenchida a caneta azul e conferida com marca-texto) define cores com uma função cada e uma fonte legível para telas densas.
+**Decision**: Tokens em `src/styles/popup.css` (`:root` e `[data-theme="light"]`): caneta `--accent` = ação principal, marca-texto `--mark` = campo marcado, carimbo `--danger` = excluir/erro/seletor frágil, visto `--success` = preenchido. Atkinson Hyperlegible na interface e JetBrains Mono só em código (seletores, seed, atalhos), empacotadas em `src/fonts/` (woff2 + licenças SIL OFL 1.1) e carregadas por `@font-face` relativo. A página de privacidade usa os mesmos tokens.
+**Consequences**:
+- Nenhuma chamada de rede para fontes; continua valendo "a única chamada externa é a BrasilAPI"
+- ~66 KB a mais no pacote
+- Novos componentes usam os tokens, nunca cores fixas
+**Alternatives Considered**: Google Fonts por CDN - rejeitado (rede e privacidade). Fonte do sistema - rejeitado (não diferencia Il1/O0 em todos os sistemas).

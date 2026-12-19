@@ -126,7 +126,7 @@ grep '"version"' package.json | sed 's/.*"version": "\(.*\)".*/\1/'
 - Nome: FakeData
 - Descrição curta: Gere dados falsos para testes de QA de forma rápida
 - Descrição detalhada: README.md adaptado
-- Capturas de tela: Popup, Side Panel, Mapping Automático, Playground, Gerar Dados
+- Capturas de tela: Popup, Side Panel, Mapear campos (subaba Campos), Testar seletor, Gerar Dados
 - Categoria: Developer Tools / Productivity
 - Privacy Policy URL: link para PRIVACY_POLICY.md no GitHub
 
@@ -134,8 +134,8 @@ grep '"version"' package.json | sed 's/.*"version": "\(.*\)".*/\1/'
 1. Popup compacto (modo mapping)
 2. Side panel aberto
 3. Aba Gerar Dados (Pessoa/Veículo/Empresa)
-4. Mapeamento automático com campos
-5. Playground seletor CSS
+4. Subaba Campos com a lista e a barra fixa
+5. Subaba Testar seletor
 6. Modal catálogo veículos
 7. Perfis salvos
 

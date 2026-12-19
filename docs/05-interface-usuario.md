@@ -17,7 +17,7 @@ chrome.windows.getCurrent((win) => {
   isPopup = win.type === "popup";
 });
 ```
-- Popup: `applyPopupMode(true)` → oculta Generator, Playground, Selector Edition, botões extras
+- Popup: `applyPopupMode(true)` → oculta Generator, Testar seletor, Selector Edition, + Campo, Salvar e itens extras do menu ⋯
 - Side Panel/Tab: Interface completa
 
 ## Estrutura de Abas
@@ -26,13 +26,13 @@ chrome.windows.getCurrent((win) => {
 | Aba | ID | Conteúdo |
 |-----|-----|----------|
 | **Gerar Dados** | `generator-tab` | Pessoa/Veículo/Empresa, opções, resultado |
-| **Mapear Campos** | `mapping-tab` | Automático + Playground + Selector Edition |
+| **Mapear Campos** | `mapping-tab` | Campos + Testar seletor + Selector Edition |
 
 ### Sub-abas (Mapping)
 | Sub-aba | ID | Conteúdo |
 |---------|-----|----------|
-| **Automático** | `automatic-mapping-tab` | Scan, lista campos, ações |
-| **Playground** | `playground-mapping-tab` | CSS selector testing |
+| **Campos** | `automatic-mapping-tab` | Scan, lista campos, ações |
+| **Testar seletor** | `playground-mapping-tab` | CSS selector testing |
 | **Selector Edition** | `selector-edition-mapping-tab` | Edita seletor e tipo dos mapeamentos salvos |
 
 ## Gerar Dados (Aba Generator)
@@ -44,8 +44,10 @@ chrome.windows.getCurrent((win) => {
 
 ### Resultado
 - Título dinâmico ("Pessoa gerada", "Veículo gerado", "Empresa gerada")
-- Campos: Label + Valor + Botão copiar (📋)
+- Quantidade e seed ficam antes do botão Gerar (`.generator-run-options`)
+- Campos: Label + Valor + Botão copiar; em Pessoa, agrupados em `<details class="result-group">` por assunto (`domain/result-groups.js`): só Identificação começa aberta e o estado aberto de cada grupo se mantém entre gerações
 - Botão "Copiar JSON" → clipboard com objeto completo
+- Menu "Baixar" (`#download-menu-button`) com JSON, CSV, SQL e XML; desativado sem registros válidos
 
 ### Catálogo de Veículos (Modal)
 - Trigger: Botão "Cadastrar Marca x Modelo" (só em Veículo)
@@ -55,19 +57,25 @@ chrome.windows.getCurrent((win) => {
 
 ## Mapear Campos (Aba Mapping)
 
-### Automático
+### Campos
+- **Cartão de contexto** (`.mapping-context`): Página e Mapeamento; o menu ⋯ do mapeamento (`#mapping-options-menu`) tem Renomear, Exportar, Importar e Excluir
+- **Barra da lista** (`.mapping-toolbar`): contagem (`#page-fields-count`, "N campos"), Escanear, + Campo e menu ⋯ (`#more-actions-menu`)
+- **Menus ⋯**: `ui/action-menu.js` (`initActionMenu`); abre pelo botão, fecha com Escape (foco volta ao botão), clique fora ou ao escolher um item; setas navegam
+- **Opções de preenchimento** (`#fill-options-panel`): template, preenchimento condicional, intervalo entre campos, botões flutuantes e atalhos; aberto pelo item do menu Mais
+- **Barra fixa** (`.mapping-action-bar`, `position: sticky; bottom: 0`): Limpar, Salvar e Preencher todos; a lista rola por baixo
 - **URL monitorada**: Dropdown com uma opção por guia HTTP(S), mostrando a URL completa e selecionando pela identidade da guia (`tabId`)
 - **Escanear**: `SCAN_FIELDS` → lista campos com tipo inferido, mesclando com o mapeamento salvo (não remapeia; o remapeamento tem botão próprio)
 - **Linha de campo**: Label (editável), seletor pesquisável com 34 opções em ordem alfabética (33 tipos + auto), Seletor (editável), Fixed checkbox + value, Ações
 - Ao abrir o seletor de tipo, a busca aparece dentro da lista e filtra por rótulo ou chave, ignorando caixa e acentos; o tipo atual muda somente após escolher uma opção
 - Todos os campos da aba Gerar dados têm um tipo correspondente no mapeamento, incluindo Cor, Inscrição Estadual, Data de abertura e Segmento
-- **Ações por linha**: Marcar/Desmarcar, Localizar (🔍), Capturar (🎯), Preencher (📥)
-- **Ações em lote**: Marcar todos, Preencher todos, Salvar seletores, Limpar todos (limpa também os campos da página)
+- **Ações por linha** (com texto, sem botões só de ícone): Preencher ao lado do valor; Marcar/Desmarcar, Localizar e Capturar na última linha
+- **Etiquetas**: *Marcado na página* (amarelo, borda do cartão também), *Seletor frágil* (vermelho, com a sugestão no `title`), *obrigatório*
+- Em larguras até 360 px, o valor ocupa a linha inteira e os botões perdem os ícones
 - **Botões flutuantes**: Toggle persiste em `localStorage` + `chrome.storage`
 
-### Playground
+### Testar seletor
 - Input seletor CSS → contagem matches em tempo real
-- 🎯 Capturar próximo clique
+- Capturar próximo clique
 - Marcar/Desmarcar encontrados
 - Validação seletor inválido (borda vermelha)
 - Copiar JSON: `{locatorName: selector}`
@@ -76,20 +84,22 @@ chrome.windows.getCurrent((win) => {
 - Lista todos os mapeamentos salvos de todos os sites (`readAllProfiles`), agrupados por base URL; relê o storage sempre que a subaba é aberta
 - Clique num mapeamento → um por vez aberto, com seletor CSS (input) e tipo (select com `MAPPING_TYPES`) lado a lado; em telas estreitas o tipo desce
 - **Salvar alterações**: valida sintaxe (`isValidCssSelector`), grava com `writeProfiles`, recalcula a auditoria; seletor alterado vira `selectorRule: "manual"` e perde a `selectorSuggestion`
-- Sincroniza o dropdown de perfis e recarrega o mapeamento aberto na subaba Automático, se for o mesmo
-- Ações no topo do mapeamento aberto (ocultas com ele fechado); nome do mapeamento editável
+- Sincroniza o dropdown de perfis e recarrega o mapeamento aberto na subaba Campos, se for o mesmo
+- Salvar alterações e Copiar JSON no topo do mapeamento aberto (ocultos com ele fechado); nome do mapeamento editável
 - **Salvar alterações**: desativado até mudar nome, seletor ou tipo
-- **Descartar**: exclui o mapeamento (com `window.confirm`), sincronizando o select de perfis
-- **Copiar JSON**: mesma ação do botão da subaba Automático (`copyMappingJson` em `app.js`), aplicada a `profile.fields` do perfil salvo → `{ locatorName: selector }`
-- **Marcar/Desmarcar** por campo (na linha `[seletor][tipo][Marcar]`): `MARK_FIELD`/`UNMARK_FIELD` com o seletor digitado; compartilha `state.markedSelectors` com a subaba Automático; desativado se o mapeamento não é do site monitorado (`state.activeBaseUrl`)
+- **Excluir mapeamento**: no rodapé do cartão (`.selector-editor-footer`), longe do Salvar; exclui o mapeamento (com `window.confirm`), sincronizando o select de perfis
+- **Copiar JSON**: mesma ação de Copiar JSON dos seletores, na subaba Campos (`copyMappingJson` em `app.js`), aplicada a `profile.fields` do perfil salvo → `{ locatorName: selector }`
+- **Marcar/Desmarcar** por campo (na linha `[seletor][tipo][Marcar]`): `MARK_FIELD`/`UNMARK_FIELD` com o seletor digitado; compartilha `state.markedSelectors` com a subaba Campos; desativado se o mapeamento não é do site monitorado (`state.activeBaseUrl`)
 
 ## Perfis (Dropdown)
 - Agrupados por `pageUrl` normalizada (host e caminho; query string e fragmento são ignorados)
 - Seleção automática se apenas 1 perfil na URL
-- Ações: Renomear (modal), Excluir (confirmação)
+- Ações (menu ⋯ do mapeamento): Renomear (modal), Exportar, Importar, Excluir (confirmação)
 
 ## Temas
-- **Light/Dark**: Toggle ☀/☾ no header
+- **Identidade "Ficha"** (ADR 009): caneta azul `--accent` (ação principal), marca-texto `--mark` (campo marcado), carimbo `--danger` (excluir, erro, seletor frágil), visto `--success` (preenchido)
+- **Fontes**: Atkinson Hyperlegible (`--font-ui`) e JetBrains Mono (`--font-code`, só em código), em `src/fonts/` com licença OFL
+- **Light/Dark**: botão com ícone SVG de sol/lua no header
 - Persistência: `localStorage.fakedata-theme`
 - CSS Custom Properties: `--fg`, `--bg`, `--accent`, `--border`, `--muted`
 - Aplicado no `documentElement.dataset.theme`
@@ -105,12 +115,12 @@ chrome.windows.getCurrent((win) => {
 ## Atalhos de Teclado (`Alt+Shift+`)
 | Tecla | Ação | Seletor |
 |-------|------|---------|
-| `S` | Escanear campos | `#scan-fields-button` |
+| `S` | Escanear | `#scan-fields-button` |
 | `P` | Preencher todos | `#fill-all-button` |
 | `F` | Toggle flutuantes | `#floating-controls-toggle` |
-| `L` | Salvar seletores | `#save-mappings-button` |
+| `L` | Salvar mapeamento | `#save-mappings-button` |
 | `M` | Marcar todos | `#mark-all-button` |
-| `C` | Limpar todos | `#clear-all-button` |
+| `C` | Limpar preenchimentos | `#clear-all-button` |
 
 ## Estados de UI
 - `hidden` attribute (não `display:none`)
@@ -125,7 +135,9 @@ chrome.windows.getCurrent((win) => {
 - `src/scripts/app.js` - Composição dos controladores, bootstrap e coordenação de abas/mensagens
 - `src/scripts/ui/generator-panel.js` - Gerador, resultado e exportação JSON/CSV
 - `src/scripts/ui/vehicle-catalog-panel.js` - CRUD e modal do catálogo de veículos
-- `src/scripts/ui/selector-playground.js` - Playground de seletores
+- `src/scripts/ui/selector-playground.js` - Subaba Testar seletor
+- `src/scripts/ui/action-menu.js` - Menus ⋯ e painel de opções de preenchimento
+- `src/scripts/domain/result-groups.js` - Grupos dos resultados de Pessoa
 - `src/scripts/ui/selector-editor.js` - Subaba Selector Edition (edição de mapeamentos salvos)
 - `src/scripts/ui/profile-controls.js` - Perfis e modal de mapeamento
 - `src/scripts/ui/navigation-controls.js` - Tema, navegação, atalhos e modos popup/aba/painel

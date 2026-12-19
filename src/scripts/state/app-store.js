@@ -19,6 +19,9 @@ function createInitialState() {
     mappingModalConfirmHandler: null,
     pageFields: [],
     markedSelectors: new Set(),
+    // Campos preenchidos por aba e página ("tabId|url" -> Map seletor -> valor). Sobrevive às
+    // releituras automáticas dos campos; some quando a página recarrega ou a aba fecha.
+    filledFields: new Map(),
     vehicleCatalog: [],
     floatingControlsVisible: true,
     selectorPlaygroundMarked: false,

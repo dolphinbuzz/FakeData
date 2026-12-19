@@ -315,6 +315,108 @@ describe("popup app - gerador de dados", () => {
     expect(getResultFieldValues()).not.toEqual(segundaGeracao);
   });
 
+  it("exclui do histórico a geração selecionada", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    click("#generate-button");
+    const select = document.querySelector("#generation-history");
+    const ids = [...select.options].slice(1).map((option) => option.value);
+    const total = ids.length;
+    expect(select.options[0].textContent).toBe(`Histórico (${total})`);
+
+    // ids[0] é a geração que está na tela; exclui uma anterior.
+    select.value = ids[1];
+    click("#delete-history-button");
+
+    const restantes = [...select.options].slice(1).map((option) => option.value);
+    expect(restantes).toEqual([ids[0], ...ids.slice(2)]);
+    expect(select.options[0].textContent).toBe(`Histórico (${total - 1})`);
+    expect(document.querySelector("#batch-status").textContent).toBe("Geração excluída do histórico.");
+
+    // Excluída, não pode mais ser restaurada.
+    select.value = ids[1];
+    click("#restore-history-button");
+    expect(document.querySelector("#batch-status").textContent).toBe("Selecione uma geração do histórico.");
+  });
+
+  // Card reaberto (2ª vez): ao reabrir a extensão apareciam dois "históricos de Pessoa" que o
+  // usuário não gerou, vindos das gerações automáticas da abertura.
+  const historyIds = () => [...document.querySelector("#generation-history").options].slice(1).map((o) => o.value);
+
+  it("abre a extensão com o histórico vazio, mesmo mostrando um resultado", () => {
+    expect(getResultFieldValues().length).toBeGreaterThan(0);
+    expect(historyIds()).toEqual([]);
+    expect(document.querySelector("#generation-history").options[0].textContent).toBe("Histórico");
+  });
+
+  it("não guarda no histórico as gerações automáticas ao trocar o tipo", () => {
+    click("#generator-tab");
+    click('.type-button[data-type="vehicle"]');
+    click('.type-button[data-type="company"]');
+    click('.type-button[data-type="person"]');
+    expect(historyIds()).toEqual([]);
+  });
+
+  it("guarda no histórico uma entrada por clique em Gerar", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    expect(historyIds()).toHaveLength(1);
+    click('.type-button[data-type="vehicle"]');
+    click("#generate-button");
+    expect(historyIds()).toHaveLength(2);
+  });
+
+  // Card reaberto: excluir a geração exibida deixava os dados na tela, parecendo que nada mudou.
+  it("excluir a geração exibida também limpa o resultado da tela", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    const select = document.querySelector("#generation-history");
+    const exibida = select.options[1].value; // a mais recente é a que está na tela
+    expect(getResultFieldValues().length).toBeGreaterThan(0);
+
+    select.value = exibida;
+    click("#delete-history-button");
+
+    expect(getResultFieldValues()).toEqual([]);
+    expect(document.querySelector("#result-title").textContent).toBe("Nenhum resultado na tela");
+    expect(document.querySelector("#copy-json-button").disabled).toBe(true);
+    expect(document.querySelector("#download-menu-button").disabled).toBe(true);
+    expect(document.querySelector("#batch-status").textContent)
+      .toBe("Geração excluída do histórico. Gere novos dados ou restaure outra geração.");
+    expect([...select.options].map((option) => option.value)).not.toContain(exibida);
+  });
+
+  it("excluir outra geração mantém o resultado que está na tela", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    click("#generate-button");
+    const select = document.querySelector("#generation-history");
+    const naTela = getResultFieldValues();
+    select.value = select.options[2].value; // uma geração antiga
+
+    click("#delete-history-button");
+
+    expect(getResultFieldValues()).toEqual(naTela);
+    expect(document.querySelector("#copy-json-button").disabled).toBe(false);
+  });
+
+  it("mostra o botão Excluir com texto, ao lado de Restaurar", () => {
+    const button = document.querySelector("#delete-history-button");
+    expect(button.textContent.trim()).toBe("Excluir");
+    expect(document.querySelector("#restore-history-button").nextElementSibling).toBe(button);
+  });
+
+  it("pede para selecionar uma geração antes de excluir", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    const select = document.querySelector("#generation-history");
+    const antes = select.options.length;
+    select.value = "";
+    click("#delete-history-button");
+    expect(select.options.length).toBe(antes);
+    expect(document.querySelector("#batch-status").textContent).toBe("Selecione uma geração do histórico para excluir.");
+  });
+
   it("gera um lote e copia todos os registros como JSON", async () => {
     click("#generator-tab");
     document.querySelector("#batch-size").value = "3";
@@ -341,6 +443,66 @@ describe("popup app - gerador de dados", () => {
     expect(document.querySelector("#export-sql-button").disabled).toBe(true);
     expect(document.querySelector("#export-xml-button").disabled).toBe(true);
     expect(document.querySelector("#copy-json-button").disabled).toBe(true);
+  });
+
+  it("desativa o menu Baixar sem registros válidos e reativa depois de gerar", () => {
+    click("#generator-tab");
+    document.querySelector("#batch-size").value = "101";
+    click("#generate-button");
+    expect(document.querySelector("#download-menu-button").disabled).toBe(true);
+
+    document.querySelector("#batch-size").value = "1";
+    click("#generate-button");
+    expect(document.querySelector("#download-menu-button").disabled).toBe(false);
+  });
+
+  it("junta os quatro formatos num único menu Baixar", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    const menu = document.querySelector("#download-menu");
+    expect(menu.hidden).toBe(true);
+    click("#download-menu-button");
+    expect(menu.hidden).toBe(false);
+    expect([...menu.querySelectorAll("[role='menuitem']")].map((item) => item.textContent)).toEqual(["JSON", "CSV", "SQL", "XML"]);
+  });
+
+  it("pede quantidade e seed antes do botão Gerar", () => {
+    const generate = document.querySelector("#generate-button");
+    for (const id of ["#batch-size", "#seed-value"]) {
+      const position = document.querySelector(id).compareDocumentPosition(generate);
+      expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
+  it("agrupa os campos de Pessoa por assunto, com só Identificação aberta", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    const groups = [...document.querySelectorAll("#result-fields .result-group")];
+    expect(groups.map((group) => group.dataset.group))
+      .toEqual(["Identificação", "Contato", "Endereço", "Documentos", "Financeiro", "Digital e técnico"]);
+    expect(groups.filter((group) => group.open).map((group) => group.dataset.group)).toEqual(["Identificação"]);
+    const contato = groups[1];
+    expect([...contato.querySelectorAll(".field-label")].map((el) => el.textContent))
+      .toEqual(["E-mail", "Telefone", "Telefone fixo", "WhatsApp", "Segundo e-mail"]);
+    expect(contato.querySelector(".result-group-count").textContent).toBe("5 campos");
+  });
+
+  it("mantém aberto na próxima geração o grupo que o usuário abriu", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    const financeiro = document.querySelector('.result-group[data-group="Financeiro"]');
+    financeiro.open = true;
+    financeiro.dispatchEvent(new Event("toggle"));
+    click("#generate-button");
+    expect(document.querySelector('.result-group[data-group="Financeiro"]').open).toBe(true);
+  });
+
+  it("mostra Veículo numa lista única, sem grupos", () => {
+    click("#generator-tab");
+    click('.type-button[data-type="vehicle"]');
+    click("#generate-button");
+    expect(document.querySelector("#result-fields .result-group")).toBeNull();
+    expect(document.querySelectorAll("#result-fields > .result-field").length).toBeGreaterThan(5);
   });
 
   it("exporta o lote atual como arquivos JSON, CSV, SQL e XML", () => {

@@ -372,6 +372,36 @@
     return true;
   }
 
+  // Destaques temporários do Localizar, por elemento: guarda o estilo de antes do
+  // primeiro clique, para que cliques seguidos só reiniciem o tempo.
+  const activeHighlights = new Map();
+  const HIGHLIGHT_DURATION_MS = 1400;
+  const MARK_OUTLINE = "3px solid #ef4444";
+
+  function readOutline(target) {
+    return {
+      outline: target.style.getPropertyValue("outline"),
+      outlinePriority: target.style.getPropertyPriority("outline"),
+      offset: target.style.getPropertyValue("outline-offset"),
+      offsetPriority: target.style.getPropertyPriority("outline-offset")
+    };
+  }
+
+  function writeOutline(target, saved) {
+    target.style.setProperty("outline", saved.outline, saved.outlinePriority);
+    target.style.setProperty("outline-offset", saved.offset, saved.offsetPriority);
+  }
+
+  // `!important` vence páginas que zeram o contorno (ex.: `.form-control { outline: none !important }`).
+  function applyRedOutline(target) {
+    target.style.setProperty("outline", MARK_OUTLINE, "important");
+    target.style.setProperty("outline-offset", "2px", "important");
+  }
+
+  function isMarkedTarget(target) {
+    return Array.from(markedFields.values()).some((marked) => marked.target === target);
+  }
+
   function highlight(selector) {
     const element = find(selector);
     if (!element) return false;
@@ -379,14 +409,19 @@
       ? (element.querySelector("input, [role='combobox'], .ui-autocomplete-multiselect") || element)
       : element;
     target.scrollIntoView({ behavior: "smooth", block: "center" });
-    const previousOutline = target.style.outline;
-    const previousOffset = target.style.outlineOffset;
-    target.style.outline = "3px solid #ef4444";
-    target.style.outlineOffset = "2px";
-    setTimeout(() => {
-      target.style.outline = previousOutline;
-      target.style.outlineOffset = previousOffset;
-    }, 1400);
+    let state = activeHighlights.get(target);
+    if (state) clearTimeout(state.timer);
+    else {
+      state = { saved: readOutline(target) };
+      activeHighlights.set(target, state);
+    }
+    applyRedOutline(target);
+    state.timer = setTimeout(() => {
+      activeHighlights.delete(target);
+      // Se o campo foi marcado durante o destaque, a marcação continua.
+      if (isMarkedTarget(target)) applyRedOutline(target);
+      else writeOutline(target, state.saved);
+    }, HIGHLIGHT_DURATION_MS);
     return true;
   }
 
@@ -405,18 +440,15 @@
       markedFields.set(key, existing);
       return true;
     }
-    const previousOutline = target.style.outline;
-    const previousOffset = target.style.outlineOffset;
-    const previousOutlinePriority = target.style.getPropertyPriority("outline");
-    const previousOffsetPriority = target.style.getPropertyPriority("outline-offset");
-    target.style.setProperty("outline", "3px solid #ef4444", "important");
-    target.style.setProperty("outline-offset", "2px", "important");
+    // Durante um destaque do Localizar, o estilo "de antes" é o guardado por ele, não o vermelho.
+    const original = activeHighlights.get(target)?.saved || readOutline(target);
+    applyRedOutline(target);
     markedFields.set(key, {
       target,
-      previousOutline,
-      previousOffset,
-      previousOutlinePriority,
-      previousOffsetPriority
+      previousOutline: original.outline,
+      previousOffset: original.offset,
+      previousOutlinePriority: original.outlinePriority,
+      previousOffsetPriority: original.offsetPriority
     });
     return true;
   }
