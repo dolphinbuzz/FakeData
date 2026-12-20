@@ -1,4 +1,4 @@
-import { addVehicleModel, normalizeVehicleCatalog, removeVehicleBrand, removeVehicleModel, renameVehicleBrand } from "../data/vehicle-catalog.js";
+import { addVehicleModel, buildVehicleCatalogView, normalizeVehicleCatalog, removeVehicleBrand, removeVehicleModel, renameVehicleBrand } from "../data/vehicle-catalog.js";
 import { escapeHtml } from "../domain/html-utils.js";
 
 export function initVehicleCatalogPanel({ state, refs, generate, openRenameBrandModal }) {
@@ -24,19 +24,45 @@ export function initVehicleCatalogPanel({ state, refs, generate, openRenameBrand
     });
   }
 
+  function renderModel(entry, model) {
+    const name = escapeHtml(model.nome);
+    const brand = escapeHtml(entry.marca);
+    // Modelos padrão são só leitura; os do usuário mantêm editar e excluir.
+    if (model.origin !== "custom") return `<span class="vehicle-model">${name}</span>`;
+    return `<span class="vehicle-model is-custom" title="Modelo personalizado">
+            ${name} <button type="button" aria-label="Editar ${name}" data-edit-model="${brand}" data-model="${name}">✎</button>
+            <button type="button" aria-label="Excluir ${name}" data-remove-model="${brand}" data-model="${name}">×</button>
+          </span>`;
+  }
+
+  function renderBrand(entry, isOpen) {
+    const brand = escapeHtml(entry.marca);
+    const isCustom = entry.origin === "custom";
+    const count = entry.modelos.length;
+    const actions = isCustom
+      ? `<div class="vehicle-brand-actions">
+            <button type="button" class="copy-all-button" data-edit-brand="${brand}">Editar marca</button>
+            <button type="button" class="copy-all-button danger-button" data-remove-brand="${brand}">Excluir marca</button>
+          </div>`
+      : "";
+    return `<details class="vehicle-brand-row" data-brand-key="${escapeHtml(entry.marca.toLocaleLowerCase())}"${isOpen ? " open" : ""}>
+          <summary>
+            <span class="vehicle-brand-name">${brand}</span>
+            <span class="vehicle-origin-badge${isCustom ? " is-custom" : ""}">${isCustom ? "Personalizada" : "Padrão"}</span>
+            <span class="vehicle-model-count">${count} ${count === 1 ? "modelo" : "modelos"}</span>
+          </summary>
+          ${actions}
+          <div class="vehicle-models">${entry.modelos.map((model) => renderModel(entry, model)).join("")}</div>
+        </details>`;
+  }
+
   function renderVehicleCatalog() {
     if (!list) return;
-    list.innerHTML = state.vehicleCatalog.length
-      ? state.vehicleCatalog.map((entry) => `<div class="vehicle-brand-row">
-          <strong>${escapeHtml(entry.marca)}</strong>
-          <button type="button" class="copy-all-button" data-edit-brand="${escapeHtml(entry.marca)}">Editar marca</button>
-          <button type="button" class="copy-all-button danger-button" data-remove-brand="${escapeHtml(entry.marca)}">Excluir marca</button>
-          <div class="vehicle-models">${entry.modelos.map((model) => `<span class="vehicle-model">
-            ${escapeHtml(model)} <button type="button" aria-label="Editar ${escapeHtml(model)}" data-edit-model="${escapeHtml(entry.marca)}" data-model="${escapeHtml(model)}">✎</button>
-            <button type="button" aria-label="Excluir ${escapeHtml(model)}" data-remove-model="${escapeHtml(entry.marca)}" data-model="${escapeHtml(model)}">×</button>
-          </span>`).join("")}</div>
-        </div>`).join("")
-      : "<span class=\"muted\">Nenhum veículo personalizado cadastrado.</span>";
+    // Preserva as marcas abertas entre uma renderização e outra (ex.: ao excluir um modelo).
+    const openKeys = new Set([...list.querySelectorAll("details[open]")].map((item) => item.dataset.brandKey));
+    list.innerHTML = buildVehicleCatalogView(state.vehicleCatalog)
+      .map((entry) => renderBrand(entry, openKeys.has(entry.marca.toLocaleLowerCase())))
+      .join("");
     list.querySelectorAll("[data-remove-brand]").forEach((button) => {
       button.addEventListener("click", () => {
         state.vehicleCatalog = removeVehicleBrand(state.vehicleCatalog, button.dataset.removeBrand);

@@ -49,8 +49,9 @@ Módulo responsável pela geração de dados fictícios realistas para testes de
 ## Catálogo de Veículos
 - **Padrão**: 12 marcas com 1 modelo cada (Toyota Corolla, Volkswagen T-Cross, Chevrolet Onix, Honda Civic, Fiat Argo, Hyundai HB20, Nissan Kicks, Renault Kwid, Ford Ranger, Jeep Compass, Kia Sportage, BYD Dolphin)
 - **Customizável**: CRUD via modal (Adicionar/Editar/Excluir marca/modelo)
+- **Exibição no modal**: `buildVehicleCatalogView()` junta padrão e personalizado por marca, em ordem alfabética pt-BR; marcas e modelos padrão são só leitura (ADR 010)
 - **Persistência**: `chrome.storage.local` (`fakedata-vehicle-catalog`)
-- **Fallback**: Usa catálogo padrão se custom vazio
+- **Fallback**: Usa catálogo padrão se custom vazio; com algum modelo personalizado, a geração usa só o custom (o modal mostra os dois, mas não mescla na geração)
 - **Normalização**: Case-insensitive dedup de marcas e modelos (`normalizeVehicleCatalog`)
 
 ## Configurações do Usuário

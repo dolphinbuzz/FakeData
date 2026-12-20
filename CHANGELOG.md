@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A etiqueta "Preenchido" sumia quando a extensão relia os campos (ao voltar para a aba ou quando a página mudava) e não aparecia ao preencher pelos botões flutuantes
 
 ### Changed
+- Gerar dados > Veículo: o modal Cadastrar Marca x Modelo mostra todas as marcas, as padrão da extensão e as personalizadas, em ordem alfabética, recolhidas e com a etiqueta "Padrão" ou "Personalizada"; marcas e modelos padrão são só leitura, e os modelos que o usuário cadastrar numa marca padrão aparecem junto dela e podem ser editados ou excluídos
 - Gerar dados > Pessoa: a seção Identificação agora começa fechada, como as demais; as seções que o usuário abrir continuam abertas
 - Textos da interface padronizados em português: subaba "Selector Edition" virou "Editar seletores"; tipos Caixa de seleção, Botão de opção, Chave de API, Agente de usuário (User-Agent) e Endereço MAC; no resultado de Gerar dados, "API key" e "User agent" aparecem como "Chave de API" e "User-Agent" (as chaves do JSON/CSV/SQL/XML exportado não mudam)
 - Aba Mapear campos reorganizada: Página e Mapeamento num cartão compacto, com Renomear, Exportar, Importar e Excluir num menu ⋯; barra da lista com a contagem de campos, Escanear, + Campo e um menu ⋯ com as ações raras (Marcar todos, Remapear todos, Desfazer preenchimento, Copiar JSON dos seletores, Opções de preenchimento); Limpar, Salvar e Preencher todos numa barra fixa no rodapé, sempre visível ao rolar a lista
