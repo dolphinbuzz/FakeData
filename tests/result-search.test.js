@@ -53,6 +53,20 @@ describe("matchesResultSearch", () => {
   });
 });
 
+describe("matchesResultSearch - sinônimos", () => {
+  it("encontra a Rua também por endereço e logradouro, sem acentos nem caixa", () => {
+    expect(matchesResultSearch("Rua", "Endereço")).toBe(true);
+    expect(matchesResultSearch("Rua", "ender")).toBe(true);
+    expect(matchesResultSearch("Rua", "LOGRADOURO")).toBe(true);
+    expect(matchesResultSearch("Rua", "bairro")).toBe(false);
+  });
+
+  it("não espalha os sinônimos da Rua para outros campos", () => {
+    expect(matchesResultSearch("Bairro", "endereço")).toBe(false);
+    expect(matchesResultSearch("Número", "logradouro")).toBe(false);
+  });
+});
+
 describe("isSearchActive", () => {
   it("só considera ativa a busca com algum caractere visível", () => {
     expect(isSearchActive("a")).toBe(true);

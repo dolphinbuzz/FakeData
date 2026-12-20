@@ -134,3 +134,15 @@ que também traz os ADRs 009 e 010. Os módulos citados aqui são anteriores à 
 - As coordenadas da BrasilAPI costumam ser do centro do município
 **Pendente (decisão do usuário)**: guardar as respostas em `chrome.storage.local` para evitar reconsultas entre sessões. Não foi ativado: mudaria `PRIVACY_POLICY.md` (dados gravados no navegador) e precisaria de validade/limpeza do cache. Nenhuma estrutura de persistência foi criada.
 **Alternatives Considered**: Sortear dígitos e consultar até acertar - rejeitado (404 em excesso, uso abusivo). ViaCEP ou outra API com busca por logradouro - rejeitado (nova chamada externa; a regra do projeto é só BrasilAPI). Só a lista local, sem API - viável, mas o card pede dados atualizados.
+
+## ADR 013: Campo "Endereço" exibido como "Rua", com a chave de exportação mantida
+**Status**: Accepted
+**Date**: 2026-12-20
+**Context**: O campo "Endereço" de Gerar dados (Pessoa e Empresa) e o tipo de mapeamento `address` têm só o logradouro, mas "endereço" é o conjunto (rua, número, bairro, CEP, cidade, UF). O nome do campo é a chave das colunas exportadas (JSON, CSV, SQL, XML) e dos registros guardados no histórico.
+**Decision**: Mudar só o nome exibido. No resultado, `displayResultLabel` mostra a chave `Endereço` como "Rua" (como já faz com Chave de API e User-Agent); no menu de tipos, `address` passa a ter o rótulo "Rua". As chaves exportadas, o histórico e o identificador `address` dos perfis salvos não mudam. A busca do resultado e a do menu de tipos aceitam "endereço" e "logradouro" como sinônimos da Rua.
+**Consequences**:
+- Arquivos exportados, scripts e planilhas que leem a coluna `Endereço` continuam funcionando; gerações antigas do histórico restauram normalmente
+- A tela diz "Rua" e o arquivo diz `Endereço`: a diferença fica registrada na documentação
+- Mapeamentos salvos abrem e preenchem como antes, já mostrando "Rua"
+- A seção "Endereço" de Pessoa, "Endereço IP", "Endereço MAC" e a inferência de tipo ao escanear não mudam
+**Alternatives Considered**: Renomear também a chave para `Rua` - rejeitado: quebraria o formato dos arquivos exportados (mudança incompatível para quem automatiza a leitura) e deixaria o histórico com duas chaves para o mesmo dado. Um campo "Endereço completo" (rua, número, bairro, cidade, UF numa linha) fica para um card separado.

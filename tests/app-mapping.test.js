@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACTIONS } from "../src/scripts/messages.js";
+import { REAL_CEPS } from "../src/scripts/data/real-ceps.js";
 import { createChromeMock } from "./fixtures/chrome-mock.js";
 import { createPopupDOM, scannedFields } from "./fixtures/dom-factory.js";
 import { loadApp, nextTick } from "./helpers/app-loader.js";
@@ -53,13 +54,13 @@ describe("popup app - mapeamento de campos", () => {
     firstSearch.dispatchEvent(new Event("input", { bubbles: true }));
 
     expect([...rows[0].querySelectorAll(".page-field-type-option")].map((option) => option.value))
-      .toEqual(["address", "ip", "mac"]);
+      .toEqual(["ip", "mac", "address"]);
     expect(firstType.value).toBe(originalType);
     expect(rows[1].querySelectorAll(".page-field-type-option")).toHaveLength(secondOptions.length);
 
     rows[0].querySelector('.page-field-type-option[value="address"]').click();
     expect(getMappedFields()[0].type).toBe("address");
-    expect(firstType.querySelector(".page-field-type-value").textContent).toBe("Endereço");
+    expect(firstType.querySelector(".page-field-type-value").textContent).toBe("Rua");
     expect(firstMenu.hidden).toBe(true);
 
     firstType.focus();
@@ -329,6 +330,44 @@ describe("popup app - preenchimento", () => {
     expect(fillAllMessage.fields[1].value).toMatch(/^\d{3}\.\d{3}\.\d{3}-\d{2}$|^\d{11}$/);
     expect(fillAllMessage.fields[1].value).not.toBe("99999999999");
     expect(getPageFieldsStatus()).toBe("2 de 2 campo(s) preenchido(s).");
+  });
+
+  it("mapeamento salvo com o tipo address continua abrindo como Rua e preenchendo o logradouro", async () => {
+    appUtils.cleanup();
+    // Formato gravado antes da troca do rótulo: o perfil guarda só o identificador do tipo.
+    chromeMock = createChromeMock({
+      scanFields: scannedFields,
+      profiles: [{
+        id: "profile-rua",
+        name: "Cadastro com endereço",
+        pageUrl: "https://sistema.example.test/cadastro",
+        fields: [{ ...scannedFields[0], dataType: "address", fixed: false, fixedValue: "" }]
+      }]
+    });
+    const originalFetch = globalThis.fetch;
+    // Sem rede: o preenchimento usa a lista local de CEPs.
+    globalThis.fetch = vi.fn().mockRejectedValue(new Error("offline"));
+    try {
+      createPopupDOM();
+      appUtils = await loadApp(chromeMock);
+      expect(document.querySelector("#saved-mappings-select").value).toBe("profile-rua");
+
+      const row = document.querySelector(".page-field");
+      expect(row.querySelector(".page-field-type-value").textContent).toBe("Rua");
+      expect(getMappedFields()[0].type).toBe("address");
+
+      appUtils.clearSentMessages();
+      click("#fill-all-button");
+      for (let i = 0; i < 5; i += 1) await nextTick();
+
+      const fillAllMessage = getLastSentMessage(chromeMock, ACTIONS.FILL_ALL);
+      const addressField = fillAllMessage.fields.find((field) => field.selector === scannedFields[0].selector);
+      // Rua da lista local ou, para CEP geral sem logradouro, uma rua genérica ("Rua …"/"Avenida …").
+      const localStreets = REAL_CEPS.map((cep) => cep.street).filter(Boolean);
+      expect(localStreets.includes(addressField.value) || /^(Rua|Avenida) /.test(addressField.value)).toBe(true);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   it("não oferece preenchimento condicional na interface", () => {

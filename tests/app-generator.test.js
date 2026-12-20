@@ -203,7 +203,7 @@ describe("popup app - gerador de dados", () => {
       expect(valueFor("Cidade")).toBe("Blumenau");
       expect(valueFor("Estado")).toBe("SC - Santa Catarina");
       expect(valueFor("Bairro")).toBe("Centro");
-      expect(valueFor("Endereço")).toBe("Rua Doutor Luiz de Freitas Melro");
+      expect(valueFor("Rua")).toBe("Rua Doutor Luiz de Freitas Melro");
       expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(fetchMock).toHaveBeenCalledWith(
         "https://brasilapi.com.br/api/cep/v2/89010025",
@@ -431,6 +431,33 @@ describe("popup app - gerador de dados", () => {
     const copied = JSON.parse(navigator.clipboard.writeText.mock.calls.at(-1)[0]);
     expect(copied).toHaveProperty("API key");
     expect(copied).toHaveProperty("User agent");
+  });
+
+  it("mostra o logradouro como Rua em Pessoa, dentro da seção Endereço, sem mudar a chave do JSON", async () => {
+    click("#generator-tab");
+    click("[data-type='person']");
+    click("#generate-button");
+
+    const enderecoGroup = document.querySelector('.result-group[data-group="Endereço"]');
+    const groupLabels = [...enderecoGroup.querySelectorAll(".field-label")].map((el) => el.textContent);
+    expect(groupLabels).toEqual(["CEP", "Rua", "Número", "Bairro", "Cidade", "Estado", "Latitude", "Longitude"]);
+    expect(document.querySelector("[aria-label='Copiar Rua']")).not.toBeNull();
+
+    click("#copy-json-button");
+    await nextTick();
+    const copied = JSON.parse(navigator.clipboard.writeText.mock.calls.at(-1)[0]);
+    expect(copied).toHaveProperty("Endereço");
+    expect(copied).not.toHaveProperty("Rua");
+  });
+
+  it("mostra o logradouro como Rua em Empresa, sem campo chamado Endereço", () => {
+    click("#generator-tab");
+    click("[data-type='company']");
+    click("#generate-button");
+
+    const labels = [...document.querySelectorAll("#result-fields .field-label")].map((el) => el.textContent);
+    expect(labels).toContain("Rua");
+    expect(labels).not.toContain("Endereço");
   });
 
   it("impede exportar quando a quantidade do lote é inválida", () => {
@@ -783,6 +810,17 @@ describe("popup app - busca no resultado de Gerar dados", () => {
     expect(visibleLabels()).toEqual(["Chave de API"]);
     type("#result-search", "api key");
     expect(visibleLabels()).toEqual([]);
+  });
+
+  it("encontra a Rua buscando por rua e também por endereço ou logradouro", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    type("#result-search", "rua");
+    expect(visibleLabels()).toEqual(["Rua"]);
+    type("#result-search", "endereco");
+    expect(visibleLabels()).toEqual(["Rua"]);
+    type("#result-search", "Logradouro");
+    expect(visibleLabels()).toEqual(["Rua"]);
   });
 
   it("ao limpar a busca volta ao estado anterior das seções, sem guardar as que a busca abriu", () => {
