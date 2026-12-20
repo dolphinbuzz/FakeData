@@ -80,7 +80,7 @@ describe("popup app - endereços reais com a BrasilAPI", () => {
     expect(cepCalls(fetchMock)).toHaveLength(1);
     expect(cepCalls(fetchMock)[0][0]).toBe("https://brasilapi.com.br/api/cep/v2/11010010");
     expect(valueFor("CEP")).toBe("11010-010");
-    expect(valueFor("Endereço")).toBe("Rua Cidade de Toledo (API)");
+    expect(valueFor("Rua")).toBe("Rua Cidade de Toledo (API)");
     expect(valueFor("Bairro")).toBe("Centro");
     expect(valueFor("Cidade")).toBe("Santos");
     expect(valueFor("Estado")).toBe("SP - São Paulo");
@@ -111,7 +111,7 @@ describe("popup app - endereços reais com a BrasilAPI", () => {
     click("#generate-button");
     await vi.waitFor(() => expect(document.querySelector("#batch-status").textContent)
       .toBe("1 registro gerado. BrasilAPI indisponível; endereços da lista local usados."));
-    expect(valueFor("Endereço")).toBe("Rua Cidade de Toledo");
+    expect(valueFor("Rua")).toBe("Rua Cidade de Toledo");
     expect(valueFor("Latitude")).toBe("-23.960830");
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -145,7 +145,7 @@ describe("popup app - endereços reais com a BrasilAPI", () => {
 
     expect(cepCalls(fetchMock)).toHaveLength(2);
     expect(valueFor("Estado")).toBe("RJ - Rio de Janeiro");
-    expect(valueFor("Endereço")).toMatch(/\(API\)$/);
+    expect(valueFor("Rua")).toMatch(/\(API\)$/);
   });
 
   it("lote inválido mostra o erro sem consultar a API", () => {

@@ -34,11 +34,13 @@ Sistema de descoberta, inferência e mapeamento de campos de formulário em pág
 |-----------|-------|------------|
 | Identificação | `name`, `cpf`, `cnpj`, `rg` | name, placeholder, autocomplete, pattern |
 | Contato | `email`, `phone` | type=email/tel, autocomplete, label |
-| Endereço | `cep`, `address`, `number`, `neighborhood`, `city`, `state` | autocomplete, label, select options (UF) |
+| Endereço | `cep`, `address` (exibido como **Rua**: só o logradouro), `number`, `neighborhood`, `city`, `state` | autocomplete, label, select options (UF); campos chamados endereco, address, logradouro, rua etc. continuam inferidos como `address` |
 | Pessoal | `birthDate`, `gender`, `mother`, `father`, `profession`, `income` | label, type=date/month, select options |
 | Veículo | `brand`, `model`, `color`, `year`, `plate`, `chassi`, `renavam` | label, placeholder |
 | Empresa | `company`, `stateRegistration`, `openingDate`, `segment`, `website` | autocomplete=organization, label |
 | UI | `checkbox`, `radio`, `text`, `number` | type attribute |
+
+No menu de tipos (Mapear campos > Campos e Editar seletores), `address` aparece como "Rua"; a busca do menu também o encontra por "endereço" e "logradouro" (`TYPE_SEARCH_SYNONYMS` em `data/mapping-types.js`). Os perfis salvos guardam o identificador `address`, não o rótulo, por isso mapeamentos antigos abrem e preenchem como antes, já mostrando "Rua".
 
 Todos os campos gerados nas categorias Pessoa, Veículo e Empresa possuem um tipo correspondente para preenchimento. Para Veículo e Empresa, isso inclui Cor, Inscrição Estadual, Data de abertura e Segmento.
 

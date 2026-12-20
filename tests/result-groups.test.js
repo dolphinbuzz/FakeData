@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupResultLabels } from "../src/scripts/domain/result-groups.js";
+import { displayResultLabel, groupResultLabels } from "../src/scripts/domain/result-groups.js";
 import { createGeneratorData } from "../src/scripts/generators/dataset.js";
 
 describe("groupResultLabels", () => {
@@ -25,5 +25,16 @@ describe("groupResultLabels", () => {
     const groups = groupResultLabels("person", labels);
     expect(groups.map((group) => group.title)).not.toContain("Outros");
     expect(groups.flatMap((group) => group.labels).sort()).toEqual([...labels].sort());
+  });
+});
+
+describe("displayResultLabel", () => {
+  it("mostra a chave Endereço (só o logradouro) como Rua", () => {
+    expect(displayResultLabel("Endereço")).toBe("Rua");
+  });
+
+  it("mantém os nomes que não têm troca", () => {
+    expect(displayResultLabel("Bairro")).toBe("Bairro");
+    expect(displayResultLabel("API key")).toBe("Chave de API");
   });
 });

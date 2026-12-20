@@ -17,7 +17,7 @@ Módulo responsável pela geração de dados fictícios realistas para testes de
 | Data Nasc. | Entre 1970-2003 | `DD/MM/AAAA` |
 | Mãe/Pai | Nomes compostos | 2 sobrenomes distintos |
 | CEP | CEP real da lista local (`data/real-ceps.js`), atualizado pela BrasilAPI | `00000-000` |
-| Endereço | Rua e bairro do mesmo CEP + número aleatório | CEP geral (rua/bairro nulos): rua genérica e bairro "Centro" |
+| Rua | Logradouro do mesmo CEP (bairro e número aleatório em linhas próprias). Chave `Endereço` na exportação e no histórico (ADR 013) | CEP geral (rua/bairro nulos): rua genérica e bairro "Centro" |
 | Cidade/Estado | Do mesmo CEP, filtrado pela UF/cidade escolhida | 27 UFs com cidades reais |
 | Latitude/Longitude | Do mesmo CEP (a BrasilAPI costuma devolver o centro do município) | 6 casas decimais |
 | Profissão | Lista pré-definida | 15 opções |
@@ -45,7 +45,7 @@ Módulo responsável pela geração de dados fictícios realistas para testes de
 | Site | URL baseada no nome | `https://www.nome{N}.com.br` |
 | Telefone | Fixo com DDD | `(DD) XXXX-XXXX` |
 | Segmento | Lista pré-definida | 10 opções |
-| Endereço completo | CEP, rua, número, bairro, cidade, estado | Igual pessoa |
+| CEP, Rua, Número, Bairro, Cidade, Estado | Mesmo endereço coerente de Pessoa (Rua com chave `Endereço` na exportação) | Igual pessoa |
 
 ## Catálogo de Veículos
 - **Padrão**: 12 marcas com 1 modelo cada (Toyota Corolla, Volkswagen T-Cross, Chevrolet Onix, Honda Civic, Fiat Argo, Hyundai HB20, Nissan Kicks, Renault Kwid, Ford Ranger, Jeep Compass, Kia Sportage, BYD Dolphin)

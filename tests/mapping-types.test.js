@@ -13,11 +13,19 @@ describe("mapping-types", () => {
 
   it("filtra por rótulo ou chave sem diferenciar caixa e acentos", () => {
     expect(filterMappingTypes("ENDERECO")).toEqual([
-      ["address", "Endereço"],
       ["ip", "Endereço IP"],
-      ["mac", "Endereço MAC"]
+      ["mac", "Endereço MAC"],
+      ["address", "Rua"]
     ]);
     expect(filterMappingTypes("BIRTHdate")).toEqual([["birthDate", "Data de nascimento"]]);
+  });
+
+  it("chama de Rua o tipo do logradouro e o encontra por rua, endereço ou logradouro", () => {
+    expect(MAPPING_TYPES).toContainEqual(["address", "Rua"]);
+    expect(MAPPING_TYPES.map(([, label]) => label)).not.toContain("Endereço");
+    expect(filterMappingTypes("rua")).toContainEqual(["address", "Rua"]);
+    expect(filterMappingTypes("logradouro")).toEqual([["address", "Rua"]]);
+    expect(filterMappingTypes("endereço").map(([value]) => value)).toContain("address");
   });
 
   it("retorna todos os tipos quando a busca está vazia", () => {
