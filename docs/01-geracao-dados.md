@@ -52,7 +52,7 @@ Módulo responsável pela geração de dados fictícios realistas para testes de
 - **Customizável**: CRUD via modal (Adicionar/Editar/Excluir marca/modelo)
 - **Exibição no modal**: `buildVehicleCatalogView()` junta padrão e personalizado por marca, em ordem alfabética pt-BR; marcas e modelos padrão são só leitura (ADR 010)
 - **Persistência**: `chrome.storage.local` (`fakedata-vehicle-catalog`)
-- **Fallback**: Usa catálogo padrão se custom vazio; com algum modelo personalizado, a geração usa só o custom (o modal mostra os dois, mas não mescla na geração)
+- **Geração**: `mergeVehicleCatalogs()` junta padrão e personalizado por marca (sem diferenciar maiúsculas, sem repetir modelo); `pickVehicle` e `resolveVehicleContext` sorteiam nessa lista. Marcas padrão vêm primeiro, na ordem padrão, e as novas depois, na ordem salva (ADR 010)
 - **Normalização**: Case-insensitive dedup de marcas e modelos (`normalizeVehicleCatalog`)
 
 ## Configurações do Usuário

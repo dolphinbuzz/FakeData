@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACTIONS } from "../src/scripts/messages.js";
+import { mergeVehicleCatalogs } from "../src/scripts/data/vehicle-catalog.js";
 import { createChromeMock } from "./fixtures/chrome-mock.js";
 import { createPopupDOM, scannedFields } from "./fixtures/dom-factory.js";
 import { loadApp, nextTick } from "./helpers/app-loader.js";
@@ -152,14 +153,21 @@ describe("popup app - mapeamento de campos", () => {
     createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
+    // Sorteia a Ford no catálogo combinado (padrão + personalizado) e o último modelo dela.
+    const fordIndex = mergeVehicleCatalogs([{ marca: "Ford", modelos: ["Ka"] }]).findIndex((entry) => entry.marca === "Ford");
+    const brandCount = mergeVehicleCatalogs([]).length;
+    // Um valor fixo no meio da faixa da Ford também cai no último modelo dela (Ka).
+    vi.spyOn(Math, "random").mockReturnValue((fordIndex + 0.5) / brandCount);
     click("[data-type='vehicle']");
+    vi.restoreAllMocks();
 
     expect(document.querySelector("#vehicle-catalog-list").textContent).toContain("Ford");
     expect(document.querySelector("#vehicle-catalog-list").textContent).toContain("Ka");
     expect(document.querySelector("#vehicle-catalog-list").textContent).toContain("Ranger");
     const values = getResultFieldValues();
     expect(values).toContain("Ford");
-    expect(["Ka", "Ranger"]).toContain(values[1]);
+    // O modelo personalizado (Ka) entra junto do modelo padrão da Ford (Ranger).
+    expect(values[1]).toBe("Ka");
   });
 
   it("sinaliza campos obrigatórios detectados no escaneamento", () => {

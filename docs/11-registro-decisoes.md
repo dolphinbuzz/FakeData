@@ -104,12 +104,13 @@ que também traz os ADRs 009 e 010. Os módulos citados aqui são anteriores à 
 ## ADR 010: Modal de veículos mostra o catálogo padrão junto do personalizado
 **Status**: Accepted
 **Date**: 2026-12-20
-**Context**: O modal "Cadastrar Marca x Modelo" listava só o catálogo salvo pelo usuário; sem nenhum item aparecia "Nenhum veículo personalizado cadastrado." e o usuário não via as marcas que a extensão já conhece. A geração não mescla os catálogos: `pickVehicle` e `resolveVehicleContext` usam o catálogo personalizado quando ele tem algum modelo e o padrão só quando ele está vazio.
+**Context**: O modal "Cadastrar Marca x Modelo" listava só o catálogo salvo pelo usuário; sem nenhum item aparecia "Nenhum veículo personalizado cadastrado." e o usuário não via as marcas que a extensão já conhece. Na época, a geração não mesclava os catálogos: `pickVehicle` e `resolveVehicleContext` usavam o catálogo personalizado quando ele tinha algum modelo e o padrão só quando ele estava vazio.
 **Decision**: `buildVehicleCatalogView()` (`data/vehicle-catalog.js`) monta uma visão só de exibição: junta padrão e personalizado por marca, sem diferenciar maiúsculas (mesma chave de `normalizeVehicleCatalog`), em ordem `localeCompare(..., "pt-BR")`. Marca que existe no padrão fica "Padrão", com a grafia padrão e sem Editar/Excluir marca; os modelos padrão são só leitura e os modelos salvos pelo usuário nela continuam editáveis e removíveis (inclusive um que repita um modelo padrão, para que ele sempre consiga tirá-lo do catálogo salvo). Marca só do usuário fica "Personalizada", com as ações de antes. Cada marca é um `<details>` recolhido; a lista rola dentro do modal e as marcas abertas continuam abertas depois de salvar. A regra de geração não mudou; o modal explica isso numa nota.
 **Consequences**:
 - O formato salvo em `fakedata-vehicle-catalog` não muda; o catálogo padrão nunca é gravado no storage
-- Cadastrar um modelo numa marca padrão (ex.: Toyota Etios) ainda faz a geração usar só os personalizados
-**Alternatives Considered**: Mesclar também na geração - adiado: muda a distribuição dos dados gerados e as saídas com seed; pede um card próprio.
+- ~~Cadastrar um modelo numa marca padrão (ex.: Toyota Etios) ainda faz a geração usar só os personalizados~~ (resolvido na atualização abaixo)
+**Alternatives Considered**: Mesclar também na geração - adiado na primeira versão; feito na atualização abaixo.
+**Atualização (2026-12-20, bug "cadastrar marca x modelo ignora os veículos já cadastrados")**: a geração passou a usar `mergeVehicleCatalogs()`, que junta padrão e personalizado com a mesma chave por marca e por modelo. As marcas padrão vêm primeiro, na ordem e na grafia padrão (com os modelos do usuário depois dos padrão), e as marcas novas no fim, na ordem salva. Consequências: quem tem catálogo personalizado passa a receber também os veículos padrão, e a saída com `withSeed` muda para esse caso (continua determinística para o mesmo catálogo); sem catálogo personalizado nada muda. Ano, combustível, motorização e valor FIPE continuam calculados a partir de marca e modelo, então seguem coerentes.
 
 ## ADR 011: Atalhos na página testada pelo content script, não por chrome.commands
 **Status**: Accepted

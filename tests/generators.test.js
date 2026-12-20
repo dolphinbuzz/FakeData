@@ -91,12 +91,16 @@ describe("geradores", () => {
   });
 
   it("usa gerarAno quando o catálogo do gerador não tem faixa de ano", () => {
+    // O catálogo do usuário fica depois do padrão: 0,999 sorteia a marca personalizada.
+    vi.spyOn(Math, "random").mockReturnValue(0.999);
     const data = createGeneratorData({
       getVehicleCatalog: () => [{ marca: "Marca X", modelos: ["Modelo Y"] }],
     });
     const context = data.vehicle.context();
     const anoField = data.vehicle.fields.find(([label]) => label === "Ano");
 
+    vi.restoreAllMocks();
+    expect(context.marca).toBe("Marca X");
     expect(context.ano).toBeUndefined();
     expect(anoField[1](context)).toMatch(/^20\d{2}\/20\d{2}$/);
   });
@@ -457,11 +461,11 @@ describe("geradores", () => {
     expect(generateMappedValue("renavam", context)).toMatch(/^\d{11}$/);
     expect(generateMappedValue("renavam", context)).toMatch(/^\d{11}$/);
     expect(generateMappedValue("brand", context, "", {
-      getVehicleCatalog: () => [{ marca: "Ford", modelos: ["Ka"] }]
-    })).toBe("Ford");
+      vehicleContext: { marca: "Troller", modelo: "T4" }
+    })).toBe("Troller");
     expect(generateMappedValue("model", context, "", {
-      getVehicleCatalog: () => [{ marca: "Ford", modelos: ["Ka"] }]
-    })).toBe("Ka");
+      vehicleContext: { marca: "Troller", modelo: "T4" }
+    })).toBe("T4");
   });
 
   it("gera valores para todos os campos que não tinham tipo mapeável", () => {
