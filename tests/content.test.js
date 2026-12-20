@@ -466,6 +466,45 @@ describe("content script", () => {
     setTimeoutSpy.mockRestore();
   });
 
+  // Bug: Limpar durante o Preencher todos deixava os campos seguintes serem preenchidos
+  // depois da limpeza (e a etiqueta Preenchido voltava no popup).
+  it("Limpar interrompe um Preencher todos em andamento", async () => {
+    const preenchimento = sendContentMessage({
+      action: ACTIONS.FILL_ALL,
+      delay: 30,
+      fields: [
+        { selector: "#email", value: "a@example.test" },
+        { selector: "#cpf", value: "12345678900" },
+        { selector: "#uf", value: "SP" }
+      ]
+    });
+    await new Promise((resolveTick) => setTimeout(resolveTick, 10));
+    expect(document.querySelector("#email").value).toBe("a@example.test");
+
+    const limpeza = await sendContentMessage({ action: ACTIONS.CLEAR_PAGE_FIELDS, selectors: ["#email", "#cpf", "#uf"] });
+    expect(limpeza).toEqual({ cleared: 3, total: 3, failed: [] });
+
+    expect(await preenchimento).toEqual({ filled: 0, total: 3, failed: [], cancelled: true });
+    expect(document.querySelector("#email").value).toBe("");
+    expect(document.querySelector("#cpf").value).toBe("");
+    expect(document.querySelector("#uf").value).toBe("");
+    // O preenchimento interrompido não deixa nada para desfazer.
+    expect(await sendContentMessage({ action: ACTIONS.UNDO_FILL })).toMatchObject({ restored: 0 });
+  });
+
+  it("apaga o campo que terminou de ser preenchido depois do Limpar", async () => {
+    const uf = document.querySelector("#uf");
+    // Select sem opções: o preenchimento fica esperando as opções carregarem.
+    uf.innerHTML = "";
+    const preenchimento = sendContentMessage({ action: ACTIONS.FILL_ALL, fields: [{ selector: "#uf", value: "SP" }] });
+    await new Promise((resolveTick) => setTimeout(resolveTick, 20));
+    await sendContentMessage({ action: ACTIONS.CLEAR_PAGE_FIELDS, selectors: ["#uf"] });
+    uf.innerHTML = '<option value="">Selecione</option><option value="SP">SP</option>';
+
+    expect(await preenchimento).toMatchObject({ cancelled: true });
+    expect(uf.value).toBe("");
+  });
+
   it("atualiza o título do botão de campo quando o preenchimento falha", async () => {
     await sendContentMessage({
       action: ACTIONS.UPDATE_PAGE_FIELD_CONTROLS,
