@@ -592,7 +592,7 @@ describe("popup app - atalhos de teclado", () => {
     pressShortcut("s");
     pressShortcut("p");
     pressShortcut("l");
-    pressShortcut("m");
+    pressShortcut("h");
     pressShortcut("f");
     await nextTick();
 
@@ -611,7 +611,7 @@ describe("popup app - atalhos de teclado", () => {
     expect(document.querySelector("#fill-all-button").title).toContain("Alt+Shift+P");
     expect(document.querySelector("#floating-controls-toggle").getAttribute("aria-label")).toContain("Alt+Shift+F");
     expect(document.querySelector("#save-mappings-button").title).toContain("Alt+Shift+L");
-    expect(document.querySelector("#mark-all-button").title).toContain("Alt+Shift+M");
+    expect(document.querySelector("#mark-all-button").title).toContain("Alt+Shift+H");
   });
 
   it("não executa atalhos enquanto o foco está em campo editável", async () => {

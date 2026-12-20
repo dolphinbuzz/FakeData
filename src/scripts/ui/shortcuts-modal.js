@@ -5,6 +5,7 @@ import {
   DEFAULT_SHORTCUTS,
   SHORTCUT_ACTIONS,
   mergeWithDefaults,
+  serializeShortcuts,
   shortcutFromEvent,
   validateShortcut
 } from "../domain/keyboard-shortcuts.js";
@@ -108,7 +109,7 @@ export function initShortcutsModal({ refs }) {
 
   // Grava no storage; só aplica na interface se a gravação deu certo.
   function persist(next, onSaved) {
-    chrome.storage.local.set({ [SHORTCUTS_STORAGE_KEY]: next }, () => {
+    chrome.storage.local.set({ [SHORTCUTS_STORAGE_KEY]: serializeShortcuts(next) }, () => {
       const error = chrome.runtime.lastError;
       if (error) {
         console.error("Não foi possível salvar os atalhos.", error);

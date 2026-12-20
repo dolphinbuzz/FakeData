@@ -75,7 +75,7 @@ describe("popup app - organização da aba Mapear campos", () => {
     expect($("#more-actions-menu").hidden).toBe(true);
     expect($("#mark-all-button span").textContent).toBe("Desmarcar todos");
     // O atalho continua visível ao lado do rótulo.
-    expect($("#mark-all-button kbd").textContent).toBe("Alt+Shift+M");
+    expect($("#mark-all-button kbd").textContent).toBe("Alt+Shift+H");
   });
 
   it("guarda Renomear, Exportar, Importar e Excluir no menu do mapeamento", async () => {
