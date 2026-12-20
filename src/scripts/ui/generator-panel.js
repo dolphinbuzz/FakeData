@@ -3,12 +3,17 @@ import { DDDS, ESTADOS } from "../data/estados.js";
 import { escapeHtml } from "../domain/html-utils.js";
 import { parseBatchSize, serializeRecordsAsCsv, serializeRecordsAsJson, serializeRecordsAsSql, serializeRecordsAsXml } from "../domain/batch-export.js";
 import { formatHistoryLabel, getHistoryEntry, pushHistory, removeHistoryEntry } from "../domain/generation-history.js";
-import { withSeed } from "../domain/random-source.js";
-import { resolveFieldValue } from "../domain/field-value.js";
+import { normalizeSeed, withSeed } from "../domain/random-source.js";
+import { resolveFieldType, resolveFieldValue } from "../domain/field-value.js";
 import { resolveVehicleContext } from "../domain/vehicle-context.js";
 import { fetchAddressByCep, fetchMunicipiosByUf } from "../domain/address-api.js";
+import { pickRealAddress } from "../domain/real-address.js";
+import { realAddressService } from "../domain/real-address-service.js";
 import { downloadFile } from "./download.js";
 import { displayResultLabel, groupResultLabels } from "../domain/result-groups.js";
+
+// Tipos de mapeamento que vêm do endereço da geração.
+const ADDRESS_FIELD_TYPES = new Set(["cep", "address", "neighborhood", "city", "state", "latitude", "longitude"]);
 
 export function initGeneratorPanel({ state, refs, copyText }) {
   const {
@@ -54,6 +59,11 @@ export function initGeneratorPanel({ state, refs, copyText }) {
 
   let addressOverride = null;
   let municipalityRequestId = 0;
+  // Endereços já resolvidos (BrasilAPI ou lista) para a geração em andamento. Os registros
+  // usam um por vez, em rodízio: num lote, no máximo BATCH_DISTINCT_CEP_LIMIT CEPs distintos.
+  let addressPool = null;
+  let addressPoolIndex = 0;
+  let generationRequestId = 0;
   const generatorConfig = {
     getState: () => gerarEstadoSelecionado(),
     ddds: DDDS,
@@ -67,6 +77,8 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     getAgeRange: () => parseAgeRange(ageRange ? ageRange.value : "all"),
     getPixType: () => pixType ? pixType.value : "aleatoria",
     getAddressOverride: () => addressOverride,
+    getRealAddress: (estado, cidade) => nextPoolAddress()
+      || pickRealAddress({ uf: estado && estado.sigla, city: cidade, cities: estado && estado.cidades }),
     getPasswordRules: () => ({
       length: passwordLength ? Number(passwordLength.value) : 12,
       upper: passwordUpper ? passwordUpper.checked : true,
@@ -103,7 +115,9 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     });
   });
 
-  generateButton.addEventListener("click", () => generate({ recordHistory: true }));
+  // Só o clique em Gerar consulta a BrasilAPI; as gerações automáticas (abertura, troca de
+  // tipo ou UF) usam a lista local, para não gastar chamadas com prévias.
+  generateButton.addEventListener("click", () => generate({ recordHistory: true, useNetwork: true }));
   ufSelect.addEventListener("change", () => {
     addressOverride = null;
     loadMunicipios();
@@ -290,20 +304,91 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     }
   }
 
+  function nextPoolAddress() {
+    if (!addressPool || !addressPool.length) return null;
+    const address = addressPool[addressPoolIndex % addressPool.length];
+    addressPoolIndex += 1;
+    return { ...address };
+  }
+
+  function withAddressPool(pool, callback) {
+    addressPool = pool && pool.length ? pool : null;
+    addressPoolIndex = 0;
+    try {
+      return callback();
+    } finally {
+      addressPool = null;
+      addressPoolIndex = 0;
+    }
+  }
+
+  function typedCep() {
+    return cepInput ? String(cepInput.value || "").trim() : "";
+  }
+
+  // UF e cidade usadas para sortear os CEPs reais. Empresa não tem campo de cidade.
+  function realAddressFilter() {
+    return {
+      uf: ufSelect ? ufSelect.value : "ALL",
+      city: state.selectedType === "person" && cityInput ? cityInput.value : ""
+    };
+  }
+
+  // Com seed a saída precisa ser determinística: nada de rede, só a lista local.
+  function canFetchRealAddress() {
+    if (seedValue && normalizeSeed(seedValue.value)) return false;
+    return realAddressService.canUseNetwork();
+  }
+
+  function setGenerating(loading) {
+    if (!generateButton) return;
+    generateButton.classList.toggle("is-loading", loading);
+    if (loading) generateButton.setAttribute("aria-busy", "true");
+    else generateButton.removeAttribute("aria-busy");
+  }
+
   // Só o clique em Gerar guarda no histórico. As gerações automáticas (abertura da extensão,
   // troca de tipo, UF ou catálogo) só atualizam a tela, para o histórico ter apenas o que o
   // usuário pediu.
-  function generate({ recordHistory = false } = {}) {
-    if (state.selectedType === "person" && cepInput && String(cepInput.value || "").trim() && !addressOverride) {
-      prepareAddressForGeneration().then((addressFallbackMessage) => {
+  function generate({ recordHistory = false, useNetwork = false } = {}) {
+    const requestId = ++generationRequestId;
+    if (state.selectedType === "person" && typedCep() && !addressOverride) {
+      return prepareAddressForGeneration().then((addressFallbackMessage) => {
+        if (requestId !== generationRequestId) return;
         generateRecords(addressFallbackMessage, recordHistory);
       });
-      return;
     }
-    generateRecords("", recordHistory);
+    const usesAddress = state.selectedType === "person" || state.selectedType === "company";
+    const hasOverride = state.selectedType === "person" && addressOverride;
+    if (!useNetwork || !usesAddress || hasOverride || !canFetchRealAddress()) {
+      generateRecords("", recordHistory);
+      return undefined;
+    }
+    let count;
+    try {
+      count = parseBatchSize(batchSizeInput ? batchSizeInput.value : 1);
+    } catch (_error) {
+      // generateRecords mostra a mensagem do tamanho de lote inválido.
+      generateRecords("", recordHistory);
+      return undefined;
+    }
+    // Estado de carregando sem travar a tela: o botão continua clicável e um clique novo
+    // só faz a resposta anterior ser descartada.
+    setGenerating(true);
+    if (batchStatus) batchStatus.textContent = "Buscando endereço real na BrasilAPI...";
+    return realAddressService.resolveAddresses({ ...realAddressFilter(), count })
+      .catch(() => [])
+      .then((pool) => {
+        if (requestId !== generationRequestId) return;
+        const usedLocalData = pool.length > 0 && !pool.some((address) => address.source === "api");
+        generateRecords(usedLocalData ? "BrasilAPI indisponível; endereços da lista local usados." : "", recordHistory, pool);
+      })
+      .finally(() => {
+        if (requestId === generationRequestId) setGenerating(false);
+      });
   }
 
-  function generateRecords(addressFallbackMessage = "", recordHistory = false) {
+  function generateRecords(addressFallbackMessage = "", recordHistory = false, pool = null) {
     const definition = data[state.selectedType];
     let count;
     try {
@@ -316,10 +401,10 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     }
     const seed = seedValue ? seedValue.value : "";
     try {
-      currentBatch = withSeed(seed, () => Array.from({ length: count }, () => {
+      currentBatch = withAddressPool(pool, () => withSeed(seed, () => Array.from({ length: count }, () => {
         const context = definition.context ? definition.context() : {};
         return Object.fromEntries(definition.fields.map(([label, create]) => [label, create(context)]));
-      }));
+      })));
     } catch (error) {
       // Sem isso uma exceção nos geradores deixava o botão "sem efeito": nada
       // mudava na tela e o erro só aparecia no console.
@@ -398,12 +483,23 @@ export function initGeneratorPanel({ state, refs, copyText }) {
   }
 
   // Only pinned fields constrain vehicle brand/model selection for bulk fills.
+  // Um único contexto para todos os campos: CEP, endereço, bairro, cidade, UF e coordenadas
+  // saem do mesmo lugar. Com campos de endereço a preencher, consulta a BrasilAPI (uma
+  // chamada) e devolve uma Promise; sem eles, devolve os valores na hora.
   function generateAllFieldValues(fields) {
-    const context = data.person.context();
-    const pinnedFields = fields.map((field) => (field.fixed ? field : { ...field, value: "" }));
-    const vehicleContext = resolveVehicleContext(state.vehicleCatalog, pinnedFields, pick);
-    return fields.map((field) => resolveFieldValue(field, (type, inputType) =>
-      generateMappedValuePure(type, context, inputType, { ...generatorConfig, vehicleContext })));
+    const build = (pool) => withAddressPool(pool, () => {
+      const context = data.person.context();
+      const pinnedFields = fields.map((field) => (field.fixed ? field : { ...field, value: "" }));
+      const vehicleContext = resolveVehicleContext(state.vehicleCatalog, pinnedFields, pick);
+      return fields.map((field) => resolveFieldValue(field, (type, inputType) =>
+        generateMappedValuePure(type, context, inputType, { ...generatorConfig, vehicleContext })));
+    });
+    const fillsAddress = fields.some((field) => !field.fixed && ADDRESS_FIELD_TYPES.has(resolveFieldType(field)));
+    if (!fillsAddress || addressOverride || !canFetchRealAddress()) return build(null);
+    const filter = { uf: ufSelect ? ufSelect.value : "ALL", city: cityInput ? cityInput.value : "" };
+    return realAddressService.resolveAddresses({ ...filter, count: 1 })
+      .catch(() => [])
+      .then((pool) => build(pool));
   }
 
   return { generate, generateFieldValue, generateAllFieldValues };

@@ -214,22 +214,6 @@ describe("popup app - gerador de dados", () => {
     }
   });
 
-  it("não consulta o endpoint de CEP ao gerar sem CEP informado", () => {
-    const originalFetch = globalThis.fetch;
-    const fetchMock = vi.fn();
-    globalThis.fetch = fetchMock;
-
-    try {
-      click("#generator-tab");
-      click("[data-type='person']");
-      click("#generate-button");
-
-      expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/api/cep/v2/"))).toHaveLength(0);
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
-  });
-
   it("usa endereço local e informa fallback quando a consulta de CEP falha", async () => {
     const originalFetch = globalThis.fetch;
     const fetchMock = vi.fn().mockRejectedValue(new TypeError("rede indisponível"));

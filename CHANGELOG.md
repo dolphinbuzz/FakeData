@@ -7,7 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Endereços reais e coerentes em Gerar dados (Pessoa e Empresa) e em Preencher todos: CEP, rua, bairro, cidade, UF e latitude/longitude saem do mesmo lugar. A extensão sorteia um CEP de uma lista local de 84 CEPs conferidos (todas as cidades da lista de UFs) e, ao clicar em Gerar, consulta a BrasilAPI para ter os dados atualizados; sem rede, com a API fora do ar ou com seed, usa os dados guardados na lista. Lotes consultam no máximo 5 CEPs, com 1 s entre chamadas e pausa de 5 min depois de 429/5xx. Enquanto consulta, o botão Gerar mostra que está carregando, sem travar a tela
+
 ### Fixed
+
+- A política de privacidade dizia que a extensão não usava APIs externas; agora descreve a consulta de CEP e de municípios na BrasilAPI
 
 - Localizar não destacava campos de páginas que zeram o contorno com `outline: none !important` (ex.: First Name em demo.automationtesting.in)
 - Clicar em Localizar duas vezes seguidas deixava o campo marcado para sempre; agora cada clique reinicia o tempo

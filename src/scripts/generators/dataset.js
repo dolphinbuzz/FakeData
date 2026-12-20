@@ -2,6 +2,7 @@
 import { DDDS, ESTADOS } from "../data/estados.js";
 import { pickModelYear, pickVehicle } from "../data/vehicle-catalog.js";
 import { random } from "../domain/random-source.js";
+import { pickRealAddress } from "../domain/real-address.js";
 import { COMPANY_SEGMENTS, gerarAlvaraFuncionamento, gerarCapitalSocial, gerarCnae, gerarDataAbertura, gerarEmailEmpresa, gerarInscricaoMunicipal, gerarNomeFantasia, gerarNumeroFuncionarios, gerarPorte, gerarRegimeTributario, gerarSite, gerarSocios, gerarStatusCadastral } from "./company.js";
 import { digits, pick, pickDistinct, randomInt, randomWord } from "./core.js";
 import { gerarApiKey, gerarCoordenadas, gerarIp, gerarMacAddress, gerarSenha, gerarTokenJwt, gerarUserAgent, gerarUuid, gerarValorMascarado } from "./digital.js";
@@ -9,6 +10,28 @@ import { cnpj, cnpjInvalido, cpf, cpfInvalido, gerarCnh, gerarCtps, gerarInscric
 import { gerarCartaoCredito, gerarChavePix, gerarDadosBancarios } from "./financial.js";
 import { PERSON_FEMALE_FIRST_NAMES, PERSON_MALE_FIRST_NAMES, PERSON_SURNAMES, PROFISSOES, gerarDataAdmissao, gerarDataNascimento, gerarEmailPessoa, gerarEstadoCivil, gerarNacionalidade, gerarNaturalidade, gerarNomeFiliacao, gerarNomeUsuario, gerarPesoAltura, gerarSegundoEmail, gerarTelefoneCelular, gerarTelefoneFixo, gerarTipoSanguineo, gerarWhatsapp, normalizarSexo, parseAgeRange, resolverLocalidadePessoa } from "./person.js";
 import { VEHICLE_COLORS, gerarAno, gerarCambio, gerarChassi, gerarCombustivel, gerarDataFabricacao, gerarDataLicenciamento, gerarDpvat, gerarIpva, gerarMotorizacao, gerarPlaca, gerarPortas, gerarQuilometragem, gerarRenavam, gerarSeguro, gerarValorFipe } from "./vehicle.js";
+
+// Ruas e bairros genéricos: só para CEP geral de cidade pequena (rua/bairro nulos) e para
+// cidade digitada que não está na lista de CEPs reais.
+const GENERIC_STREETS = ["Rua das Flores", "Avenida Brasil", "Rua das Acácias", "Avenida Central", "Rua do Comércio"];
+const GENERIC_NEIGHBORHOODS = ["Centro", "Jardim América", "Vila Nova", "Bela Vista", "Jardim Paulista"];
+
+function formatCep(value) {
+  const cep = String(value || "").replace(/\D/g, "");
+  return cep.length === 8 ? `${cep.slice(0, 5)}-${cep.slice(5)}` : String(value || "");
+}
+
+// Mesmo formato de gerarCoordenadas (6 casas), venha a coordenada da API ou da lista.
+function formatCoordinate(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number.toFixed(6) : String(value);
+}
+
+// Endereço sorteado da lista local por padrão (determinístico com seed). O painel troca
+// por um provedor que entrega os endereços já atualizados pela BrasilAPI.
+function defaultRealAddress(estado, cidade) {
+  return pickRealAddress({ uf: estado && estado.sigla, city: cidade, cities: estado && estado.cidades });
+}
 
 export function createGeneratorData({
   getState = () => pick(ESTADOS),
@@ -23,39 +46,86 @@ export function createGeneratorData({
   getPixType = () => "aleatoria",
   getPasswordRules = () => ({ length: 12, upper: true, lower: true, digits: true, symbols: true }),
   getCustomMask = () => "###.###.###-##",
-  getAddressOverride = () => null
+  getAddressOverride = () => null,
+  getRealAddress = defaultRealAddress
 } = {}) {
+  // CEP, rua, bairro, cidade, UF e coordenadas do mesmo lugar, ou null quando não há
+  // CEP real para a cidade pedida.
+  function realAddressFields(estadoBase, cidadeInformada) {
+    const real = getRealAddress(estadoBase, cidadeInformada);
+    if (!real) return null;
+    return {
+      // Mantém o objeto de UF recebido quando é a mesma UF (pode trazer DDDs próprios).
+      estado: estadoBase && estadoBase.sigla === real.state
+        ? estadoBase
+        : ESTADOS.find((item) => item.sigla === real.state) || estadoBase,
+      cidade: real.city,
+      cep: formatCep(real.cep),
+      endereco: real.street || pick(GENERIC_STREETS),
+      bairro: real.neighborhood || "Centro",
+      coordenadas: real.latitude && real.longitude
+        ? { latitude: formatCoordinate(real.latitude), longitude: formatCoordinate(real.longitude) }
+        : gerarCoordenadas()
+    };
+  }
+
+  function genericAddressFields(estado, cidade) {
+    return {
+      estado,
+      cidade,
+      cep: `${digits(5)}-${digits(3)}`,
+      endereco: pick(GENERIC_STREETS),
+      bairro: pick(GENERIC_NEIGHBORHOODS),
+      coordenadas: gerarCoordenadas()
+    };
+  }
+
+  // Ordem de prioridade: CEP digitado (consultado na API) > CEP real da lista > genérico.
+  function personAddress() {
+    const estadoSelecionado = getState();
+    const cidadeInformada = String(getCity() || "").trim();
+    const addressOverride = getAddressOverride();
+    if (!addressOverride) {
+      const real = realAddressFields(estadoSelecionado, cidadeInformada);
+      if (real) return real;
+    }
+    const localidade = resolverLocalidadePessoa(estadoSelecionado, cidadeInformada);
+    if (!addressOverride) return genericAddressFields(localidade.estado, localidade.cidade);
+    const estadoEndereco = typeof addressOverride.state === "string"
+      ? ESTADOS.find((item) => item.sigla === String(addressOverride.state).toUpperCase()) || localidade.estado
+      : localidade.estado;
+    const coordenadasEndereco = addressOverride.latitude && addressOverride.longitude
+      ? { latitude: addressOverride.latitude, longitude: addressOverride.longitude }
+      : null;
+    return {
+      estado: estadoEndereco,
+      cidade: addressOverride.city || localidade.cidade,
+      cep: addressOverride.cep || `${digits(5)}-${digits(3)}`,
+      endereco: addressOverride.street || pick(GENERIC_STREETS),
+      bairro: addressOverride.neighborhood || pick(GENERIC_NEIGHBORHOODS),
+      coordenadas: coordenadasEndereco || gerarCoordenadas()
+    };
+  }
+
   function personContext() {
     const sexo = normalizarSexo(getGender()) || pick(["Feminino", "Masculino"]);
     const nome = pick(sexo === "Feminino" ? PERSON_FEMALE_FIRST_NAMES : PERSON_MALE_FIRST_NAMES);
     const sobrenome = pickDistinct(PERSON_SURNAMES, 2).join(" ");
-    const estadoSelecionado = getState();
-    const localidade = resolverLocalidadePessoa(estadoSelecionado, getCity());
-    const estado = localidade.estado;
-    const cidade = localidade.cidade;
-    const addressOverride = getAddressOverride();
-    const estadoEndereco = addressOverride && typeof addressOverride.state === "string"
-      ? ESTADOS.find((item) => item.sigla === String(addressOverride.state).toUpperCase()) || estado
-      : estado;
-    const coordenadasEndereco = addressOverride
-      && addressOverride.latitude
-      && addressOverride.longitude
-      ? { latitude: addressOverride.latitude, longitude: addressOverride.longitude }
-      : null;
+    const endereco = personAddress();
     return {
       nome, sobrenome, sexo, mae: gerarNomeFiliacao(), pai: gerarNomeFiliacao(),
-      cep: addressOverride?.cep || `${digits(5)}-${digits(3)}`,
-      endereco: addressOverride?.street || pick(["Rua das Flores", "Avenida Brasil", "Rua das Acácias", "Avenida Central", "Rua do Comércio"]),
+      cep: endereco.cep,
+      endereco: endereco.endereco,
       numero: String(randomInt(10, 1999)),
-      bairro: addressOverride?.neighborhood || pick(["Centro", "Jardim América", "Vila Nova", "Bela Vista", "Jardim Paulista"]),
-      cidade: addressOverride?.city || cidade,
-      estado: estadoEndereco,
+      bairro: endereco.bairro,
+      cidade: endereco.cidade,
+      estado: endereco.estado,
       dataNascimento: gerarDataNascimento(parseAgeRange(getAgeRange())),
       usuario: gerarNomeUsuario(nome, sobrenome),
       cnh: gerarCnh(),
       banco: gerarDadosBancarios(),
       cartao: gerarCartaoCredito(),
-      coordenadas: coordenadasEndereco || gerarCoordenadas()
+      coordenadas: endereco.coordenadas
     };
   }
 
@@ -163,14 +233,17 @@ export function createGeneratorData({
       context: () => {
         const nome = pick(["Horizonte", "Norte", "Ponto", "Viva", "Nexo", "Aurora", "Integra", "Prisma", "Conecta", "Aliança", "Pleno", "Vértice", "Origem", "Soma", "Mosaico"]);
         const segmento = pick(COMPANY_SEGMENTS);
-        const estado = getState();
+        const estadoSelecionado = getState();
+        const local = realAddressFields(estadoSelecionado, "")
+          || genericAddressFields(estadoSelecionado, pick(estadoSelecionado.cidades));
         const porte = gerarPorte();
         const socios = gerarSocios();
         return {
-          nome, segmento, estado, cidade: pick(estado.cidades),
-          endereco: pick(["Rua das Flores", "Avenida Brasil", "Rua das Acácias", "Avenida Central", "Rua do Comércio"]),
-          numero: String(randomInt(10, 1999)), bairro: pick(["Centro", "Jardim América", "Vila Nova", "Bela Vista", "Jardim Paulista"]),
-          cep: `${digits(5)}-${digits(3)}`,
+          nome, segmento, estado: local.estado, cidade: local.cidade,
+          endereco: local.endereco,
+          numero: String(randomInt(10, 1999)), bairro: local.bairro,
+          cep: local.cep,
+          coordenadas: local.coordenadas,
           nomeFantasia: gerarNomeFantasia(nome),
           cnae: gerarCnae(),
           regimeTributario: gerarRegimeTributario(),

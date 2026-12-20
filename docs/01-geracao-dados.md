@@ -16,9 +16,10 @@ Módulo responsável pela geração de dados fictícios realistas para testes de
 | Telefone | Celular com DDD | `(DD) 9XXXX-XXXX` |
 | Data Nasc. | Entre 1970-2003 | `DD/MM/AAAA` |
 | Mãe/Pai | Nomes compostos | 2 sobrenomes distintos |
-| CEP | Formato brasileiro | `00000-000` |
-| Endereço | Rua/Avenida + número + bairro | Seleção aleatória |
-| Cidade/Estado | Baseado em UF selecionada | 27 UFs com cidades reais |
+| CEP | CEP real da lista local (`data/real-ceps.js`), atualizado pela BrasilAPI | `00000-000` |
+| Endereço | Rua e bairro do mesmo CEP + número aleatório | CEP geral (rua/bairro nulos): rua genérica e bairro "Centro" |
+| Cidade/Estado | Do mesmo CEP, filtrado pela UF/cidade escolhida | 27 UFs com cidades reais |
+| Latitude/Longitude | Do mesmo CEP (a BrasilAPI costuma devolver o centro do município) | 6 casas decimais |
 | Profissão | Lista pré-definida | 15 opções |
 | Renda | Valor monetário | `R$ X.XXX,00` |
 
@@ -56,7 +57,28 @@ Módulo responsável pela geração de dados fictícios realistas para testes de
 ## Configurações do Usuário
 - **UF**: 27 opções + "ALL" (persiste em `localStorage.fakedata-uf`)
 - **Cidade**: sugestões por UF carregadas da BrasilAPI, com fallback para a lista local
-- **CEP**: consulta explícita ou consulta automática na geração; endereços externos podem preencher CEP, UF, cidade, bairro e rua
+- **CEP**: consulta explícita ou consulta automática na geração; endereços externos podem preencher CEP, UF, cidade, bairro e rua. CEP digitado tem prioridade sobre a lista de CEPs reais
+
+## Endereços reais (BrasilAPI)
+Módulos: `data/real-ceps.js` (lista), `domain/real-address.js` (sorteio puro, usa `random()`),
+`domain/real-address-service.js` (consulta e controle de volume). Decisão em ADR 010.
+
+1. Sorteia CEP(s) da lista para a UF/cidade escolhida (UF "ALL" = qualquer). Cidade digitada fora
+   da lista: mantém a cidade, com rua/bairro genéricos e CEP aleatório (não há como saber um CEP
+   real sem busca por cidade, que a BrasilAPI não oferece).
+2. Só o clique em **Gerar** (Pessoa/Empresa) e **Preencher todos** com campos de endereço consultam
+   `/cep/v2/{cep}`; gerações automáticas (abrir a extensão, trocar tipo/UF) e o preenchimento de um
+   campo só usam a lista. Rua, bairro ou coordenadas nulos na resposta mantêm o valor da lista.
+3. **Lotes**: até 5 CEPs distintos por geração (`BATCH_DISTINCT_CEP_LIMIT`); os registros reutilizam
+   esses endereços em rodízio, cada um com outro número. Um lote de 100 faz no máximo 5 chamadas.
+4. **Volume**: 1 s entre chamadas; 429 ou 5xx pausam as consultas por 5 min e 429 não é repetido;
+   timeout/sem rede pausam por 30 s. Durante a pausa, usa a lista.
+5. **Seed**: com seed nada vai para a rede; o sorteio na lista usa o `random()` semeado.
+6. **Cache**: só em memória (o de `address-api.js`), CEP já consultado não gera nova chamada.
+
+Para incluir CEPs na lista, consulte cada um uma vez em `/cep/v2` e copie os campos; não monte a
+lista sorteando dígitos (varredura que a BrasilAPI pede para evitar). `tests/real-ceps.test.js`
+confere formato, UF e se as cidades batem com `data/estados.js`.
 - **CPF formatado**: Checkbox (persiste via callback `getCpfFormatted`)
 - **CNPJ formatado**: Checkbox (`getCnpjFormatted`)
 - **CNPJ alfanumérico**: Checkbox (`getCnpjAlphanumeric`)
@@ -70,7 +92,9 @@ createGeneratorData({
   getCpfFormatted: () => boolean,
   getCnpjFormatted: () => boolean,
   getCnpjAlphanumeric: () => boolean,
-  getVehicleCatalog: () => VehicleCatalogEntry[]
+  getVehicleCatalog: () => VehicleCatalogEntry[],
+  // Endereço real da geração; padrão: sorteio na lista local (determinístico com seed)
+  getRealAddress: (estado, cidadeDigitada) => RealAddress | null
 })
 ```
 

@@ -647,7 +647,17 @@ export function initPageFieldsPanel({
     }
     // P1: só campos fixados participam da escolha do veículo; os demais entram
     // com `value` vazio para não influenciar a coerência marca/modelo.
-    const values = generateAllFieldValues(state.pageFields);
+    const generated = generateAllFieldValues(state.pageFields);
+    // Com campos de endereço, os valores dependem da BrasilAPI e chegam por Promise.
+    if (generated && typeof generated.then === "function") {
+      if (pageFieldsStatus) pageFieldsStatus.textContent = "Buscando endereço real na BrasilAPI...";
+      generated.then(sendFillAll);
+      return;
+    }
+    sendFillAll(generated);
+  }
+
+  function sendFillAll(values) {
     const fields = state.pageFields.map((field, index) => ({
       selector: field.selector,
       value: values[index]

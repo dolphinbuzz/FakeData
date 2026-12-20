@@ -101,3 +101,15 @@ que também traz os ADRs 009 e 010. Os módulos citados aqui são anteriores à 
 - ~66 KB a mais no pacote
 - Novos componentes usam os tokens, nunca cores fixas
 **Alternatives Considered**: Google Fonts por CDN - rejeitado (rede e privacidade). Fonte do sistema - rejeitado (não diferencia Il1/O0 em todos os sistemas).
+## ADR 010: Endereços reais com a BrasilAPI - lista local, limite por lote e cache só em memória
+**Status**: Accepted (armazenamento persistente pendente de decisão)
+**Date**: 2026-12-20
+**Context**: Sem CEP digitado, o CEP era sorteado com dígitos aleatórios (quase nunca existia) e rua, bairro e cidade vinham de listas fixas, sem relação entre si. A BrasilAPI só faz CEP → endereço (não há busca por cidade); sortear dígitos e consultar até acertar geraria muitas 404 e o tipo de varredura que o projeto pede para evitar. O limite de uso não é publicado (pede volume de "uma pessoa real consultando"; projeto beta, sem SLA).
+**Decision**: Lista local de CEPs de logradouro conferidos uma vez na API (`data/real-ceps.js`, 84 CEPs, todas as cidades de `estados.js`, com rua, bairro e coordenadas guardados). Ao clicar em Gerar, sorteia da lista e consulta `/cep/v2` (mesma versão do CEP digitado; a v3 devolveu 404 para um CEP que a v2 encontrou e recebe o CEP como inteiro). No máximo 5 CEPs distintos por geração, 1 s entre chamadas, pausa de 5 min após 429/5xx e de 30 s após timeout/sem rede; com seed, nenhuma chamada. Falhou, usa os dados da lista. Cache só em memória.
+**Consequences**:
+- A extensão funciona igual sem a API; a API só atualiza dados que já existem na lista
+- Endereços se repetem mais (84 CEPs); ampliar a lista exige conferir cada CEP na API
+- Cidade digitada fora da lista continua com rua/bairro genéricos
+- As coordenadas da BrasilAPI costumam ser do centro do município
+**Pendente (decisão do usuário)**: guardar as respostas em `chrome.storage.local` para evitar reconsultas entre sessões. Não foi ativado: mudaria `PRIVACY_POLICY.md` (dados gravados no navegador) e precisaria de validade/limpeza do cache. Nenhuma estrutura de persistência foi criada.
+**Alternatives Considered**: Sortear dígitos e consultar até acertar - rejeitado (404 em excesso, uso abusivo). ViaCEP ou outra API com busca por logradouro - rejeitado (nova chamada externa; a regra do projeto é só BrasilAPI). Só a lista local, sem API - viável, mas o card pede dados atualizados.

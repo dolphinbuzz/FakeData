@@ -45,12 +45,15 @@ src/scripts/
   privacy.js          # Privacy page logic
   data/
     estados.js        # Const: ESTADOS (27), DDDS
+    real-ceps.js      # Const: REAL_CEPS (CEPs reais conferidos na BrasilAPI, fallback offline)
     mapping-types.js  # Const: MAPPING_TYPES (34 entradas: 33 tipos + auto)
     vehicle-catalog.js # Pure CRUD functions
   domain/             # Helpers puros extraídos do app.js
     url-utils.js      # normalizePageUrl, getBaseUrl
     html-utils.js     # escapeHtml
     address-api.js    # Contrato, cache e retry da BrasilAPI
+    real-address.js   # Sorteio de endereço real na lista local (random() com seed)
+    real-address-service.js # Consulta do CEP sorteado: limite por lote, intervalo, backoff (ADR 010)
     mapping-audit.js  # getMappingAudit, auditJson
     field-merge.js    # mergeScannedFields (mescla scan + perfil salvo)
     field-value.js    # resolveFieldType, resolveFieldValue

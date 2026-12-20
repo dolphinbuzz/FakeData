@@ -34,6 +34,8 @@ A extensão solicita `activeTab`, `scripting`, `storage` e `sidePanel`. Essas pe
 5. Clique em **Gerar Pessoa**, **Gerar Veículo** ou **Gerar Empresa**.
 6. Copie um campo individualmente. Para lotes, **Copiar JSON** copia todos os registros e o menu **Baixar** exporta o lote completo em JSON, CSV, SQL ou XML.
 
+Pessoa e Empresa usam endereços reais: CEP, rua, bairro, cidade, UF e coordenadas do mesmo lugar, sorteados de uma lista de CEPs conferidos e atualizados pela [BrasilAPI](https://brasilapi.com.br) ao clicar em Gerar (no máximo 5 consultas por lote). Sem rede ou com seed, a extensão usa os dados da própria lista. Um CEP digitado nas opções de Pessoa tem prioridade.
+
 O painel mostra os campos do primeiro registro como amostra. Em Pessoa, os campos ficam agrupados por assunto (Identificação, Contato, Endereço, Documentos, Financeiro, Digital e técnico): todos começam fechados, e um grupo que você abrir continua aberto nas próximas gerações. Os arquivos CSV usam UTF-8, cabeçalho e proteção contra fórmulas de planilha.
 
 ### Pessoa
