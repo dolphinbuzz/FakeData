@@ -34,3 +34,14 @@ export function groupResultLabels(type, labels) {
   if (others.length) result.push({ title: "Outros", labels: others });
   return result;
 }
+
+// Nome mostrado na tela para chaves que ficaram em inglês. A chave continua a mesma porque é
+// ela que vira coluna no JSON/CSV/SQL/XML exportado e fica salva no histórico.
+const DISPLAY_LABELS = {
+  "API key": "Chave de API",
+  "User agent": "User-Agent"
+};
+
+export function displayResultLabel(label) {
+  return Object.prototype.hasOwnProperty.call(DISPLAY_LABELS, label) ? DISPLAY_LABELS[label] : label;
+}

@@ -46,7 +46,7 @@ export function initNavigationControls({ refs, onSelectorEditionOpen }) {
     mappingPanel.hidden = isGenerator;
   }
 
-  // Subabas do mapeamento: Automático, Playground e Selector Edition.
+  // Subabas do mapeamento: Campos, Testar seletor e Editar seletores.
   function activateMappingSubtab(tabName) {
     const subtabs = [
       ["automatic", automaticMappingTab, automaticMappingPanel],

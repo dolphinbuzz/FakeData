@@ -53,11 +53,11 @@ afterEach(() => {
   appUtils.cleanup();
 });
 
-describe("popup app - Selector Edition", () => {
-  it("fica ao lado de Playground e alterna os painéis das subabas", async () => {
+describe("popup app - Editar seletores", () => {
+  it("fica ao lado de Testar seletor e alterna os painéis das subabas", async () => {
     await setup();
     const tabs = [...document.querySelectorAll(".mapping-subtabs .mapping-subtab")].map((tab) => tab.textContent.trim());
-    expect(tabs).toEqual(["Campos", "Testar seletor", "Selector Edition"]);
+    expect(tabs).toEqual(["Campos", "Testar seletor", "Editar seletores"]);
 
     await openSelectorEdition();
     expect(document.querySelector("#selector-edition-mapping-panel").hidden).toBe(false);
@@ -74,7 +74,9 @@ describe("popup app - Selector Edition", () => {
   it("orienta o usuário quando não há seletores salvos", async () => {
     await setup({ profiles: [] });
     await openSelectorEdition();
-    expect(document.querySelector("#selector-editor-status").textContent).toContain("Nenhum seletor salvo");
+    expect(document.querySelector("#selector-editor-status").textContent).toBe(
+      'Nenhum seletor salvo ainda. Mapeie uma página na subaba "Campos" e clique em "Salvar".'
+    );
     expect(document.querySelectorAll(".selector-editor-profile")).toHaveLength(0);
   });
 
@@ -265,7 +267,7 @@ describe("popup app - Selector Edition", () => {
     });
   });
 
-  it("Copiar JSON tem o mesmo resultado nas subabas Automático e Selector Edition", async () => {
+  it("Copiar JSON tem o mesmo resultado nas subabas Campos e Editar seletores", async () => {
     await setup();
     const select = document.querySelector("#saved-mappings-select");
     select.value = "perfil-cadastro";
@@ -329,7 +331,7 @@ describe("popup app - Selector Edition", () => {
     expect(select.value).toBe("");
   });
 
-  it("atualiza o mapeamento carregado na aba Automático depois de salvar", async () => {
+  it("atualiza o mapeamento carregado na subaba Campos depois de salvar", async () => {
     await setup();
     const select = document.querySelector("#saved-mappings-select");
     select.value = "perfil-cadastro";
@@ -391,7 +393,7 @@ describe("popup app - Selector Edition", () => {
     expect(getLastSentMessage(chromeMock, ACTIONS.MARK_FIELD)).toMatchObject({ selector: "#cpf" });
     expect(markButton().textContent).toBe("Desmarcar");
     expect(feedback()).toBe("CPF marcado.");
-    // O estado é o mesmo da aba Automático.
+    // O estado é o mesmo da subaba Campos.
     click("#automatic-mapping-tab");
     const autoButtons = [...document.querySelectorAll('.page-field [data-action="highlight"]')].map((b) => b.textContent.trim());
     expect(autoButtons).toEqual(["Marcar", "Desmarcar"]);
@@ -451,7 +453,7 @@ describe("popup app - Selector Edition", () => {
     expect(button.title).toBe("Abra uma página deste site para marcar o campo");
   });
 
-  it("fica escondida no pop-up compacto, como o Playground", async () => {
+  it("fica escondida no pop-up compacto, como o Testar seletor", async () => {
     await setup({ windowType: "popup" });
     expect(document.querySelector("#selector-edition-mapping-tab").hidden).toBe(true);
     expect(document.querySelector("#selector-edition-mapping-panel").hidden).toBe(true);

@@ -140,13 +140,13 @@ const selectorPlayground = initSelectorPlayground({
   sendToPage
 });
 
-// Selector Edition: ao salvar, mantém o select "Seletores salvos" e o mapeamento
-// carregado na aba Automático em sincronia com o que foi editado.
+// Editar seletores: ao salvar, mantém o select "Seletores salvos" e o mapeamento
+// carregado na subaba Campos em sincronia com o que foi editado.
 const selectorEditor = initSelectorEditor({
   state,
   sendToPage,
   copyMappingJson,
-  // Marcar/desmarcar aqui reflete nos botões da aba Automático (o estado é o mesmo).
+  // Marcar/desmarcar aqui reflete nos botões da subaba Campos (o estado é o mesmo).
   onMarksChanged: () => {
     pageFieldsPanel.updateMarkAllButton();
     pageFieldsPanel.renderPageFields();
@@ -413,7 +413,7 @@ function sendToPage(message, callback) {
   });
 }
 
-// "Copiar JSON" das subabas Automático e Selector Edition: { locatorName: seletor }.
+// "Copiar JSON" das subabas Campos e Editar seletores: { locatorName: seletor }.
 function copyMappingJson(fields, button) {
   return copyText(auditJson(fields), button);
 }

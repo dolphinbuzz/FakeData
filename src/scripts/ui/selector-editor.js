@@ -1,4 +1,4 @@
-// Aba "Selector Edition": lista todos os mapeamentos salvos (de todos os sites) e,
+// Subaba "Editar seletores": lista todos os mapeamentos salvos (de todos os sites) e,
 // ao abrir um deles, permite editar o seletor CSS e o tipo de dado de cada campo.
 import { ACTIONS } from "../messages.js";
 import { MAPPING_TYPES } from "../data/mapping-types.js";
@@ -110,7 +110,7 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     if (!list) return;
     if (!groups.length) {
       list.innerHTML = "";
-      setStatus('Nenhum seletor salvo ainda. Mapeie uma página na aba "Automático" e clique em "Salvar seletores".');
+      setStatus('Nenhum seletor salvo ainda. Mapeie uma página na subaba "Campos" e clique em "Salvar".');
       return;
     }
     const total = groups.reduce((sum, group) => sum + group.profiles.length, 0);
@@ -190,7 +190,7 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     });
   }
 
-  // Mesmo "Copiar JSON" da subaba Automático, aplicado a todo o perfil salvo.
+  // Mesmo "Copiar JSON" da subaba Campos, aplicado a todo o perfil salvo.
   function copyJson(article) {
     const profile = findProfile(article.dataset.baseUrl, article.dataset.profileId);
     if (profile && copyMappingJson) copyMappingJson(profile.fields || [], article.querySelector(".selector-editor-copy-json"));
@@ -270,7 +270,7 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     });
   }
 
-  // Mesmo comportamento do botão Marcar da aba Automático, usando o seletor que está no campo
+  // Mesmo comportamento do botão Marcar da subaba Campos, usando o seletor que está no campo
   // (inclusive uma edição ainda não salva, para conferir o seletor antes de gravar).
   function toggleMark(row) {
     const article = row.closest(".selector-editor-profile");

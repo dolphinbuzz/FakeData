@@ -72,7 +72,7 @@
         <div class="mapping-subtabs" role="tablist" aria-label="Modo de mapeamento">
           <button id="automatic-mapping-tab" class="mapping-subtab active" type="button" role="tab" aria-selected="true" aria-controls="automatic-mapping-panel">Campos</button>
           <button id="playground-mapping-tab" class="mapping-subtab" type="button" role="tab" aria-selected="false" aria-controls="playground-mapping-panel" tabindex="-1">Testar seletor</button>
-          <button id="selector-edition-mapping-tab" class="mapping-subtab" type="button" role="tab" aria-selected="false" aria-controls="selector-edition-mapping-panel" tabindex="-1">Selector Edition</button>
+          <button id="selector-edition-mapping-tab" class="mapping-subtab" type="button" role="tab" aria-selected="false" aria-controls="selector-edition-mapping-panel" tabindex="-1">Editar seletores</button>
         </div>
         <div id="automatic-mapping-panel" class="mapping-subpanel" role="tabpanel" aria-labelledby="automatic-mapping-tab">
           <div class="mapping-toolbar">
@@ -109,7 +109,7 @@
               </button>
             </div>
             <div class="fill-options-row">
-              <label class="fill-delay-label" title="Intervalo entre preenchimentos para evitar race conditions">
+              <label class="fill-delay-label" title="Pausa entre um campo e outro, para formulários que carregam opções depois de cada preenchimento">
                 <span>Intervalo entre campos (ms)</span>
                 <input id="fill-delay" type="number" min="0" max="2000" step="50" value="0" aria-label="Intervalo entre preenchimentos em milissegundos">
               </label>
@@ -155,7 +155,7 @@
         <div class="selector-playground">
           <label class="saved-mappings-label" for="selector-playground-input">Verificar seletor CSS</label>
           <div class="selector-playground-controls">
-            <input id="selector-playground-input" type="text" placeholder="Ex.: form input[name='email']" aria-label="Seletor CSS para verificar">
+            <input id="selector-playground-input" type="text" placeholder="Ex.: form input[name='cpf']" aria-label="Seletor CSS para verificar">
             <button id="selector-playground-target" class="toolbar-button" type="button" title="Clicar num elemento da página para usar o seletor dele" aria-label="Capturar seletor na página">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l6 16 2.5-6.5L20 10z"></path></svg>
               <span>Capturar</span>

@@ -121,9 +121,9 @@ Na subaba **Testar seletor** (antes chamada Playground):
 3. Use o botão de captura para pegar o seletor de um elemento da página.
 4. Clique em **Marcar encontrados** ou **Desmarcar encontrados**.
 
-### Subaba Selector Edition
+### Subaba Editar seletores
 
-Na subaba **Selector Edition** (ao lado de Testar seletor):
+Na subaba **Editar seletores** (antes chamada Selector Edition, ao lado de Testar seletor):
 
 1. Veja todos os mapeamentos salvos, de todos os sites, agrupados por site.
 2. Clique em um mapeamento para abrir: no topo ficam **Salvar alterações** e **Copiar JSON**, depois o **nome do mapeamento** e os campos, cada um com o **seletor CSS** e, ao lado, o **tipo de dado** que será preenchido.

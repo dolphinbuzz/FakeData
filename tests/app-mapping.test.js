@@ -53,7 +53,7 @@ describe("popup app - mapeamento de campos", () => {
     firstSearch.dispatchEvent(new Event("input", { bubbles: true }));
 
     expect([...rows[0].querySelectorAll(".page-field-type-option")].map((option) => option.value))
-      .toEqual(["address", "ip"]);
+      .toEqual(["address", "ip", "mac"]);
     expect(firstType.value).toBe(originalType);
     expect(rows[1].querySelectorAll(".page-field-type-option")).toHaveLength(secondOptions.length);
 

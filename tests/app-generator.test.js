@@ -432,6 +432,23 @@ describe("popup app - gerador de dados", () => {
     expect(copied[0]).toHaveProperty("CPF");
   });
 
+  it("mostra Chave de API e User-Agent na tela sem mudar as chaves do JSON copiado", async () => {
+    click("#generator-tab");
+    click("#generate-button");
+
+    const labels = [...document.querySelectorAll("#result-fields .field-label")].map((el) => el.textContent);
+    expect(labels).toContain("Chave de API");
+    expect(labels).toContain("User-Agent");
+    expect(labels).not.toContain("API key");
+    expect(document.querySelector("[aria-label='Copiar Chave de API']")).not.toBeNull();
+
+    click("#copy-json-button");
+    await nextTick();
+    const copied = JSON.parse(navigator.clipboard.writeText.mock.calls.at(-1)[0]);
+    expect(copied).toHaveProperty("API key");
+    expect(copied).toHaveProperty("User agent");
+  });
+
   it("impede exportar quando a quantidade do lote é inválida", () => {
     click("#generator-tab");
     document.querySelector("#batch-size").value = "101";
