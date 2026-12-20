@@ -17,7 +17,7 @@ chrome.windows.getCurrent((win) => {
   isPopup = win.type === "popup";
 });
 ```
-- Popup: `applyPopupMode(true)` → oculta Generator, Testar seletor, Selector Edition, + Campo, Salvar e itens extras do menu ⋯
+- Popup: `applyPopupMode(true)` → oculta Generator, Testar seletor, Editar seletores, + Campo, Salvar e itens extras do menu ⋯
 - Side Panel/Tab: Interface completa
 
 ## Estrutura de Abas
@@ -26,14 +26,14 @@ chrome.windows.getCurrent((win) => {
 | Aba | ID | Conteúdo |
 |-----|-----|----------|
 | **Gerar Dados** | `generator-tab` | Pessoa/Veículo/Empresa, opções, resultado |
-| **Mapear Campos** | `mapping-tab` | Campos + Testar seletor + Selector Edition |
+| **Mapear Campos** | `mapping-tab` | Campos + Testar seletor + Editar seletores |
 
 ### Sub-abas (Mapping)
 | Sub-aba | ID | Conteúdo |
 |---------|-----|----------|
 | **Campos** | `automatic-mapping-tab` | Scan, lista campos, ações |
 | **Testar seletor** | `playground-mapping-tab` | CSS selector testing |
-| **Selector Edition** | `selector-edition-mapping-tab` | Edita seletor e tipo dos mapeamentos salvos |
+| **Editar seletores** | `selector-edition-mapping-tab` | Edita seletor e tipo dos mapeamentos salvos |
 
 ## Gerar Dados (Aba Generator)
 
@@ -45,7 +45,7 @@ chrome.windows.getCurrent((win) => {
 ### Resultado
 - Título dinâmico ("Pessoa gerada", "Veículo gerado", "Empresa gerada")
 - Quantidade e seed ficam antes do botão Gerar (`.generator-run-options`)
-- Campos: Label + Valor + Botão copiar; em Pessoa, agrupados em `<details class="result-group">` por assunto (`domain/result-groups.js`): só Identificação começa aberta e o estado aberto de cada grupo se mantém entre gerações
+- Campos: Label + Valor + Botão copiar; em Pessoa, agrupados em `<details class="result-group">` por assunto (`domain/result-groups.js`): todos começam fechados e o estado aberto de cada grupo se mantém entre gerações e trocas de tipo
 - Botão "Copiar JSON" → clipboard com objeto completo
 - Menu "Baixar" (`#download-menu-button`) com JSON, CSV, SQL e XML; desativado sem registros válidos
 
@@ -61,7 +61,8 @@ chrome.windows.getCurrent((win) => {
 - **Cartão de contexto** (`.mapping-context`): Página e Mapeamento; o menu ⋯ do mapeamento (`#mapping-options-menu`) tem Renomear, Exportar, Importar e Excluir
 - **Barra da lista** (`.mapping-toolbar`): contagem (`#page-fields-count`, "N campos"), Escanear, + Campo e menu ⋯ (`#more-actions-menu`)
 - **Menus ⋯**: `ui/action-menu.js` (`initActionMenu`); abre pelo botão, fecha com Escape (foco volta ao botão), clique fora ou ao escolher um item; setas navegam
-- **Opções de preenchimento** (`#fill-options-panel`): template, preenchimento condicional, intervalo entre campos, botões flutuantes e atalhos; aberto pelo item do menu Mais
+- **Opções de preenchimento** (`#fill-options-panel`): intervalo entre campos e botões flutuantes; aberto pelo item do menu Mais
+- **Atalhos de teclado** (`#shortcuts-modal`): modal próprio aberto pelo item do menu Mais (veja a seção Atalhos de Teclado)
 - **Barra fixa** (`.mapping-action-bar`, `position: sticky; bottom: 0`): Limpar, Salvar e Preencher todos; a lista rola por baixo
 - **URL monitorada**: Dropdown com uma opção por guia HTTP(S), mostrando a URL completa e selecionando pela identidade da guia (`tabId`)
 - **Escanear**: `SCAN_FIELDS` → lista campos com tipo inferido, mesclando com o mapeamento salvo (não remapeia; o remapeamento tem botão próprio)
@@ -80,15 +81,16 @@ chrome.windows.getCurrent((win) => {
 - Validação seletor inválido (borda vermelha)
 - Copiar JSON: `{locatorName: selector}`
 
-### Selector Edition
+### Editar seletores (antes "Selector Edition")
 - Lista todos os mapeamentos salvos de todos os sites (`readAllProfiles`), agrupados por base URL; relê o storage sempre que a subaba é aberta
 - Clique num mapeamento → um por vez aberto, com seletor CSS (input) e tipo (select com `MAPPING_TYPES`) lado a lado; em telas estreitas o tipo desce
-- **Salvar alterações**: valida sintaxe (`isValidCssSelector`), grava com `writeProfiles`, recalcula a auditoria; seletor alterado vira `selectorRule: "manual"` e perde a `selectorSuggestion`
+- **Salvar alterações**: valida sintaxe (`isValidSelector`: CSS ou XPath), grava com `writeProfiles`, recalcula a auditoria; seletor alterado vira `selectorRule: "manual"` e perde a `selectorSuggestion`
 - Sincroniza o dropdown de perfis e recarrega o mapeamento aberto na subaba Campos, se for o mesmo
 - Salvar alterações e Copiar JSON no topo do mapeamento aberto (ocultos com ele fechado); nome do mapeamento editável
 - **Salvar alterações**: desativado até mudar nome, seletor ou tipo
 - **Excluir mapeamento**: no rodapé do cartão (`.selector-editor-footer`), longe do Salvar; exclui o mapeamento (com `window.confirm`), sincronizando o select de perfis
 - **Copiar JSON**: mesma ação de Copiar JSON dos seletores, na subaba Campos (`copyMappingJson` em `app.js`), aplicada a `profile.fields` do perfil salvo → `{ locatorName: selector }`
+- **Adicionar seletor** (`.selector-editor-add`, à direita de Copiar JSON): mostra/esconde o formulário `.selector-editor-add-form` (Nome do campo, Seletor, Tipo de dado com as mesmas opções `MAPPING_TYPES` do select de cada linha); fechar (no próprio botão, em Cancelar ou com Esc) limpa os campos. **Inserir** habilita com os três preenchidos; valida com `isValidSelector` (CSS pelo `querySelector` ou XPath por `document.evaluate`), recusa seletor repetido e grava com `writeProfiles` no mesmo perfil, com `key` `seletor::manual-<timestamp>`, `selectorRule: "manual"` e `locatorName` no formato rota-rótulo-tipo (sem colisão). Edições ainda não salvas das outras linhas continuam na tela
 - **Marcar/Desmarcar** por campo (na linha `[seletor][tipo][Marcar]`): `MARK_FIELD`/`UNMARK_FIELD` com o seletor digitado; compartilha `state.markedSelectors` com a subaba Campos; desativado se o mapeamento não é do site monitorado (`state.activeBaseUrl`)
 
 ## Perfis (Dropdown)
@@ -110,17 +112,23 @@ chrome.windows.getCurrent((win) => {
 - `tabIndex` management (ativo=0, inativo=-1)
 - Focus management em modais (trap, restore)
 - Escape para fechar modais
-- Atalhos bloqueados em inputs/editáveis (`isEditableTarget`)
+- Atalhos bloqueados em inputs/editáveis (`isEditableTarget`) e dentro de diálogos `aria-modal`
 
-## Atalhos de Teclado (`Alt+Shift+`)
-| Tecla | Ação | Seletor |
-|-------|------|---------|
-| `S` | Escanear | `#scan-fields-button` |
-| `P` | Preencher todos | `#fill-all-button` |
-| `F` | Toggle flutuantes | `#floating-controls-toggle` |
-| `L` | Salvar mapeamento | `#save-mappings-button` |
-| `M` | Marcar todos | `#mark-all-button` |
-| `C` | Limpar preenchimentos | `#clear-all-button` |
+## Atalhos de Teclado (editáveis)
+| Ação (`id`) | Padrão | Seletor |
+|-------------|--------|---------|
+| Escanear campos (`scan`) | `Alt+Shift+S` | `#scan-fields-button` |
+| Preencher todos (`fill`) | `Alt+Shift+P` | `#fill-all-button` |
+| Mostrar/ocultar botões flutuantes (`floating`) | `Alt+Shift+F` | `#floating-controls-toggle` |
+| Salvar mapeamento (`save`) | `Alt+Shift+L` | `#save-mappings-button` |
+| Marcar todos (`mark`) | `Alt+Shift+M` | `#mark-all-button` |
+| Limpar preenchimentos (`clear`) | `Alt+Shift+C` | `#clear-all-button` |
+
+- **Modal** (`#shortcuts-modal`, `ui/shortcuts-modal.js`): aberto por ⋯ > Atalhos de teclado; `role="dialog"`, `aria-modal`, foco preso (Tab/Shift+Tab), Esc ou X fecham e o foco volta ao botão ⋯. Uma linha por ação; clicar no atalho entra em captura (`aria-pressed="true"`) e a próxima combinação é gravada. Esc, Tab, sair do botão ou clicar de novo cancelam; tecla só de modificador não grava. **Restaurar padrões** volta à tabela acima.
+- **Regras** (`domain/keyboard-shortcuts.js`, lógica pura): formato canônico `Ctrl+Alt+Shift+Tecla`; exige ao menos Alt, Ctrl ou Shift; recusa o atalho de outra ação dizendo qual a usa; Meta (Windows/Command) não é suportada. Letras e dígitos vêm de `event.code` (Alt/Shift mudam o `event.key` conforme o sistema e o layout).
+- **Persistência**: `chrome.storage.local` (`fakedata-shortcuts`); `storage.onChanged` aplica a mudança nas outras visões abertas (popup, painel, aba). Dados inválidos caem nos padrões (`mergeWithDefaults`).
+- **Textos**: elementos com `data-shortcut-action` recebem o atalho atual em `title` (`data-shortcut-title`), `aria-label` (`data-shortcut-label`) e no `<kbd data-shortcut-kbd>`.
+- Os atalhos só valem com a extensão aberta (listener `keydown` em `navigation-controls.js`).
 
 ## Estados de UI
 - `hidden` attribute (não `display:none`)
@@ -138,9 +146,11 @@ chrome.windows.getCurrent((win) => {
 - `src/scripts/ui/selector-playground.js` - Subaba Testar seletor
 - `src/scripts/ui/action-menu.js` - Menus ⋯ e painel de opções de preenchimento
 - `src/scripts/domain/result-groups.js` - Grupos dos resultados de Pessoa
-- `src/scripts/ui/selector-editor.js` - Subaba Selector Edition (edição de mapeamentos salvos)
+- `src/scripts/ui/selector-editor.js` - Subaba Editar seletores (edição de mapeamentos salvos)
 - `src/scripts/ui/profile-controls.js` - Perfis e modal de mapeamento
 - `src/scripts/ui/navigation-controls.js` - Tema, navegação, atalhos e modos popup/aba/painel
+- `src/scripts/ui/shortcuts-modal.js` - Modal de atalhos de teclado editáveis
+- `src/scripts/domain/keyboard-shortcuts.js` - Regras dos atalhos (formatar, validar, mesclar com os padrões)
 - `src/scripts/ui/page-fields-panel.js` - Lista, scan, preenchimento e ações dos campos
 - `src/scripts/domain/` - Helpers puros usados pela UI (url-utils, html-utils, field-merge, field-value, vehicle-context, mapping-audit)
 - `src/scripts/services/` - Serviços com dependência de `chrome.*` (tabs-service, profiles-repository)

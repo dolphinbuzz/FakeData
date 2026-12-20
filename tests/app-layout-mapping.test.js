@@ -93,9 +93,14 @@ describe("popup app - organização da aba Mapear campos", () => {
     expect($("#fill-options-panel").hidden).toBe(false);
     expect($("#more-actions-menu").hidden).toBe(true);
     expect($("#fill-options-panel").contains(document.activeElement)).toBe(true);
-    // Intervalo, botões flutuantes, template e regras condicionais ficam no painel.
-    for (const id of ["#fill-delay", "#floating-controls-toggle", "#form-template-select", "#conditional-rules"]) {
+    // Intervalo e botões flutuantes ficam no painel.
+    for (const id of ["#fill-delay", "#floating-controls-toggle"]) {
       expect($("#fill-options-panel").contains($(id))).toBe(true);
+    }
+    // Os templates de formulário foram removidos: nada deles resta no popup.
+    expect(document.body.textContent).not.toMatch(/template/i);
+    for (const id of ["#form-template-select", "#apply-template-button", "#apply-template-menu-button"]) {
+      expect($(id)).toBeNull();
     }
 
     click("#close-fill-options-button");
@@ -109,8 +114,6 @@ describe("popup app - organização da aba Mapear campos", () => {
     expect(items.map((item) => item.querySelector("span").textContent.trim())).toEqual([
       "Marcar todos",
       "Remapear todos",
-      "Aplicar template de formulário…",
-      "Preenchimento condicional (JSON)…",
       "Desfazer preenchimento",
       "Copiar JSON dos seletores",
       "Opções de preenchimento…",
@@ -119,21 +122,6 @@ describe("popup app - organização da aba Mapear campos", () => {
     expect(items.every((item) => item.querySelector("svg"))).toBe(true);
     const mappingItems = [...$("#mapping-options-menu").querySelectorAll('[role="menuitem"]')];
     expect(mappingItems.every((item) => item.querySelector("svg"))).toBe(true);
-  });
-
-  it.each([
-    ["#apply-template-menu-button", "#form-template-select"],
-    ["#conditional-rules-menu-button", "#conditional-rules"],
-    ["#shortcuts-menu-button", "#shortcut-help"]
-  ])("%s abre as opções de preenchimento já em %s", async (itemId, targetId) => {
-    await setup();
-    click("#more-actions-button");
-    click(itemId);
-    expect($("#fill-options-panel").hidden).toBe(false);
-    expect($("#more-actions-menu").hidden).toBe(true);
-    expect(document.activeElement).toBe($(targetId));
-    // As regras condicionais ficam num bloco recolhível: ele precisa abrir.
-    if (targetId === "#conditional-rules") expect($(".conditional-rules").open).toBe(true);
   });
 
   it("mostra quantos campos a página tem na barra da lista", async () => {

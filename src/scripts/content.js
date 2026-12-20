@@ -67,11 +67,22 @@
     actions = messages.ACTIONS;
   });
 
+  // Aceita seletor CSS ou XPath (começa com "/" ou "(", como os adicionados à mão no
+  // Editar seletores). Lança erro se a sintaxe for inválida, como o querySelector.
+  function queryElement(selector) {
+    const trimmed = selector.trim();
+    if (/^[/(]/.test(trimmed)) {
+      const result = document.evaluate(trimmed, document, null, window.XPathResult.FIRST_ORDERED_NODE_TYPE, null);
+      return result.singleNodeValue;
+    }
+    return document.querySelector(selector);
+  }
+
   // Selector discovery and inference live in selector-engine.js.
   function find(selector) {
     if (typeof selector !== "string" || !selector.trim()) return null;
     try {
-      const element = document.querySelector(selector);
+      const element = queryElement(selector);
       return element instanceof Element ? element : null;
     } catch {
       return null;
@@ -303,11 +314,11 @@
     }
     let element;
     try {
-      element = document.querySelector(selector);
+      element = queryElement(selector);
     } catch {
       throw new Error(`Seletor inválido: ${selector}`);
     }
-    if (!element) throw new Error(`Elemento não encontrado: ${selector}`);
+    if (!(element instanceof Element)) throw new Error(`Elemento não encontrado: ${selector}`);
     return element;
   }
 

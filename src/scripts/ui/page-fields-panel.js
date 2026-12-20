@@ -3,8 +3,6 @@
 import { MAPPING_TYPES } from "../data/mapping-types.js";
 import { createTypeMenu, getTypeOptionsMarkup } from "./type-menu.js";
 import { createProfilesTransfer } from "./profiles-transfer.js";
-import { buildTemplateFields, FORM_TEMPLATES } from "../data/form-templates.js";
-import { applyConditionalRules, parseConditionalRules } from "../domain/conditional-fill.js";
 import { ACTIONS } from "../messages.js";
 import { escapeHtml } from "../domain/html-utils.js";
 import { mergeScannedFields } from "../domain/field-merge.js";
@@ -43,8 +41,6 @@ export function initPageFieldsPanel({
     scanFieldsButton,
     emptyStateScanButton,
     addSelectorButton,
-    formTemplateSelect,
-    applyTemplateButton,
     markAllButton,
     saveMappingsButton,
     fillAllButton,
@@ -55,7 +51,6 @@ export function initPageFieldsPanel({
     copyAuditButton,
     fillDelay,
     undoFillButton,
-    conditionalRules,
     exportProfilesButton,
     importProfilesButton,
     importProfilesInput
@@ -85,7 +80,7 @@ export function initPageFieldsPanel({
 
     if (hasPageUrl) {
       emptyStateTitle.textContent = "Nenhum campo encontrado nesta página";
-      emptyStateSubtitle.textContent = "A página carregada não possui inputs, selects ou textareas detectáveis. Tente recarregar a página ou verificar se o formulário está visível.";
+      emptyStateSubtitle.textContent = "A página carregada não possui campos de formulário detectáveis. Tente recarregar a página ou verificar se o formulário está visível.";
       return;
     }
 
@@ -203,7 +198,8 @@ export function initPageFieldsPanel({
       const marked = state.markedSelectors.has(field.selector);
       const hasWarning = field.selector && (field.selectorStatus !== "stable" || field.selectorSuggestion);
       const warningText = field.selectorSuggestion || "Este campo possui um problema no mapeamento.";
-      const warningLabel = field.selectorStatus === "template" ? "Seletor do template" : "Seletor frágil";
+      // Mapeamentos antigos podem ter selectorStatus "template" (funcionalidade removida): caem em "Seletor frágil".
+      const warningLabel = "Seletor frágil";
       return `
         <div class="page-field${marked ? " is-marked" : ""}${field.filled ? " is-filled" : ""}" data-index="${index}">
           <div class="page-field-heading">
@@ -511,35 +507,6 @@ export function initPageFieldsPanel({
     }, () => {});
   }
 
-  if (formTemplateSelect) {
-    formTemplateSelect.innerHTML = FORM_TEMPLATES
-      .map((template) => `<option value="${escapeHtml(template.id)}">${escapeHtml(template.label)}</option>`)
-      .join("");
-  }
-
-  if (applyTemplateButton) {
-    applyTemplateButton.addEventListener("click", () => {
-      const templateId = formTemplateSelect ? formTemplateSelect.value : "";
-      let fields;
-      try {
-        fields = buildTemplateFields(templateId);
-      } catch {
-        setStatus("Selecione um template válido.");
-        return;
-      }
-      const existentes = new Set(state.pageFields.map((field) => `${field.label}::${field.dataType}`));
-      const novos = fields.filter((field) => !existentes.has(`${field.label}::${field.dataType}`));
-      state.pageFields = state.pageFields.concat(novos);
-      renderPageFields();
-      updateMarkAllButton();
-      if (pageFieldsStatus) {
-        pageFieldsStatus.textContent = novos.length
-          ? `Template aplicado: ${novos.length} campo(s) adicionado(s). Informe os seletores reais.`
-          : "Todos os campos do template já estão mapeados.";
-      }
-    });
-  }
-
   function addNewSelector() {
     if (!state.activePageUrl) {
       scanPageFields();
@@ -681,18 +648,9 @@ export function initPageFieldsPanel({
     // P1: só campos fixados participam da escolha do veículo; os demais entram
     // com `value` vazio para não influenciar a coerência marca/modelo.
     const values = generateAllFieldValues(state.pageFields);
-    let resolved;
-    try {
-      const rules = parseConditionalRules(conditionalRules ? conditionalRules.value : "");
-      const base = state.pageFields.map((field, index) => ({ ...field, value: values[index] }));
-      resolved = rules.length ? applyConditionalRules(base, rules) : base;
-    } catch (error) {
-      setStatus(error.message);
-      return;
-    }
-    const fields = resolved.map((field) => ({
+    const fields = state.pageFields.map((field, index) => ({
       selector: field.selector,
-      value: field.value
+      value: values[index]
     }));
     sendToPage({ action: ACTIONS.FILL_ALL, fields, delay: parseFillDelay() }, (response, error) => {
       if (!error && response) {

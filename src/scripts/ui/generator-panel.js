@@ -8,7 +8,7 @@ import { resolveFieldValue } from "../domain/field-value.js";
 import { resolveVehicleContext } from "../domain/vehicle-context.js";
 import { fetchAddressByCep, fetchMunicipiosByUf } from "../domain/address-api.js";
 import { downloadFile } from "./download.js";
-import { groupResultLabels } from "../domain/result-groups.js";
+import { displayResultLabel, groupResultLabels } from "../domain/result-groups.js";
 
 export function initGeneratorPanel({ state, refs, copyText }) {
   const {
@@ -185,16 +185,18 @@ export function initGeneratorPanel({ state, refs, copyText }) {
 
   function resultFieldMarkup(label) {
     const value = escapeHtml(state.currentResult[label]);
+    const shownLabel = escapeHtml(displayResultLabel(label));
     return `
       <div class="result-field">
-        <span class="field-label">${escapeHtml(label)}</span>
+        <span class="field-label">${shownLabel}</span>
         <span class="field-value" title="${value}">${value}</span>
-        <button class="copy-field-button" type="button" aria-label="Copiar ${escapeHtml(label)}" data-value="${value}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"></path></svg></button>
+        <button class="copy-field-button" type="button" aria-label="Copiar ${shownLabel}" data-value="${value}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"></path></svg></button>
       </div>`;
   }
 
-  // Grupos abertos pelo usuário continuam abertos na próxima geração; o primeiro começa aberto.
-  const openResultGroups = new Set(["Identificação"]);
+  // Todos os grupos começam fechados, para o usuário ver de relance o que há e abrir só o
+  // que quiser. Os que ele abrir continuam abertos nas próximas gerações e trocas de tipo.
+  const openResultGroups = new Set();
 
   function renderResultFields(labels, type) {
     const groups = groupResultLabels(type, labels);

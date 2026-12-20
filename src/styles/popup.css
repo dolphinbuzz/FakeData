@@ -455,7 +455,7 @@ h2 {
   letter-spacing: 0;
 }
 
-/* Bloco recolhível (mesmo comportamento do "Preenchimento condicional"): fechado por padrão. */
+/* Bloco recolhível: fechado por padrão. */
 .format-options-collapsible {
   width: 100%;
 }
@@ -575,22 +575,6 @@ h2 {
 }
 
 
-.shortcut-help {
-  margin: 12px 0 0;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.5;
-}
-
-.shortcut-help kbd {
-  padding: 1px 4px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: 10px;
-}
 
 
 .floating-controls-toggle {
@@ -796,6 +780,80 @@ h2 {
   opacity: .45;
 }
 
+/* Adicionar seletor: formulário logo abaixo da linha de botões do mapeamento aberto. */
+.selector-editor-add-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0 10px 10px;
+  padding: 10px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+}
+
+.selector-editor-add-form[hidden] {
+  display: none;
+}
+
+.selector-editor-add-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  min-width: 0;
+}
+
+.selector-editor-add-name,
+.selector-editor-add-selector,
+.selector-editor-add-type {
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+}
+
+.selector-editor-add-selector {
+  font-family: var(--font-code);
+}
+
+.selector-editor-add-selector[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.selector-editor-add-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 11px;
+}
+
+.selector-editor-add-error:empty {
+  display: none;
+}
+
+.selector-editor-add-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.selector-editor-add-buttons .generate-button:disabled {
+  cursor: not-allowed;
+  opacity: .45;
+}
+
+.selector-editor-add-cancel {
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
 .selector-editor-name-field {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -826,37 +884,6 @@ h2 {
   gap: 6px;
   grid-template-columns: minmax(0, 1fr);
   margin-top: 12px;
-}
-
-.template-controls {
-  display: grid;
-  gap: 6px;
-  grid-template-columns: minmax(0, 1fr);
-  margin: 12px 0;
-}
-
-.conditional-rules {
-  margin: 8px 0 12px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.conditional-rules summary {
-  cursor: pointer;
-  font-weight: 700;
-}
-
-.conditional-rules textarea {
-  width: 100%;
-  margin-top: 6px;
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface-soft);
-  color: var(--text);
-  font: inherit;
-  font-size: 11px;
-  resize: vertical;
 }
 
 .fill-delay-label {
@@ -976,7 +1003,8 @@ h2 {
 
 .mapping-modal {
   position: fixed;
-  z-index: 10;
+  /* Acima da barra de ações fixa (30) e dos menus ⋯ (40). */
+  z-index: 50;
   inset: 0;
   display: grid;
   place-items: center;
@@ -1585,8 +1613,7 @@ footer {
   font-weight: 700;
 }
 
-.mapping-context select,
-.template-controls select {
+.mapping-context select {
   width: 100%;
   min-width: 0;
   padding: 7px 8px;
@@ -1767,18 +1794,6 @@ footer {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 14px;
-}
-
-.fill-options-panel .template-controls {
-  margin: 6px 0 0;
-}
-
-.fill-options-panel .conditional-rules {
-  margin: 8px 0 4px;
-}
-
-.fill-options-panel .shortcut-help {
-  margin-top: 6px;
 }
 
 /* Ação principal fixa no rodapé: a lista rola por baixo e "Preencher todos" fica sempre visível. */
@@ -2443,8 +2458,7 @@ h1 {
   background: var(--surface);
 }
 
-.action-menu-item kbd,
-.shortcut-help kbd {
+.action-menu-item kbd {
   padding: 1px 5px;
   border: 1px solid var(--border);
   border-radius: 4px;
@@ -2807,21 +2821,18 @@ h1 {
 }
 
 /* Mesma seta dos grupos de resultado em todos os blocos recolhíveis. */
-.format-options-collapsible > summary,
-.conditional-rules > summary {
+.format-options-collapsible > summary {
   display: flex;
   align-items: center;
   gap: 8px;
   list-style: none;
 }
 
-.format-options-collapsible > summary::-webkit-details-marker,
-.conditional-rules > summary::-webkit-details-marker {
+.format-options-collapsible > summary::-webkit-details-marker {
   display: none;
 }
 
-.format-options-collapsible > summary::before,
-.conditional-rules > summary::before {
+.format-options-collapsible > summary::before {
   content: "";
   width: 7px;
   height: 7px;
@@ -2831,8 +2842,7 @@ h1 {
   transform: rotate(-45deg);
 }
 
-.format-options-collapsible[open] > summary::before,
-.conditional-rules[open] > summary::before {
+.format-options-collapsible[open] > summary::before {
   transform: rotate(45deg) translate(-2px, -1px);
 }
 
@@ -2985,11 +2995,96 @@ h1 {
   }
 }
 
-/* O atalho do menu ⋯ leva o foco até a ajuda de atalhos. */
-.shortcut-help:focus-visible {
+/* Modal de atalhos de teclado: uma linha por ação, com o atalho num botão editável.
+   Largura limitada pela tela para caber no painel lateral de 300 px. */
+.shortcuts-dialog {
+  width: min(400px, calc(100% - 24px));
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+}
+
+.shortcuts-modal-heading {
+  margin-bottom: 8px;
+}
+
+.shortcuts-hint {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.shortcuts-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 36px;
+  padding: 2px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.shortcut-row:last-child {
+  border-bottom: 0;
+}
+
+.shortcut-action {
+  min-width: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.shortcut-key {
+  flex-shrink: 0;
+  min-width: 96px;
+  max-width: 55%;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
   border-radius: 6px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font-family: var(--font-code);
+  font-size: 11px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.shortcut-key:hover {
+  border-color: var(--accent);
+}
+
+.shortcut-key:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+/* Em captura: destaca o botão enquanto espera a combinação. */
+.shortcut-key[aria-pressed="true"] {
+  border-color: var(--accent);
+  border-style: dashed;
+  color: var(--accent);
+  font-family: inherit;
+}
+
+.shortcuts-status {
+  min-height: 16px;
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.shortcuts-status.is-error {
+  color: var(--danger);
 }
 
 /* Excluir do histórico: ícone de lixeira na cor de "excluir". */

@@ -38,6 +38,15 @@ Estrutura hierárquica por Base URL:
 true  // boolean: mostra/oculta botões flutuantes
 ```
 
+#### `fakedata-shortcuts`
+```json
+{ "scan": "Alt+Shift+S", "fill": "Alt+Shift+P", "floating": "Alt+Shift+F",
+  "save": "Alt+Shift+L", "mark": "Alt+Shift+M", "clear": "Alt+Shift+C" }
+```
+Atalhos escolhidos no modal Atalhos de teclado. Ausente ou inválido: valem os padrões
+(`mergeWithDefaults` em `domain/keyboard-shortcuts.js`); um valor inválido cai no padrão da
+ação e atalhos repetidos fazem tudo voltar aos padrões.
+
 ### Operações CRUD
 
 #### readProfiles(baseUrl, callback)

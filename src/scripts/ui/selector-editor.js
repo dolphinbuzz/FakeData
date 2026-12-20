@@ -1,4 +1,4 @@
-// Aba "Selector Edition": lista todos os mapeamentos salvos (de todos os sites) e,
+// Subaba "Editar seletores": lista todos os mapeamentos salvos (de todos os sites) e,
 // ao abrir um deles, permite editar o seletor CSS e o tipo de dado de cada campo.
 import { ACTIONS } from "../messages.js";
 import { MAPPING_TYPES } from "../data/mapping-types.js";
@@ -14,6 +14,42 @@ export function isValidCssSelector(selector) {
   } catch {
     return false;
   }
+}
+
+// XPath começa com "/" ou "(" (ex.: //input[@name='cpf'] ou (//input)[2]); seletor CSS nunca começa assim.
+export function isXPathSelector(selector) {
+  return /^[/(]/.test(String(selector || "").trim());
+}
+
+// Seletor CSS ou XPath com sintaxe válida. O content script resolve os dois formatos.
+export function isValidSelector(selector) {
+  const trimmed = String(selector || "").trim();
+  if (!trimmed) return false;
+  if (!isXPathSelector(trimmed)) return isValidCssSelector(trimmed);
+  try {
+    document.evaluate(trimmed, document, null, XPathResult.ANY_TYPE, null);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Nome do locator do campo adicionado à mão, no mesmo formato do selector-engine
+// (rota-rótulo-tipo), sem repetir um locator que já exista no mapeamento.
+function manualLocatorName(pageUrl, label, dataType, fields) {
+  let path = "";
+  try {
+    path = new URL(pageUrl).pathname;
+  } catch {
+    path = "";
+  }
+  const slug = (value) => value.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+  const route = slug((path.split("/").filter(Boolean).pop() || "pagina").replace(/\.[^.]+$/, ""));
+  const base = `${route}-${slug(label)}-${slug(dataType)}`.replace(/-+/g, "-").replace(/^-|-$/g, "");
+  const taken = new Set(fields.map((field) => field.locatorName).filter(Boolean));
+  let name = base;
+  for (let suffix = 2; taken.has(name); suffix += 1) name = `${base}-${suffix}`;
+  return name;
 }
 
 function typeOptionsMarkup(selectedType) {
@@ -50,7 +86,8 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     save: '<path d="M5 4h11l3 3v13H5z"></path><path d="M8 4v5h7V4M8 20v-6h8v6"></path>',
     copy: '<rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"></path>',
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path>',
-    chevron: '<path d="m9 6 6 6-6 6"></path>'
+    chevron: '<path d="m9 6 6 6-6 6"></path>',
+    plus: '<path d="M12 5v14M5 12h14"></path>'
   };
 
   function icon(name, className = "button-icon") {
@@ -70,11 +107,32 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     return `<button class="selector-editor-mark${markedClass}" type="button" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}"${enabled ? "" : " disabled"}>${icon("mark")}<span>${text}</span></button>`;
   }
 
+  // Formulário de "Adicionar seletor": começa escondido e vazio, logo abaixo da linha de botões.
+  function addFormMarkup() {
+    return `
+      <div class="selector-editor-add-form" hidden>
+        <label class="selector-editor-add-field">
+          <span class="selector-editor-field-label">Nome do campo</span>
+          <input class="selector-editor-add-name" type="text" autocomplete="off" placeholder="Ex.: Telefone celular">
+        </label>
+        <label class="selector-editor-add-field">
+          <span class="selector-editor-field-label">Seletor</span>
+          <input class="selector-editor-add-selector" type="text" spellcheck="false" autocomplete="off" placeholder="#id, [data-cy='campo'] ou //input[@name='campo']">
+        </label>
+        <label class="selector-editor-add-field">
+          <span class="selector-editor-field-label">Tipo de dado</span>
+          <select class="selector-editor-add-type"><option value="" selected>Selecione o tipo</option>${typeOptionsMarkup("")}</select>
+        </label>
+        <p class="selector-editor-add-error" role="alert"></p>
+        <div class="selector-editor-add-buttons">
+          <button class="generate-button compact-button selector-editor-add-insert" type="button" disabled>Inserir</button>
+          <button class="selector-editor-add-cancel" type="button">Cancelar</button>
+        </div>
+      </div>`;
+  }
+
   function fieldsMarkup(profile, baseUrl) {
-    if (!profile.fields || !profile.fields.length) {
-      return '<p class="selector-editor-empty">Este mapeamento não tem campos.</p>';
-    }
-    const rows = profile.fields.map((field, index) => {
+    const rows = (profile.fields || []).map((field, index) => {
       const label = field.label || field.selector || `Campo ${index + 1}`;
       return `
         <div class="selector-editor-field" data-index="${index}">
@@ -92,12 +150,13 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
       <div class="selector-editor-actions">
         <button class="generate-button compact-button selector-editor-save" type="button" disabled>${icon("save")}<span>Salvar alterações</span></button>
         <button class="copy-all-button selector-editor-copy-json" type="button">${icon("copy")}<span>Copiar JSON</span></button>
-      </div>
+        <button class="copy-all-button selector-editor-add" type="button" aria-expanded="false">${icon("plus")}<span>Adicionar seletor</span></button>
+      </div>${addFormMarkup()}
       <label class="selector-editor-name-field">
         <span class="selector-editor-field-label">Nome do mapeamento</span>
         <input class="selector-editor-name-input" type="text" value="${escapeHtml(profile.name || "")}" autocomplete="off">
       </label>
-      <div class="selector-editor-fields">${rows}</div>
+      ${rows ? `<div class="selector-editor-fields">${rows}</div>` : '<p class="selector-editor-empty">Este mapeamento não tem campos. Use "Adicionar seletor" para incluir o primeiro.</p>'}
       <p class="selector-editor-error" role="alert"></p>
       <p class="selector-editor-feedback" aria-live="polite"></p>
       <div class="selector-editor-footer">
@@ -110,7 +169,7 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     if (!list) return;
     if (!groups.length) {
       list.innerHTML = "";
-      setStatus('Nenhum seletor salvo ainda. Mapeie uma página na aba "Automático" e clique em "Salvar seletores".');
+      setStatus('Nenhum seletor salvo ainda. Mapeie uma página na subaba "Campos" e clique em "Salvar".');
       return;
     }
     const total = groups.reduce((sum, group) => sum + group.profiles.length, 0);
@@ -190,7 +249,7 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     });
   }
 
-  // Mesmo "Copiar JSON" da subaba Automático, aplicado a todo o perfil salvo.
+  // Mesmo "Copiar JSON" da subaba Campos, aplicado a todo o perfil salvo.
   function copyJson(article) {
     const profile = findProfile(article.dataset.baseUrl, article.dataset.profileId);
     if (profile && copyMappingJson) copyMappingJson(profile.fields || [], article.querySelector(".selector-editor-copy-json"));
@@ -205,12 +264,12 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
 
     const rows = [...article.querySelectorAll(".selector-editor-field")];
     let firstInvalid = null;
-    const fields = profile.fields.map((field, index) => {
+    const fields = (profile.fields || []).map((field, index) => {
       const row = rows.find((item) => Number(item.dataset.index) === index);
       if (!row) return field;
       const input = row.querySelector(".selector-editor-selector");
       const selector = input.value.trim();
-      const valid = Boolean(selector) && isValidCssSelector(selector);
+      const valid = isValidSelector(selector);
       input.setAttribute("aria-invalid", String(!valid));
       if (!valid && !firstInvalid) firstInvalid = { input, label: field.label || `Campo ${index + 1}`, empty: !selector };
       const changed = selector !== field.selector;
@@ -255,6 +314,131 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     });
   }
 
+  function addFormParts(article) {
+    return {
+      form: article.querySelector(".selector-editor-add-form"),
+      toggleButton: article.querySelector(".selector-editor-add"),
+      name: article.querySelector(".selector-editor-add-name"),
+      selector: article.querySelector(".selector-editor-add-selector"),
+      type: article.querySelector(".selector-editor-add-type"),
+      insert: article.querySelector(".selector-editor-add-insert"),
+      error: article.querySelector(".selector-editor-add-error")
+    };
+  }
+
+  function addFormValues(parts) {
+    return { name: parts.name.value.trim(), selector: parts.selector.value.trim(), dataType: parts.type.value };
+  }
+
+  // Inserir só habilita com Nome, Seletor e Tipo preenchidos; a sintaxe é conferida ao inserir.
+  function updateInsertButton(article) {
+    const parts = addFormParts(article);
+    if (!parts.form) return;
+    const { name, selector, dataType } = addFormValues(parts);
+    parts.insert.disabled = !(name && selector && dataType);
+  }
+
+  function setAddFormOpen(article, open) {
+    const parts = addFormParts(article);
+    if (!parts.form) return;
+    parts.form.hidden = !open;
+    parts.toggleButton.setAttribute("aria-expanded", String(open));
+    if (open) {
+      parts.name.focus();
+      return;
+    }
+    // Fechar sempre limpa, para o próximo "Adicionar seletor" começar vazio.
+    parts.name.value = "";
+    parts.selector.value = "";
+    parts.type.value = "";
+    parts.selector.setAttribute("aria-invalid", "false");
+    parts.error.textContent = "";
+    updateInsertButton(article);
+  }
+
+  // Edições ainda não salvas dos campos existentes, para sobreviverem à nova renderização.
+  function capturePendingEdits(article) {
+    const nameInput = article.querySelector(".selector-editor-name-input");
+    return {
+      name: nameInput ? nameInput.value : null,
+      rows: [...article.querySelectorAll(".selector-editor-field")].map((row) => ({
+        index: row.dataset.index,
+        selector: row.querySelector(".selector-editor-selector").value,
+        type: row.querySelector(".selector-editor-type").value
+      }))
+    };
+  }
+
+  function restorePendingEdits(article, pending) {
+    if (!article) return;
+    const nameInput = article.querySelector(".selector-editor-name-input");
+    if (nameInput && pending.name !== null) nameInput.value = pending.name;
+    pending.rows.forEach((item) => {
+      const row = article.querySelector(`.selector-editor-field[data-index="${item.index}"]`);
+      if (!row) return;
+      row.querySelector(".selector-editor-selector").value = item.selector;
+      row.querySelector(".selector-editor-type").value = item.type;
+    });
+    refreshMarkButtons();
+    updateSaveButton(article);
+  }
+
+  // Grava o novo campo no fim do mesmo mapeamento (mesmo site e perfil do cartão aberto).
+  function insertSelector(article) {
+    const parts = addFormParts(article);
+    if (!parts.form) return;
+    const { name, selector, dataType } = addFormValues(parts);
+    if (!(name && selector && dataType)) return;
+    const { baseUrl, profileId } = article.dataset;
+    const profile = findProfile(baseUrl, profileId);
+    if (!profile) return;
+    const fail = (message) => {
+      parts.error.textContent = message;
+      parts.selector.setAttribute("aria-invalid", "true");
+      parts.selector.focus();
+    };
+
+    if (!isValidSelector(selector)) {
+      fail('Seletor inválido. Use um seletor CSS (ex.: #telefone) ou um XPath que comece com "/" ou "(".');
+      return;
+    }
+    const current = profile.fields || [];
+    const duplicate = current.find((field) => (field.selector || "").trim() === selector);
+    if (duplicate) {
+      fail(`O seletor "${selector}" já está neste mapeamento, no campo "${duplicate.label || selector}".`);
+      return;
+    }
+
+    const field = {
+      key: `${selector}::manual-${Date.now()}`,
+      selector,
+      label: name,
+      dataType,
+      fixed: false,
+      fixedValue: "",
+      selectorRule: "manual",
+      selectorStatus: "stable",
+      selectorSuggestion: "",
+      locatorName: manualLocatorName(profile.pageUrl, name, dataType, current)
+    };
+    const fields = current.concat(field);
+    const group = groups.find((item) => item.baseUrl === baseUrl);
+    const updatedProfile = { ...profile, fields, audit: getMappingAudit(fields) };
+    const profiles = group.profiles.map((item) => item.id === profileId ? updatedProfile : item);
+    const pending = capturePendingEdits(article);
+    writeProfiles(baseUrl, profiles, () => {
+      if (chrome.runtime && chrome.runtime.lastError) {
+        parts.error.textContent = "Não foi possível salvar o seletor. Tente novamente.";
+        return;
+      }
+      group.profiles = profiles;
+      render();
+      restorePendingEdits(list.querySelector(".selector-editor-profile.is-open"), pending);
+      setStatus(`Seletor "${name}" adicionado ao mapeamento "${updatedProfile.name || "Sem nome"}".`);
+      if (onProfilesSaved) onProfilesSaved({ baseUrl, profiles, profileId });
+    });
+  }
+
   // Atualiza o texto de todos os botões de marcar abertos (o mesmo seletor pode aparecer em mais de um campo).
   function refreshMarkButtons() {
     if (!list) return;
@@ -270,7 +454,7 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     });
   }
 
-  // Mesmo comportamento do botão Marcar da aba Automático, usando o seletor que está no campo
+  // Mesmo comportamento do botão Marcar da subaba Campos, usando o seletor que está no campo
   // (inclusive uma edição ainda não salva, para conferir o seletor antes de gravar).
   function toggleMark(row) {
     const article = row.closest(".selector-editor-profile");
@@ -278,7 +462,7 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     const say = (message) => { if (feedback) feedback.textContent = message; };
     const label = row.querySelector(".selector-editor-field-label").textContent;
     const selector = row.querySelector(".selector-editor-selector").value.trim();
-    if (!selector || !isValidCssSelector(selector)) {
+    if (!isValidSelector(selector)) {
       say(`Seletor CSS inválido em "${label}". Corrija antes de marcar.`);
       return;
     }
@@ -304,9 +488,13 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
       if (event.target.matches(".selector-editor-selector, .selector-editor-type, .selector-editor-name-input")) {
         updateSaveButton(event.target.closest(".selector-editor-profile"));
       }
+      if (event.target.matches(".selector-editor-add-name, .selector-editor-add-selector, .selector-editor-add-type")) {
+        updateInsertButton(event.target.closest(".selector-editor-profile"));
+      }
     });
     list.addEventListener("change", (event) => {
       if (event.target.matches(".selector-editor-type")) updateSaveButton(event.target.closest(".selector-editor-profile"));
+      if (event.target.matches(".selector-editor-add-type")) updateInsertButton(event.target.closest(".selector-editor-profile"));
     });
     list.addEventListener("click", (event) => {
       const article = event.target.closest(".selector-editor-profile");
@@ -316,11 +504,26 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
       else if (event.target.closest(".selector-editor-save")) save(article);
       else if (event.target.closest(".selector-editor-discard")) remove(article);
       else if (event.target.closest(".selector-editor-copy-json")) copyJson(article);
+      else if (event.target.closest(".selector-editor-add-insert")) insertSelector(article);
+      else if (event.target.closest(".selector-editor-add-cancel")) setAddFormOpen(article, false);
+      else if (event.target.closest(".selector-editor-add")) {
+        setAddFormOpen(article, article.querySelector(".selector-editor-add-form").hidden);
+      }
     });
     list.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && event.target.matches(".selector-editor-selector, .selector-editor-name-input")) {
         event.preventDefault();
         save(event.target.closest(".selector-editor-profile"));
+      }
+      if (event.target.matches(".selector-editor-add-name, .selector-editor-add-selector, .selector-editor-add-type")) {
+        const article = event.target.closest(".selector-editor-profile");
+        if (event.key === "Enter") {
+          event.preventDefault();
+          insertSelector(article);
+        } else if (event.key === "Escape") {
+          setAddFormOpen(article, false);
+          article.querySelector(".selector-editor-add").focus();
+        }
       }
     });
   }

@@ -1,8 +1,11 @@
+import { DEFAULT_SHORTCUTS, matchShortcut } from "../domain/keyboard-shortcuts.js";
+
 // Ícones do botão de tema: o botão mostra o tema que será ativado ao clicar.
 const SUN_ICON = '<svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>';
 const MOON_ICON = '<svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10z"></path></svg>';
 
-export function initNavigationControls({ refs, onSelectorEditionOpen }) {
+// getShortcuts devolve os atalhos configurados (ação → "Alt+Shift+S"); sem ele valem os padrões.
+export function initNavigationControls({ refs, onSelectorEditionOpen, getShortcuts = () => DEFAULT_SHORTCUTS }) {
   const {
     themeToggle,
     openSidepanelButton,
@@ -46,7 +49,7 @@ export function initNavigationControls({ refs, onSelectorEditionOpen }) {
     mappingPanel.hidden = isGenerator;
   }
 
-  // Subabas do mapeamento: Automático, Playground e Selector Edition.
+  // Subabas do mapeamento: Campos, Testar seletor e Editar seletores.
   function activateMappingSubtab(tabName) {
     const subtabs = [
       ["automatic", automaticMappingTab, automaticMappingPanel],
@@ -90,17 +93,15 @@ export function initNavigationControls({ refs, onSelectorEditionOpen }) {
       (target.matches("input, textarea, select") || target.isContentEditable);
   }
 
+  // Atalhos não valem dentro de campos editáveis nem de diálogos modais (como o de atalhos).
+  function isInsideModal(target) {
+    return target instanceof Element && Boolean(target.closest('[aria-modal="true"]'));
+  }
+
   function handleShortcut(event) {
-    if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey || isEditableTarget(event.target)) return;
-    const controls = {
-      s: shortcuts.scan,
-      p: shortcuts.fill,
-      f: shortcuts.floating,
-      l: shortcuts.save,
-      m: shortcuts.mark,
-      c: shortcuts.clear
-    };
-    const control = controls[event.key.toLowerCase()];
+    if (isEditableTarget(event.target) || isInsideModal(event.target)) return;
+    const actionId = matchShortcut(getShortcuts(), event);
+    const control = actionId ? shortcuts[actionId] : null;
     if (!control || control.hidden || control.disabled) return;
     event.preventDefault();
     control.click();

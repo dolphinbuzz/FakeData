@@ -70,7 +70,7 @@ export function initFillOptionsPanel({ openButton, closeButton, panel, returnFoc
     if (target && typeof target.scrollIntoView === "function") target.scrollIntoView({ block: "nearest" });
   }
   if (openButton) openButton.addEventListener("click", () => openAt(null));
-  // Itens do menu ⋯ que vão direto a uma parte do painel (template, regras, atalhos).
+  // Itens do menu ⋯ que vão direto a uma parte do painel (nenhum no momento; mantido para uso futuro).
   shortcuts.forEach(({ button, target }) => {
     if (button && target) button.addEventListener("click", () => openAt(target));
   });

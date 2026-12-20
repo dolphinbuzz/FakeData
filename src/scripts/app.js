@@ -13,14 +13,13 @@ import { initSelectorEditor } from "./ui/selector-editor.js";
 import { initProfileControls } from "./ui/profile-controls.js";
 import { initNavigationControls } from "./ui/navigation-controls.js";
 import { initActionMenu, initFillOptionsPanel } from "./ui/action-menu.js";
+import { initShortcutsModal } from "./ui/shortcuts-modal.js";
 
 import { state } from "./state/app-store.js";
 
 const openVehicleCatalogButton = document.querySelector("#open-vehicle-catalog-button");
 const scanFieldsButton = document.querySelector("#scan-fields-button");
 const addSelectorButton = document.querySelector("#add-selector-button");
-const formTemplateSelect = document.querySelector("#form-template-select");
-const applyTemplateButton = document.querySelector("#apply-template-button");
 const markAllButton = document.querySelector("#mark-all-button");
 const saveMappingsButton = document.querySelector("#save-mappings-button");
 const fillAllButton = document.querySelector("#fill-all-button");
@@ -34,7 +33,6 @@ const remapAllButton = document.querySelector("#remap-all-button");
 const copyAuditButton = document.querySelector("#copy-audit-button");
 const fillDelay = document.querySelector("#fill-delay");
 const undoFillButton = document.querySelector("#undo-fill-button");
-const conditionalRules = document.querySelector("#conditional-rules");
 const exportProfilesButton = document.querySelector("#export-profiles-button");
 const importProfilesButton = document.querySelector("#import-profiles-button");
 const importProfilesInput = document.querySelector("#import-profiles-input");
@@ -143,13 +141,13 @@ const selectorPlayground = initSelectorPlayground({
   sendToPage
 });
 
-// Selector Edition: ao salvar, mantém o select "Seletores salvos" e o mapeamento
-// carregado na aba Automático em sincronia com o que foi editado.
+// Editar seletores: ao salvar, mantém o select "Seletores salvos" e o mapeamento
+// carregado na subaba Campos em sincronia com o que foi editado.
 const selectorEditor = initSelectorEditor({
   state,
   sendToPage,
   copyMappingJson,
-  // Marcar/desmarcar aqui reflete nos botões da aba Automático (o estado é o mesmo).
+  // Marcar/desmarcar aqui reflete nos botões da subaba Campos (o estado é o mesmo).
   onMarksChanged: () => {
     pageFieldsPanel.updateMarkAllButton();
     pageFieldsPanel.renderPageFields();
@@ -167,8 +165,22 @@ const selectorEditor = initSelectorEditor({
   }
 });
 
+// Modal de atalhos de teclado, aberto pelo item do menu Mais ações.
+const shortcutsModal = initShortcutsModal({
+  refs: {
+    modal: document.querySelector("#shortcuts-modal"),
+    list: document.querySelector("#shortcuts-list"),
+    status: document.querySelector("#shortcuts-status"),
+    openButton: document.querySelector("#shortcuts-menu-button"),
+    closeButton: document.querySelector("#close-shortcuts-button"),
+    restoreButton: document.querySelector("#restore-shortcuts-button"),
+    returnFocusTo: document.querySelector("#more-actions-button")
+  }
+});
+
 const navigationControls = initNavigationControls({
   onSelectorEditionOpen: selectorEditor.refresh,
+  getShortcuts: shortcutsModal.getShortcuts,
   refs: {
     themeToggle: document.querySelector("#theme-toggle"),
     openSidepanelButton: document.querySelector("#open-sidepanel-button"),
@@ -219,8 +231,6 @@ pageFieldsPanel = initPageFieldsPanel({
     scanFieldsButton,
     emptyStateScanButton,
     addSelectorButton,
-    formTemplateSelect,
-    applyTemplateButton,
     markAllButton,
     saveMappingsButton,
     fillAllButton,
@@ -231,7 +241,6 @@ pageFieldsPanel = initPageFieldsPanel({
     copyAuditButton,
     fillDelay,
     undoFillButton,
-    conditionalRules,
     exportProfilesButton,
     importProfilesButton,
     importProfilesInput
@@ -258,15 +267,11 @@ initFillOptionsPanel({
   openButton: document.querySelector("#fill-options-button"),
   closeButton: document.querySelector("#close-fill-options-button"),
   panel: document.querySelector("#fill-options-panel"),
-  returnFocusTo: document.querySelector("#more-actions-button"),
-  shortcuts: [
-    { button: document.querySelector("#apply-template-menu-button"), target: formTemplateSelect },
-    { button: document.querySelector("#conditional-rules-menu-button"), target: document.querySelector("#conditional-rules") },
-    { button: document.querySelector("#shortcuts-menu-button"), target: document.querySelector("#shortcut-help") }
-  ]
+  returnFocusTo: document.querySelector("#more-actions-button")
 });
 
 vehicleCatalogPanel.load();
+shortcutsModal.load();
 migrateLegacyProfiles(() => {
   loadFloatingControlsPreference(() => {
     navigationControls.detectPopupMode((isPopup) => {
@@ -421,7 +426,7 @@ function sendToPage(message, callback) {
   });
 }
 
-// "Copiar JSON" das subabas Automático e Selector Edition: { locatorName: seletor }.
+// "Copiar JSON" das subabas Campos e Editar seletores: { locatorName: seletor }.
 function copyMappingJson(fields, button) {
   return copyText(auditJson(fields), button);
 }

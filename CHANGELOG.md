@@ -12,11 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Localizar não destacava campos de páginas que zeram o contorno com `outline: none !important` (ex.: First Name em demo.automationtesting.in)
 - Clicar em Localizar duas vezes seguidas deixava o campo marcado para sempre; agora cada clique reinicia o tempo
 - A etiqueta "Preenchido" não aparecia nos campos depois de Preencher ou Preencher todos
-- O menu Mais ações não tinha Aplicar template, Preenchimento condicional e Atalhos de teclado; menus e Selector Edition sem ícones
+- O menu Mais ações não tinha Aplicar template e Atalhos de teclado; menus e Selector Edition sem ícones
 - Não era possível excluir gerações do histórico em Gerar dados; agora há o botão Excluir ao lado de Restaurar, e excluir a geração que está na tela limpa também o resultado. O histórico guarda só o que for gerado pelo botão Gerar: as gerações automáticas (ao abrir a extensão e ao trocar tipo, UF ou catálogo) não entram mais nele
+- Os modais (nome do mapeamento, catálogo de veículos) ficavam por baixo da barra fixa Limpar/Salvar/Preencher todos
 - A etiqueta "Preenchido" sumia quando a extensão relia os campos (ao voltar para a aba ou quando a página mudava) e não aparecia ao preencher pelos botões flutuantes
 
 ### Changed
+- Gerar dados > Pessoa: a seção Identificação agora começa fechada, como as demais; as seções que o usuário abrir continuam abertas
+- Textos da interface padronizados em português: subaba "Selector Edition" virou "Editar seletores"; tipos Caixa de seleção, Botão de opção, Chave de API, Agente de usuário (User-Agent) e Endereço MAC; no resultado de Gerar dados, "API key" e "User agent" aparecem como "Chave de API" e "User-Agent" (as chaves do JSON/CSV/SQL/XML exportado não mudam)
 - Aba Mapear campos reorganizada: Página e Mapeamento num cartão compacto, com Renomear, Exportar, Importar e Excluir num menu ⋯; barra da lista com a contagem de campos, Escanear, + Campo e um menu ⋯ com as ações raras (Marcar todos, Remapear todos, Desfazer preenchimento, Copiar JSON dos seletores, Opções de preenchimento); Limpar, Salvar e Preencher todos numa barra fixa no rodapé, sempre visível ao rolar a lista
 - Identidade visual "Ficha" em toda a extensão (popup, painel, aba, modais e página de privacidade): caneta azul para a ação principal, marca-texto amarelo para campo marcado, vermelho só para excluir e erros, fontes Atkinson Hyperlegible e JetBrains Mono empacotadas (sem rede), cabeçalho compacto, abas sublinhadas, subabas e tipos de dado em controle segmentado e ícones SVG no lugar de emojis
 - Na subaba Campos, os créditos e o link de Privacidade ficam dentro da barra fixa, abaixo dos botões, e a barra fica sempre colada no fim da tela (não sobe mais ao chegar no fim da rolagem nem flutua quando há poucos campos)
@@ -26,7 +29,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Gerar dados: Quantidade e Seed antes do botão Gerar; os quatro downloads num único menu Baixar; resultados de Pessoa agrupados por assunto em blocos recolhíveis
 - Mutation testing no CI passa a rodar uma vez por semana (domingo 06:00 UTC) ou manualmente, e não mais a cada push para `main`
 
+### Removed
+- Templates de formulário: saem o item "Aplicar template de formulário…" do menu Mais ações, a lista "Template de formulário" e o botão Aplicar do painel Opções de preenchimento e a etiqueta "Seletor do template". Mapeamentos salvos com campos vindos de um template continuam abrindo e preenchendo normalmente; se o campo tiver seletor, ele aparece com a etiqueta "Seletor frágil"
+
 ### Added
+- Editar seletores: botão Adicionar seletor, à direita de Copiar JSON, abre um formulário com Nome do campo, Seletor (CSS ou XPath) e Tipo de dado; Inserir só habilita com os três preenchidos, recusa seletor inválido ou já existente no mapeamento e grava o novo campo no mesmo mapeamento, que passa a aparecer na lista do editor e na subaba Campos
+- O content script também encontra campos por XPath (seletor que começa com `/` ou `(`) ao preencher, marcar, localizar e limpar
+- Modal **Atalhos de teclado** (menu ⋯ da subaba Campos) com atalhos editáveis: clique no atalho e pressione a nova combinação. Exige ao menos Alt, Ctrl ou Shift, recusa atalho já usado por outra ação (avisando qual), Esc cancela e **Restaurar padrões** volta aos originais. A escolha fica em `chrome.storage.local` e vale no popup, no painel lateral e na aba; as dicas dos botões e o atalho ao lado de Marcar todos mostram o atalho escolhido. A lista de atalhos saiu do painel Opções de preenchimento
 - Geração de lotes de até 100 registros para Pessoa, Veículo e Empresa, com exportação em JSON e CSV
 - Agentic development team structure with specialized agents
 - OpenCode configuration with hooks, skills, workflows
@@ -37,6 +46,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mutation testing with Stryker (`npm run test:mutation`, score mínimo de 60%) em `selector-engine.js`, `generators.js` e `vehicle-catalog.js`
 - Fixtures e helpers compartilhados para testes do popup (`tests/fixtures/` e `tests/helpers/`)
 - CI job de mutation testing em pushes para `main` e execução manual
+
+### Removed
+- Preenchimento condicional (regras em JSON): saem o item "Preenchimento condicional (JSON)…" do menu Mais ações, o bloco recolhível no painel Opções de preenchimento e a aplicação das regras no Preencher todos, que passa a enviar só os valores gerados ou fixados
 
 ### Changed
 - Updated vitest.config.js with stricter coverage thresholds (90% lines/functions/statements)
