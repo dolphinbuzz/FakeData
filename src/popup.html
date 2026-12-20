@@ -78,7 +78,7 @@
           <div class="mapping-toolbar">
             <span id="page-fields-count" class="mapping-count" aria-live="polite">Nenhum campo</span>
             <div class="mapping-toolbar-actions">
-              <button id="scan-fields-button" class="toolbar-button" type="button" title="Ler os campos da página (Alt+Shift+S)" aria-label="Escanear campos. Atalho: Alt+Shift+S">
+              <button id="scan-fields-button" class="toolbar-button" type="button" data-shortcut-action="scan" data-shortcut-title="Ler os campos da página" data-shortcut-label="Escanear campos" title="Ler os campos da página (Alt+Shift+S)" aria-label="Escanear campos. Atalho: Alt+Shift+S">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"></path></svg>
                 <span>Escanear</span>
               </button>
@@ -91,14 +91,14 @@
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg>
                 </button>
                 <div id="more-actions-menu" class="action-menu" role="menu" aria-label="Mais ações" hidden>
-                  <button id="mark-all-button" class="action-menu-item" type="button" role="menuitem" title="Destacar todos os campos na página (Alt+Shift+M)" aria-label="Marcar todos. Atalho: Alt+Shift+M"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5-8 8H6v-5z"></path><path d="M4 21h9"></path></svg><span>Marcar todos</span><kbd>Alt+Shift+M</kbd></button>
+                  <button id="mark-all-button" class="action-menu-item" type="button" role="menuitem" data-shortcut-action="mark" data-shortcut-title="Destacar todos os campos na página" data-shortcut-label="Marcar todos" title="Destacar todos os campos na página (Alt+Shift+M)" aria-label="Marcar todos. Atalho: Alt+Shift+M"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5-8 8H6v-5z"></path><path d="M4 21h9"></path></svg><span>Marcar todos</span><kbd data-shortcut-kbd>Alt+Shift+M</kbd></button>
                   <button id="remap-all-button" class="action-menu-item" type="button" role="menuitem" title="Gerar de novo o seletor de todos os campos"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"></path></svg><span>Remapear todos</span></button>
                   <button id="apply-template-menu-button" class="action-menu-item" type="button" role="menuitem" aria-controls="fill-options-panel"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"></rect><path d="M4 9h16M9 9v11"></path></svg><span>Aplicar template de formulário…</span></button>
                   <button id="conditional-rules-menu-button" class="action-menu-item" type="button" role="menuitem" aria-controls="fill-options-panel"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2"></circle><circle cx="6" cy="18" r="2"></circle><circle cx="18" cy="9" r="2"></circle><path d="M6 8v8M8 18h4a6 6 0 0 0 6-6v-1"></path></svg><span>Preenchimento condicional (JSON)…</span></button>
                   <button id="undo-fill-button" class="action-menu-item" type="button" role="menuitem" title="Desfazer o último preenchimento"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10a6 6 0 0 1 0 12h-3"></path></svg><span>Desfazer preenchimento</span></button>
                   <button id="copy-audit-button" class="action-menu-item" type="button" role="menuitem" title="Copiar { nome do campo: seletor } de todo o mapeamento"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4c-3 0-3 2-3 4s-1 4-3 4c2 0 3 2 3 4s0 4 3 4M15 4c3 0 3 2 3 4s1 4 3 4c-2 0-3 2-3 4s0 4-3 4"></path></svg><span>Copiar JSON dos seletores</span></button>
                   <button id="fill-options-button" class="action-menu-item" type="button" role="menuitem" aria-controls="fill-options-panel"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"></path></svg><span>Opções de preenchimento…</span></button>
-                  <button id="shortcuts-menu-button" class="action-menu-item" type="button" role="menuitem" aria-controls="fill-options-panel"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="m11 12 9-9M17 6l3 3"></path></svg><span>Atalhos de teclado</span></button>
+                  <button id="shortcuts-menu-button" class="action-menu-item" type="button" role="menuitem" aria-haspopup="dialog" aria-controls="shortcuts-modal"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="m11 12 9-9M17 6l3 3"></path></svg><span>Atalhos de teclado</span></button>
                 </div>
               </div>
             </div>
@@ -127,12 +127,11 @@
                 <span>Intervalo entre campos (ms)</span>
                 <input id="fill-delay" type="number" min="0" max="2000" step="50" value="0" aria-label="Intervalo entre preenchimentos em milissegundos">
               </label>
-              <label class="floating-controls-toggle" title="Mostrar ou ocultar botões flutuantes (Alt+Shift+F)">
-                <input id="floating-controls-toggle" type="checkbox" checked aria-label="Mostrar ou ocultar botões flutuantes. Atalho: Alt+Shift+F">
+              <label class="floating-controls-toggle" data-shortcut-action="floating" data-shortcut-title="Mostrar ou ocultar botões flutuantes" title="Mostrar ou ocultar botões flutuantes (Alt+Shift+F)">
+                <input id="floating-controls-toggle" type="checkbox" checked data-shortcut-action="floating" data-shortcut-label="Mostrar ou ocultar botões flutuantes" aria-label="Mostrar ou ocultar botões flutuantes. Atalho: Alt+Shift+F">
                 <span>Botões flutuantes na página</span>
               </label>
             </div>
-            <p id="shortcut-help" class="shortcut-help" tabindex="-1">Atalhos: <kbd>Alt+Shift+S</kbd> escanear, <kbd>Alt+Shift+P</kbd> preencher, <kbd>Alt+Shift+F</kbd> botões flutuantes, <kbd>Alt+Shift+L</kbd> salvar, <kbd>Alt+Shift+M</kbd> marcar e <kbd>Alt+Shift+C</kbd> limpar.</p>
           </section>
           <p id="page-fields-status" class="page-fields-status">Abra uma página com um formulário para começar.</p>
           <div id="empty-state" class="empty-state" hidden>
@@ -143,15 +142,15 @@
           </div>
           <div id="page-fields" class="page-fields"></div>
           <div class="mapping-action-bar">
-            <button id="clear-all-button" class="bar-button ghost" type="button" title="Apagar os valores preenchidos na página" aria-label="Limpar preenchimentos. Atalho: Alt+Shift+C">
+            <button id="clear-all-button" class="bar-button ghost" type="button" data-shortcut-action="clear" data-shortcut-title="Apagar os valores preenchidos na página" data-shortcut-label="Limpar preenchimentos" title="Apagar os valores preenchidos na página (Alt+Shift+C)" aria-label="Limpar preenchimentos. Atalho: Alt+Shift+C">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"></path></svg>
               <span>Limpar</span>
             </button>
-            <button id="save-mappings-button" class="bar-button" type="button" title="Salvar o mapeamento (Alt+Shift+L)" aria-label="Salvar mapeamento. Atalho: Alt+Shift+L">
+            <button id="save-mappings-button" class="bar-button" type="button" data-shortcut-action="save" data-shortcut-title="Salvar o mapeamento" data-shortcut-label="Salvar mapeamento" title="Salvar o mapeamento (Alt+Shift+L)" aria-label="Salvar mapeamento. Atalho: Alt+Shift+L">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"></path></svg>
               <span>Salvar</span>
             </button>
-            <button id="fill-all-button" class="bar-button primary" type="button" title="Preencher todos os campos (Alt+Shift+P)" aria-label="Preencher todos. Atalho: Alt+Shift+P">
+            <button id="fill-all-button" class="bar-button primary" type="button" data-shortcut-action="fill" data-shortcut-title="Preencher todos os campos" data-shortcut-label="Preencher todos" title="Preencher todos os campos (Alt+Shift+P)" aria-label="Preencher todos. Atalho: Alt+Shift+P">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>
               <span>Preencher todos</span>
             </button>
@@ -377,6 +376,23 @@
         </div>
         <p id="vehicle-catalog-status" class="page-fields-status" aria-live="polite"></p>
         <div id="vehicle-catalog-list" class="vehicle-catalog-list"></div>
+      </section>
+    </div>
+    <div id="shortcuts-modal" class="mapping-modal shortcuts-modal" hidden>
+      <div class="mapping-modal-backdrop" data-shortcuts-modal-close></div>
+      <section class="mapping-modal-dialog shortcuts-dialog" role="dialog" aria-modal="true" aria-labelledby="shortcuts-modal-title" aria-describedby="shortcuts-modal-hint">
+        <div class="vehicle-catalog-modal-heading shortcuts-modal-heading">
+          <h2 id="shortcuts-modal-title">Atalhos de teclado</h2>
+          <button id="close-shortcuts-button" class="icon-button" type="button" aria-label="Fechar atalhos de teclado">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+          </button>
+        </div>
+        <p id="shortcuts-modal-hint" class="shortcuts-hint">Clique no atalho e pressione a nova combinação. Use ao menos Alt, Ctrl ou Shift; Esc cancela. Os atalhos funcionam com a extensão aberta.</p>
+        <ul id="shortcuts-list" class="shortcuts-list"></ul>
+        <p id="shortcuts-status" class="shortcuts-status" role="status" aria-live="polite"></p>
+        <div class="mapping-modal-actions">
+          <button id="restore-shortcuts-button" class="copy-all-button" type="button">Restaurar padrões</button>
+        </div>
       </section>
     </div>
     <script type="module" src="scripts/app.js"></script>

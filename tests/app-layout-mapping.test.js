@@ -123,8 +123,7 @@ describe("popup app - organização da aba Mapear campos", () => {
 
   it.each([
     ["#apply-template-menu-button", "#form-template-select"],
-    ["#conditional-rules-menu-button", "#conditional-rules"],
-    ["#shortcuts-menu-button", "#shortcut-help"]
+    ["#conditional-rules-menu-button", "#conditional-rules"]
   ])("%s abre as opções de preenchimento já em %s", async (itemId, targetId) => {
     await setup();
     click("#more-actions-button");

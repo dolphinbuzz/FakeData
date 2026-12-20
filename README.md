@@ -68,13 +68,13 @@ O catálogo é salvo em `chrome.storage.local`. Ao gerar um veículo, a extensã
 6. Clique em **Preencher todos**, na barra fixa no rodapé. A barra fica sempre visível, mesmo com muitos campos, e também tem **Limpar** e **Salvar**.
 7. Clique em **Salvar** para criar um mapeamento ou atualizar o mapeamento selecionado.
 
-Ações menos frequentes ficam no menu **⋯** ao lado de **+ Campo**: **Marcar todos**, **Remapear todos**, **Desfazer preenchimento**, **Copiar JSON dos seletores** e **Opções de preenchimento…**. O painel de opções reúne o template de formulário, o preenchimento condicional (JSON), o intervalo entre campos, o checkbox **Botões flutuantes na página** (marcado por padrão; a escolha fica salva) e a lista de atalhos.
+Ações menos frequentes ficam no menu **⋯** ao lado de **+ Campo**: **Marcar todos**, **Remapear todos**, **Desfazer preenchimento**, **Copiar JSON dos seletores**, **Opções de preenchimento…** e **Atalhos de teclado**. O painel de opções reúne o template de formulário, o preenchimento condicional (JSON), o intervalo entre campos e o checkbox **Botões flutuantes na página** (marcado por padrão; a escolha fica salva).
 
 O menu **⋯** ao lado do mapeamento tem **Renomear**, **Exportar**, **Importar** e **Excluir mapeamento**.
 
 ### Atalhos de teclado
 
-Na interface da extensão, use os atalhos abaixo para executar ações frequentes:
+Na interface da extensão, use os atalhos abaixo para executar ações frequentes. Estes são os padrões:
 
 | Atalho | Ação |
 | --- | --- |
@@ -85,7 +85,9 @@ Na interface da extensão, use os atalhos abaixo para executar ações frequente
 | `Alt+Shift+M` | Marcar todos |
 | `Alt+Shift+C` | Limpar preenchimentos |
 
-Os atalhos não são executados enquanto o foco estiver em um campo de texto, área editável ou seletor.
+Para trocar um atalho (por exemplo, quando ele conflita com o sistema, o navegador ou a página testada), abra **⋯ > Atalhos de teclado** na subaba **Campos**, clique no atalho da ação e pressione a nova combinação. A combinação precisa ter ao menos um modificador (`Alt`, `Ctrl` ou `Shift`) e não pode repetir o atalho de outra ação (o modal avisa qual ação já usa); `Esc` cancela a edição e **Restaurar padrões** volta à tabela acima. A escolha fica salva em `chrome.storage.local` e vale no popup, no painel lateral e na aba; as dicas dos botões passam a mostrar o atalho escolhido.
+
+Os atalhos só funcionam com a interface da extensão aberta e não são executados enquanto o foco estiver em um campo de texto, área editável, seletor ou em um modal.
 
 O scan inclui inputs, selects, textareas e componentes customizados como `multi-select` e `role="combobox"`. Botões e links podem ser capturados na subaba **Testar seletor**, mas não entram no scan geral de preenchimento.
 

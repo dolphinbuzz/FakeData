@@ -68,6 +68,7 @@ src/scripts/
     selector-playground.js # Contagem, captura e marcação de seletores
     profile-controls.js # Perfis e modal de mapeamento
     navigation-controls.js # Tema, abas, atalhos e modos de abertura
+    shortcuts-modal.js # Modal de atalhos de teclado editáveis
 
 ### Padrões
 - Funções puras exportadas para testabilidade

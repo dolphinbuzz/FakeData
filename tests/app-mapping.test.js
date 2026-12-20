@@ -550,7 +550,6 @@ describe("popup app - atalhos de teclado", () => {
   });
 
   it("exibe a descrição e os tooltips dos atalhos", async () => {
-    expect(document.querySelector(".shortcut-help").textContent).toContain("Alt+Shift+S");
     expect(document.querySelector("#scan-fields-button").title).toContain("Alt+Shift+S");
     expect(document.querySelector("#fill-all-button").title).toContain("Alt+Shift+P");
     expect(document.querySelector("#floating-controls-toggle").getAttribute("aria-label")).toContain("Alt+Shift+F");
