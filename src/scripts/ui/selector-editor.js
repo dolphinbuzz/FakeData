@@ -136,7 +136,10 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
       const label = field.label || field.selector || `Campo ${index + 1}`;
       return `
         <div class="selector-editor-field" data-index="${index}">
-          <span class="selector-editor-field-label" title="${escapeHtml(label)}">${escapeHtml(label)}</span>
+          <div class="selector-editor-field-head">
+            <span class="selector-editor-field-label" title="${escapeHtml(label)}">${escapeHtml(label)}</span>
+            <button class="selector-editor-remove-field danger-link" type="button" title="Excluir seletor" aria-label="Excluir o seletor do campo ${escapeHtml(label)}">${icon("trash")}<span>Excluir</span></button>
+          </div>
           <div class="selector-editor-field-controls">
             <input class="selector-editor-selector" type="text" value="${escapeHtml(field.selector || "")}" spellcheck="false" autocomplete="off" aria-label="Seletor CSS de ${escapeHtml(label)}">
             <select class="selector-editor-type" aria-label="Tipo de dado de ${escapeHtml(label)}">${typeOptionsMarkup(field.dataType || "auto")}</select>
@@ -439,6 +442,64 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     });
   }
 
+  // Desmarca na página os seletores do campo excluído (o salvo e o digitado, se diferentes),
+  // menos os que outro campo do mesmo mapeamento ainda usa.
+  function unmarkRemovedSelectors(baseUrl, selectors, remainingFields) {
+    if (!canMarkOn(baseUrl)) return;
+    const stillUsed = new Set(remainingFields.map((field) => (field.selector || "").trim()));
+    [...new Set(selectors)]
+      .filter((selector) => selector && state.markedSelectors.has(selector) && !stillUsed.has(selector))
+      .forEach((selector) => {
+        sendToPage({ action: ACTIONS.UNMARK_FIELD, selector }, (response, error) => {
+          if (error || !response || !response.unmarked) return;
+          state.markedSelectors.delete(selector);
+          refreshMarkButtons();
+          if (onMarksChanged) onMarksChanged();
+        });
+      });
+  }
+
+  // Exclui só um campo do mapeamento salvo (com confirmação, como o Excluir mapeamento).
+  // O mapeamento continua aberto, e as edições não salvas das outras linhas ficam na tela.
+  function removeSelector(row) {
+    const article = row.closest(".selector-editor-profile");
+    const { baseUrl, profileId } = article.dataset;
+    const profile = findProfile(baseUrl, profileId);
+    if (!profile) return;
+    const index = Number(row.dataset.index);
+    const current = profile.fields || [];
+    const field = current[index];
+    if (!field) return;
+    // A confirmação cita o seletor salvo, que é o que sai do storage.
+    const selector = (field.selector || "").trim();
+    const label = field.label || selector || `Campo ${index + 1}`;
+    if (!window.confirm(`Excluir o seletor "${selector}" do campo "${label}"? Esta ação não pode ser desfeita.`)) return;
+
+    const typedSelector = row.querySelector(".selector-editor-selector").value.trim();
+    const fields = current.filter((_, position) => position !== index);
+    const group = groups.find((item) => item.baseUrl === baseUrl);
+    const updatedProfile = { ...profile, fields, audit: getMappingAudit(fields) };
+    const profiles = group.profiles.map((item) => item.id === profileId ? updatedProfile : item);
+    // As linhas abaixo da excluída sobem uma posição: o índice das edições pendentes acompanha.
+    const pending = capturePendingEdits(article);
+    pending.rows = pending.rows
+      .filter((item) => Number(item.index) !== index)
+      .map((item) => ({ ...item, index: String(Number(item.index) > index ? Number(item.index) - 1 : Number(item.index)) }));
+    writeProfiles(baseUrl, profiles, () => {
+      if (chrome.runtime && chrome.runtime.lastError) {
+        const error = article.querySelector(".selector-editor-error");
+        if (error) error.textContent = "Não foi possível excluir o seletor. Tente novamente.";
+        return;
+      }
+      group.profiles = profiles;
+      render();
+      restorePendingEdits(list.querySelector(".selector-editor-profile.is-open"), pending);
+      setStatus(`Seletor "${selector}" excluído do mapeamento "${updatedProfile.name || "Sem nome"}".`);
+      unmarkRemovedSelectors(baseUrl, [selector, typedSelector], fields);
+      if (onProfilesSaved) onProfilesSaved({ baseUrl, profiles, profileId });
+    });
+  }
+
   // Atualiza o texto de todos os botões de marcar abertos (o mesmo seletor pode aparecer em mais de um campo).
   function refreshMarkButtons() {
     if (!list) return;
@@ -501,6 +562,7 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
       if (!article) return;
       if (event.target.closest(".selector-editor-toggle")) toggle(article);
       else if (event.target.closest(".selector-editor-mark")) toggleMark(event.target.closest(".selector-editor-field"));
+      else if (event.target.closest(".selector-editor-remove-field")) removeSelector(event.target.closest(".selector-editor-field"));
       else if (event.target.closest(".selector-editor-save")) save(article);
       else if (event.target.closest(".selector-editor-discard")) remove(article);
       else if (event.target.closest(".selector-editor-copy-json")) copyJson(article);

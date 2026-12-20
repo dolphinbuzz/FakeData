@@ -737,6 +737,184 @@ describe("popup app - Selector Edition: Adicionar seletor", () => {
   });
 });
 
+describe("popup app - Selector Edition: Excluir seletor", () => {
+  const sameSiteProfile = {
+    id: "perfil-contato",
+    name: "Contato",
+    pageUrl: `${SITE}/cadastro`,
+    fields: [{ ...scannedFields[1], dataType: "cpf" }]
+  };
+  const removeButton = (index) => document.querySelector(`.selector-editor-field[data-index="${index}"] .selector-editor-remove-field`);
+  const rowSelectors = (id = "perfil-cadastro") => [...profileArticle(id).querySelectorAll(".selector-editor-selector")]
+    .map((input) => input.value);
+
+  async function openProfile(id = "perfil-cadastro") {
+    await openSelectorEdition();
+    click(`.selector-editor-profile[data-profile-id="${id}"] .selector-editor-toggle`);
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("mostra Excluir com lixeira em cada linha de seletor, no vermelho de excluir", async () => {
+    await setup();
+    await openProfile();
+    const buttons = [...profileArticle("perfil-cadastro").querySelectorAll(".selector-editor-field .selector-editor-remove-field")];
+    expect(buttons).toHaveLength(2);
+    buttons.forEach((button) => {
+      expect(button.classList.contains("danger-link")).toBe(true);
+      expect(button.querySelector("svg")).not.toBeNull();
+      expect(button.querySelector("span").textContent).toBe("Excluir");
+      expect(button.getAttribute("type")).toBe("button");
+    });
+    expect(buttons[1].title).toBe("Excluir seletor");
+    expect(buttons[1].getAttribute("aria-label")).toBe("Excluir o seletor do campo CPF");
+  });
+
+  it("pede confirmação citando campo e seletor; cancelar não exclui nada", async () => {
+    await setup();
+    await openProfile();
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
+    removeButton(1).click();
+    await nextTick();
+
+    expect(confirmSpy).toHaveBeenCalledWith('Excluir o seletor "#cpf" do campo "CPF"? Esta ação não pode ser desfeita.');
+    expect(storedProfile(SITE, "perfil-cadastro")).toEqual(profile);
+    expect(rowSelectors()).toEqual(["#email", "#cpf"]);
+  });
+
+  it("ao confirmar, apaga só aquele seletor do mapeamento certo e atualiza lista, contagem e Copiar JSON", async () => {
+    await setup({ profiles: [profile, sameSiteProfile], extraSites: { [OTHER_SITE]: { pages: [otherProfile] } } });
+    await openProfile();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    removeButton(1).click();
+    await nextTick();
+
+    const saved = storedProfile(SITE, "perfil-cadastro");
+    expect(saved.name).toBe("Cadastro de cliente");
+    expect(saved.fields).toEqual([profile.fields[0]]);
+    expect(saved.audit.map((item) => item.seletorGerado)).toEqual(["#email"]);
+    // O outro mapeamento do mesmo site (com o mesmo #cpf) e o de outro site não mudam.
+    expect(storedProfile(SITE, "perfil-contato")).toEqual(sameSiteProfile);
+    expect(storedProfile(OTHER_SITE, "perfil-outro")).toEqual(otherProfile);
+
+    // O mapeamento continua aberto, sem a linha excluída.
+    expect(profileArticle("perfil-cadastro").classList.contains("is-open")).toBe(true);
+    expect(rowSelectors()).toEqual(["#email"]);
+    expect(profileArticle("perfil-cadastro").querySelector(".selector-editor-meta").textContent).toContain("1 campo(s)");
+    expect(document.querySelector("#selector-editor-status").textContent)
+      .toBe('Seletor "#cpf" excluído do mapeamento "Cadastro de cliente".');
+
+    click(".selector-editor-copy-json");
+    await nextTick();
+    expect(JSON.parse(navigator.clipboard.writeText.mock.calls.at(-1)[0])).toEqual({ "cadastro-e-mail-email": "#email" });
+  });
+
+  it("atualiza a subaba Campos quando o mapeamento está carregado lá", async () => {
+    await setup();
+    const select = document.querySelector("#saved-mappings-select");
+    select.value = "perfil-cadastro";
+    select.dispatchEvent(new Event("change"));
+    await openProfile();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    removeButton(0).click();
+    await nextTick();
+
+    expect([...document.querySelectorAll(".page-field-selector")].map((input) => input.value)).toEqual(["#cpf"]);
+    expect(select.value).toBe("perfil-cadastro");
+  });
+
+  it("desmarca na página o campo excluído que estava marcado", async () => {
+    await setup();
+    const select = document.querySelector("#saved-mappings-select");
+    select.value = "perfil-cadastro";
+    select.dispatchEvent(new Event("change"));
+    await openProfile();
+    click('.selector-editor-field[data-index="1"] .selector-editor-mark');
+    await nextTick();
+    expect(getLastSentMessage(chromeMock, ACTIONS.MARK_FIELD)).toMatchObject({ selector: "#cpf" });
+
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    removeButton(1).click();
+    await nextTick();
+    expect(getLastSentMessage(chromeMock, ACTIONS.UNMARK_FIELD)).toMatchObject({ selector: "#cpf" });
+
+    // Nada fica marcado: o botão Marcar/Desmarcar tudo da subaba Campos volta ao estado inicial.
+    click("#automatic-mapping-tab");
+    const autoButtons = [...document.querySelectorAll('.page-field [data-action="highlight"]')].map((b) => b.textContent.trim());
+    expect(autoButtons).toEqual(["Marcar"]);
+  });
+
+  it("não manda desmarcar quando o campo excluído não estava marcado", async () => {
+    await setup();
+    await openProfile();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    removeButton(1).click();
+    await nextTick();
+    expect(getLastSentMessage(chromeMock, ACTIONS.UNMARK_FIELD)).toBeUndefined();
+  });
+
+  it("mantém na tela as edições não salvas das outras linhas", async () => {
+    await setup();
+    await openProfile();
+    type('.selector-editor-field[data-index="1"] .selector-editor-selector', "#cpf-novo");
+    type('.selector-editor-field[data-index="1"] .selector-editor-type', "text");
+    type(".selector-editor-name-input", "Nome em edição");
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    removeButton(0).click();
+    await nextTick();
+
+    // No storage sai só o e-mail; o CPF e o nome continuam como estavam salvos.
+    const saved = storedProfile(SITE, "perfil-cadastro");
+    expect(saved.name).toBe("Cadastro de cliente");
+    expect(saved.fields).toEqual([profile.fields[1]]);
+    // A edição pendente do CPF (que agora é a linha 0) continua na tela, com Salvar habilitado.
+    const row = '.selector-editor-field[data-index="0"]';
+    expect(document.querySelector(`${row} .selector-editor-field-label`).textContent).toBe("CPF");
+    expect(document.querySelector(`${row} .selector-editor-selector`).value).toBe("#cpf-novo");
+    expect(document.querySelector(`${row} .selector-editor-type`).value).toBe("text");
+    expect(document.querySelector(".selector-editor-name-input").value).toBe("Nome em edição");
+    expect(document.querySelector(".selector-editor-save").disabled).toBe(false);
+  });
+
+  it("cita o seletor salvo na confirmação, mesmo com edição pendente na própria linha", async () => {
+    await setup();
+    await openProfile();
+    type('.selector-editor-field[data-index="1"] .selector-editor-selector', "#cpf-digitado");
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+    removeButton(1).click();
+    await nextTick();
+    expect(confirmSpy).toHaveBeenCalledWith('Excluir o seletor "#cpf" do campo "CPF"? Esta ação não pode ser desfeita.');
+    expect(storedProfile(SITE, "perfil-cadastro").fields).toEqual([profile.fields[0]]);
+  });
+
+  it("excluir o último seletor deixa o mapeamento vazio, com Adicionar seletor disponível", async () => {
+    await setup({ profiles: [sameSiteProfile] });
+    await openProfile("perfil-contato");
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    removeButton(0).click();
+    await nextTick();
+
+    const saved = storedProfile(SITE, "perfil-contato");
+    expect(saved).toBeDefined();
+    expect(saved.fields).toEqual([]);
+    expect(profileArticle("perfil-contato").classList.contains("is-open")).toBe(true);
+    expect(document.querySelectorAll(".selector-editor-field")).toHaveLength(0);
+    expect(document.querySelector(".selector-editor-empty").textContent).toContain("Adicionar seletor");
+    expect(document.querySelector(".selector-editor-add").disabled).toBe(false);
+    expect(document.querySelector("#selector-editor-status").textContent)
+      .toBe('Seletor "#cpf" excluído do mapeamento "Contato".');
+  });
+
+  it("escapa rótulo e seletor vindos do storage no botão de excluir", async () => {
+    await setup({ profiles: [{ ...profile, fields: [{ ...profile.fields[0], label: "<img src=x onerror=alert(1)>" }] }] });
+    await openProfile();
+    expect(document.querySelector("#selector-editor-list img")).toBeNull();
+    expect(removeButton(0).getAttribute("aria-label")).toBe("Excluir o seletor do campo <img src=x onerror=alert(1)>");
+  });
+});
+
 describe("isValidSelector", () => {
   it("aceita CSS e XPath válidos e recusa os quebrados", () => {
     expect(isXPathSelector("//input[@id='cpf']")).toBe(true);
