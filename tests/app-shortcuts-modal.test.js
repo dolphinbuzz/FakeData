@@ -61,6 +61,13 @@ describe("modal de atalhos - abrir e fechar", () => {
     expect($("#shortcuts-menu-button").getAttribute("aria-controls")).toBe("shortcuts-modal");
   });
 
+  it("explica que os atalhos também funcionam com o foco na página testada", async () => {
+    await setup();
+    expect($("#shortcuts-modal-hint").textContent).toContain(
+      "Os atalhos funcionam aqui e na página testada, com o FakeData aberto no painel lateral ou numa aba."
+    );
+  });
+
   it("lista uma linha por ação com o nome e o atalho atual", async () => {
     await setup();
     openModal();
@@ -73,7 +80,7 @@ describe("modal de atalhos - abrir e fechar", () => {
       ["Preencher todos", "Alt+Shift+P"],
       ["Mostrar/ocultar botões flutuantes", "Alt+Shift+F"],
       ["Salvar mapeamento", "Alt+Shift+L"],
-      ["Marcar todos", "Alt+Shift+M"],
+      ["Marcar todos", "Alt+Shift+H"],
       ["Limpar preenchimentos", "Alt+Shift+C"]
     ]);
   });
@@ -154,9 +161,9 @@ describe("modal de atalhos - edição", () => {
   it("recusa atalho já usado por outra ação e diz qual é", async () => {
     await setup();
     openModal();
-    recordShortcut("scan", { key: "M", code: "KeyM", altKey: true, shiftKey: true });
+    recordShortcut("scan", { key: "H", code: "KeyH", altKey: true, shiftKey: true });
 
-    expect($("#shortcuts-status").textContent).toBe("Alt+Shift+M já é usado por \"Marcar todos\".");
+    expect($("#shortcuts-status").textContent).toBe("Alt+Shift+H já é usado por \"Marcar todos\".");
     expect($("#shortcuts-status").classList.contains("is-error")).toBe(true);
     // Continua esperando outra combinação e nada é salvo.
     expect(keyButton("scan").getAttribute("aria-pressed")).toBe("true");
@@ -212,7 +219,7 @@ describe("modal de atalhos - edição", () => {
     openModal();
     keyButton("mark").click();
     keyButton("mark").click();
-    expect(keyButton("mark").textContent).toBe("Alt+Shift+M");
+    expect(keyButton("mark").textContent).toBe("Alt+Shift+H");
     expect(keyButton("mark").getAttribute("aria-pressed")).toBe("false");
   });
 
@@ -258,18 +265,56 @@ describe("modal de atalhos - textos, padrões e storage", () => {
 
     click("#restore-shortcuts-button");
     expect(keyButton("scan").textContent).toBe("Alt+Shift+S");
-    expect(keyButton("mark").textContent).toBe("Alt+Shift+M");
-    expect($("#mark-all-button kbd").textContent).toBe("Alt+Shift+M");
+    expect(keyButton("mark").textContent).toBe("Alt+Shift+H");
+    expect($("#mark-all-button kbd").textContent).toBe("Alt+Shift+H");
     expect(appUtils.getStorageData()[STORAGE_KEY]).toEqual({
       scan: "Alt+Shift+S", fill: "Alt+Shift+P", floating: "Alt+Shift+F",
-      save: "Alt+Shift+L", mark: "Alt+Shift+M", clear: "Alt+Shift+C"
+      save: "Alt+Shift+L", mark: "Alt+Shift+H", clear: "Alt+Shift+C", version: 2
     });
     expect($("#shortcuts-status").textContent).toBe("Atalhos padrão restaurados.");
   });
 
+  it("quem nunca mexeu nos atalhos passa ao novo padrão de Marcar todos", async () => {
+    await setup();
+    expect($("#mark-all-button kbd").textContent).toBe("Alt+Shift+H");
+    appUtils.clearSentMessages();
+    press(document.body, { key: "M", code: "KeyM", altKey: true, shiftKey: true });
+    await nextTick();
+    expect(expectSentAction(chromeMock, ACTIONS.MARK_ALL_FIELDS)).toBe(false);
+    press(document.body, { key: "H", code: "KeyH", altKey: true, shiftKey: true });
+    await nextTick();
+    expect(expectSentAction(chromeMock, ACTIONS.MARK_ALL_FIELDS)).toBe(true);
+  });
+
+  it("quem personalizou Marcar todos no modal mantém o atalho salvo", async () => {
+    await setup({ storedShortcuts: { scan: "Alt+Shift+S", fill: "Alt+Shift+P", floating: "Alt+Shift+F", save: "Alt+Shift+L", mark: "Ctrl+Shift+K", clear: "Alt+Shift+C" } });
+    expect($("#mark-all-button kbd").textContent).toBe("Ctrl+Shift+K");
+  });
+
+  it("quem personalizou outra ação mantém a personalização e Marcar todos passa ao novo padrão", async () => {
+    // Formato antigo: o objeto inteiro era gravado, com o Alt+Shift+M padrão junto.
+    await setup({ storedShortcuts: { scan: "Ctrl+Shift+E", fill: "Alt+Shift+P", floating: "Alt+Shift+F", save: "Alt+Shift+L", mark: "Alt+Shift+M", clear: "Alt+Shift+C" } });
+    expect($("#scan-fields-button").title).toContain("(Ctrl+Shift+E)");
+    expect($("#mark-all-button kbd").textContent).toBe("Alt+Shift+H");
+  });
+
+  it("gravar um atalho salva o formato com versão, e Alt+Shift+M escolhido de propósito continua", async () => {
+    await setup();
+    openModal();
+    recordShortcut("mark", { key: "M", code: "KeyM", altKey: true, shiftKey: true });
+    expect(appUtils.getStorageData()[STORAGE_KEY]).toEqual({
+      scan: "Alt+Shift+S", fill: "Alt+Shift+P", floating: "Alt+Shift+F",
+      save: "Alt+Shift+L", mark: "Alt+Shift+M", clear: "Alt+Shift+C", version: 2
+    });
+    const saved = appUtils.getStorageData()[STORAGE_KEY];
+    appUtils.cleanup();
+    await setup({ storedShortcuts: saved });
+    expect($("#mark-all-button kbd").textContent).toBe("Alt+Shift+M");
+  });
+
   it("usa os padrões quando o storage tem dados inválidos", async () => {
     await setup({ storedShortcuts: "Alt+Shift+Z" });
-    expect($("#mark-all-button kbd").textContent).toBe("Alt+Shift+M");
+    expect($("#mark-all-button kbd").textContent).toBe("Alt+Shift+H");
     appUtils.clearSentMessages();
     press(document.body, { key: "S", code: "KeyS", altKey: true, shiftKey: true });
     await nextTick();

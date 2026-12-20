@@ -41,11 +41,12 @@ true  // boolean: mostra/oculta botões flutuantes
 #### `fakedata-shortcuts`
 ```json
 { "scan": "Alt+Shift+S", "fill": "Alt+Shift+P", "floating": "Alt+Shift+F",
-  "save": "Alt+Shift+L", "mark": "Alt+Shift+M", "clear": "Alt+Shift+C" }
+  "save": "Alt+Shift+L", "mark": "Alt+Shift+H", "clear": "Alt+Shift+C", "version": 2 }
 ```
 Atalhos escolhidos no modal Atalhos de teclado. Ausente ou inválido: valem os padrões
 (`mergeWithDefaults` em `domain/keyboard-shortcuts.js`); um valor inválido cai no padrão da
-ação e atalhos repetidos fazem tudo voltar aos padrões.
+ação e atalhos repetidos fazem tudo voltar aos padrões. Dados sem `version` (gravados até a
+1.0.1) com `mark: "Alt+Shift+M"`, o padrão antigo, passam a `Alt+Shift+H`.
 
 ### Operações CRUD
 

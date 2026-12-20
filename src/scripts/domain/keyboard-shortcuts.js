@@ -1,5 +1,5 @@
 // Atalhos de teclado do mapeamento: lógica pura (sem DOM nem chrome.*).
-// Um atalho é guardado como texto canônico, por exemplo "Alt+Shift+M": modificadores na
+// Um atalho é guardado como texto canônico, por exemplo "Alt+Shift+H": modificadores na
 // ordem Ctrl, Alt, Shift e a tecla no fim. Meta (Windows/Command) não é suportada.
 
 export const SHORTCUT_ACTIONS = Object.freeze([
@@ -16,9 +16,23 @@ export const DEFAULT_SHORTCUTS = Object.freeze({
   fill: "Alt+Shift+P",
   floating: "Alt+Shift+F",
   save: "Alt+Shift+L",
-  mark: "Alt+Shift+M",
+  mark: "Alt+Shift+H",
   clear: "Alt+Shift+C"
 });
+
+// Versão do formato gravado em chrome.storage.local. Dados sem versão são da 1.0.1 ou
+// anterior, quando salvar qualquer atalho gravava o objeto inteiro com os padrões da época.
+export const SHORTCUTS_STORAGE_VERSION = 2;
+
+// Padrões antigos que mudaram: em dados sem versão, valor igual ao padrão antigo é tratado
+// como "nunca personalizado" e passa ao padrão atual. Alt+Shift+M (Marcar todos) saiu
+// porque a MetaMask usa a mesma combinação para abrir o próprio popup.
+const LEGACY_DEFAULTS = Object.freeze({ mark: "Alt+Shift+M" });
+
+// Objeto que vai para o storage: os atalhos e a versão do formato.
+export function serializeShortcuts(shortcuts) {
+  return { ...shortcuts, version: SHORTCUTS_STORAGE_VERSION };
+}
 
 const MODIFIER_NAMES = { ctrl: "ctrl", control: "ctrl", alt: "alt", shift: "shift" };
 // Teclas que, sozinhas, não formam atalho: a captura continua esperando a tecla principal.
@@ -115,6 +129,17 @@ export function validateShortcut(shortcuts, actionId, candidate) {
   return { valid: true, shortcut };
 }
 
+// Em dados sem versão, troca os padrões antigos pelos atuais, desde que o atual não esteja
+// em uso por outra ação (aí o antigo fica, para não perder as outras personalizações).
+function migrateLegacyDefaults(merged) {
+  Object.entries(LEGACY_DEFAULTS).forEach(([id, legacy]) => {
+    if (merged[id] !== legacy) return;
+    const current = DEFAULT_SHORTCUTS[id];
+    const takenByOther = SHORTCUT_ACTIONS.some((action) => action.id !== id && merged[action.id] === current);
+    if (!takenByOther) merged[id] = current;
+  });
+}
+
 // Junta o que veio do storage com os padrões. Valores inválidos caem no padrão da ação;
 // se o resultado tiver atalho repetido, volta tudo aos padrões.
 export function mergeWithDefaults(stored) {
@@ -124,6 +149,7 @@ export function mergeWithDefaults(stored) {
     const combo = parseShortcut(source[id]);
     merged[id] = combo && hasModifier(combo) ? formatShortcut(combo) : DEFAULT_SHORTCUTS[id];
   });
+  if (source.version !== SHORTCUTS_STORAGE_VERSION) migrateLegacyDefaults(merged);
   const values = Object.values(merged);
   if (new Set(values).size !== values.length) return { ...DEFAULT_SHORTCUTS };
   return merged;

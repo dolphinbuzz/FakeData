@@ -28,7 +28,10 @@ const ACTIONS = Object.freeze({
   CLEAR_PAGE_FIELDS: "CLEAR_PAGE_FIELDS",            // { selectors[] } → { cleared, total, failed[] }
 
   // Content → Popup (Request async from floating button)
-  PAGE_FIELD_FILL_REQUEST: "PAGE_FIELD_FILL_REQUEST" // { key, selector } → { filled }
+  PAGE_FIELD_FILL_REQUEST: "PAGE_FIELD_FILL_REQUEST", // { key, selector } → { filled }
+
+  // Content → visões da extensão (atalho pressionado com o foco na página testada)
+  PAGE_SHORTCUT_PRESSED: "PAGE_SHORTCUT_PRESSED"   // { shortcutAction } → { received, executed }
 });
 ```
 
@@ -102,6 +105,18 @@ interface Field {
 // Popup responde: { filled: boolean }
 ```
 
+### PAGE_SHORTCUT_PRESSED
+```typescript
+// Content → visões abertas da extensão (chrome.runtime.sendMessage)
+{ shortcutAction: "scan" | "fill" | "floating" | "save" | "mark" | "clear" }
+// A visão que monitora a aba de origem (sender.tab.id === selectedTabId) responde:
+{ received: true, executed: boolean } // executed: false = controle oculto/desabilitado
+// Visões que monitoram outra aba não respondem (outra visão pode atender).
+// Sem resposta (popup fechado, nenhuma visão monitorando a aba), o content script mostra
+// por 3,5 s o aviso "Abra o FakeData no painel lateral para usar os atalhos."
+```
+Detalhes e motivos no ADR 011 (`docs/11-registro-decisoes.md`).
+
 ### CLEAR_PAGE_FIELDS
 ```typescript
 // Popup → Content
@@ -143,7 +158,7 @@ chrome.tabs.onActivated.addListener(() => {
 ```
 
 ## Injection Strategy (A2 — Fila + Retry + Coalescência)
-- `web_accessible_resources` em manifest para `selector-engine.js`, `messages.js`
+- `web_accessible_resources` em manifest para `selector-engine.js`, `messages.js` e `domain/keyboard-shortcuts.js` (este último carregado à parte, em `installationProbe.shortcutsReady`, para que uma falha nele não derrube o mapeamento)
 - Content script usa dynamic import: `Promise.all([import(...), import(...)])`
 - `modulesReady` Promise garante imports antes de handlers
 - Listener registrado imediatamente, handlers aguardam `modulesReady`

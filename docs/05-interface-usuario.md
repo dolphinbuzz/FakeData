@@ -126,14 +126,34 @@ chrome.windows.getCurrent((win) => {
 | Preencher todos (`fill`) | `Alt+Shift+P` | `#fill-all-button` |
 | Mostrar/ocultar botões flutuantes (`floating`) | `Alt+Shift+F` | `#floating-controls-toggle` |
 | Salvar mapeamento (`save`) | `Alt+Shift+L` | `#save-mappings-button` |
-| Marcar todos (`mark`) | `Alt+Shift+M` | `#mark-all-button` |
+| Marcar todos (`mark`) | `Alt+Shift+H` | `#mark-all-button` |
 | Limpar preenchimentos (`clear`) | `Alt+Shift+C` | `#clear-all-button` |
 
 - **Modal** (`#shortcuts-modal`, `ui/shortcuts-modal.js`): aberto por ⋯ > Atalhos de teclado; `role="dialog"`, `aria-modal`, foco preso (Tab/Shift+Tab), Esc ou X fecham e o foco volta ao botão ⋯. Uma linha por ação; clicar no atalho entra em captura (`aria-pressed="true"`) e a próxima combinação é gravada. Esc, Tab, sair do botão ou clicar de novo cancelam; tecla só de modificador não grava. **Restaurar padrões** volta à tabela acima.
 - **Regras** (`domain/keyboard-shortcuts.js`, lógica pura): formato canônico `Ctrl+Alt+Shift+Tecla`; exige ao menos Alt, Ctrl ou Shift; recusa o atalho de outra ação dizendo qual a usa; Meta (Windows/Command) não é suportada. Letras e dígitos vêm de `event.code` (Alt/Shift mudam o `event.key` conforme o sistema e o layout).
-- **Persistência**: `chrome.storage.local` (`fakedata-shortcuts`); `storage.onChanged` aplica a mudança nas outras visões abertas (popup, painel, aba). Dados inválidos caem nos padrões (`mergeWithDefaults`).
+- **Persistência**: `chrome.storage.local` (`fakedata-shortcuts`), gravado com `version: 2` (`serializeShortcuts`); `storage.onChanged` aplica a mudança nas outras visões abertas (popup, painel, aba). Dados inválidos caem nos padrões (`mergeWithDefaults`).
+- **Migração do padrão antigo**: até a 1.0.1 o padrão de Marcar todos era `Alt+Shift+M` e salvar qualquer atalho gravava o objeto inteiro, sem versão. Em dados sem versão, `mark: "Alt+Shift+M"` é tratado como "nunca personalizado" e vira `Alt+Shift+H` (se `Alt+Shift+H` já for de outra ação, fica `Alt+Shift+M` para não perder as outras escolhas). Com `version: 2`, o valor salvo é respeitado, inclusive `Alt+Shift+M` escolhido de propósito.
+
+### Escolha dos padrões e conflitos verificados (dez/2026)
+Fontes: listas oficiais de atalhos do Chrome (support.google.com/chrome/answer/157179) e do Edge (support.microsoft.com, "Keyboard shortcuts in Microsoft Edge") e o bloco `commands` do `manifest.json` de extensões populares. Atalhos de `chrome.commands` de outras extensões valem no navegador inteiro e são atendidos antes da página e da extensão, por isso contam como conflito.
+
+| Combinação | Quem usa |
+|------------|----------|
+| `Alt+Shift+A` | Chrome (foco em diálogos inativos); Dark Reader (ativar no site) |
+| `Alt+Shift+B` | Edge (barra de favoritos) |
+| `Alt+Shift+D` | Dark Reader (liga/desliga) — por isso não foi escolhido para Marcar todos |
+| `Alt+Shift+I` | Chrome e Edge (enviar feedback) |
+| `Alt+Shift+M` | MetaMask (abrir o popup) — motivo da troca |
+| `Alt+Shift+N` | Chrome (visualização dividida) |
+| `Alt+Shift+T` | Chrome e Edge (foco na barra de ferramentas) |
+| `Alt+Shift+Y` / `Alt+Shift+U` | Bitwarden (barra lateral, só Firefox/Opera) |
+| `Alt+Shift+L`, `Alt+Shift+S`, `Alt+Shift+C`, `Alt+Shift+R` | Loom (ativar, pausar, cancelar e reiniciar gravação) |
+
+- `Alt+Shift+H` não aparece em nenhuma das listas acima nem em Bitwarden (`Ctrl+Shift+Y`/`L`/`9`), Redux DevTools (`Ctrl+Shift+E`), 1Password (`Ctrl+Shift+X`), LastPass (`Ctrl+Alt+H`, `Alt+Page Up/Down`), React DevTools e Grammarly (sem atalhos globais). Mnemônico: *highlight* (destacar).
+- `S`, `P`, `F`, `L` e `C`: sem conflito com o Chrome, o Edge ou as extensões acima, exceto o **Loom**, que registra `Alt+Shift+L` (ativar a extensão) e usa `Alt+Shift+S` e `Alt+Shift+C` durante a gravação. Os padrões foram mantidos: trocar três atalhos de uma vez mudaria o hábito de todos por causa de uma extensão de gravação; quem usa o Loom troca os atalhos no modal (ou em `chrome://extensions/shortcuts`, do lado do Loom).
+- No Windows, `Alt+Shift` sozinho troca o idioma do teclado quando há mais de um layout instalado; isso vale para qualquer atalho com `Alt+Shift` e não é conflito com a letra.
 - **Textos**: elementos com `data-shortcut-action` recebem o atalho atual em `title` (`data-shortcut-title`), `aria-label` (`data-shortcut-label`) e no `<kbd data-shortcut-kbd>`.
-- Os atalhos só valem com a extensão aberta (listener `keydown` em `navigation-controls.js`).
+- **Onde funcionam**: na interface da extensão (listener `keydown` em `navigation-controls.js`, que ignora campos editáveis e modais) e com o foco na página testada (listener `keydown` em captura no `content.js`, que vale também dentro dos campos da página, porque todo atalho tem modificador). Na página, a combinação do FakeData não chega aos listeners do site; as demais seguem normalmente. A ação é executada pela visão aberta (painel lateral ou aba) que monitora aquela aba (`PAGE_SHORTCUT_PRESSED`); sem nenhuma, aparece por 3,5 s o aviso "Abra o FakeData no painel lateral para usar os atalhos." O popup fecha quando a página recebe o foco, por isso não atende. Limitações: o content script só existe na aba depois que a extensão a leu (escaneou) uma vez e só no frame principal (`executeScript` sem `allFrames`), então atalhos com o foco dentro de um iframe não são vistos; com painel e aba abertos monitorando a mesma aba, os dois executam. Decisão no ADR 011.
 
 ## Estados de UI
 - `hidden` attribute (não `display:none`)

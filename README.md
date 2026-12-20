@@ -82,12 +82,14 @@ Na interface da extensão, use os atalhos abaixo para executar ações frequente
 | `Alt+Shift+P` | Preencher todos |
 | `Alt+Shift+F` | Mostrar ou ocultar botões flutuantes |
 | `Alt+Shift+L` | Salvar mapeamento |
-| `Alt+Shift+M` | Marcar todos |
+| `Alt+Shift+H` | Marcar todos |
 | `Alt+Shift+C` | Limpar preenchimentos |
+
+O padrão de **Marcar todos** era `Alt+Shift+M`, que a extensão MetaMask usa para abrir o próprio popup; quem nunca mexeu nos atalhos passa a usar `Alt+Shift+H` automaticamente, e quem já tinha escolhido outro atalho para Marcar todos continua com ele.
 
 Para trocar um atalho (por exemplo, quando ele conflita com o sistema, o navegador ou a página testada), abra **⋯ > Atalhos de teclado** na subaba **Campos**, clique no atalho da ação e pressione a nova combinação. A combinação precisa ter ao menos um modificador (`Alt`, `Ctrl` ou `Shift`) e não pode repetir o atalho de outra ação (o modal avisa qual ação já usa); `Esc` cancela a edição e **Restaurar padrões** volta à tabela acima. A escolha fica salva em `chrome.storage.local` e vale no popup, no painel lateral e na aba; as dicas dos botões passam a mostrar o atalho escolhido.
 
-Os atalhos só funcionam com a interface da extensão aberta e não são executados enquanto o foco estiver em um campo de texto, área editável, seletor ou em um modal.
+Os atalhos funcionam com o foco na interface da extensão (exceto dentro de campos de texto, seletores e modais) e também com o foco na página testada, inclusive dentro dos campos dela, desde que o FakeData esteja aberto no **painel lateral** ou numa **aba** monitorando aquela página. Na página, só as combinações do FakeData são interceptadas; as demais continuam com o site. Se nenhuma janela do FakeData estiver aberta, aparece por alguns segundos o aviso "Abra o FakeData no painel lateral para usar os atalhos." (o popup fecha sozinho ao clicar na página, por isso não atende). Na página, os atalhos passam a valer depois que a extensão leu a aba pela primeira vez e não funcionam com o foco dentro de iframes.
 
 O scan inclui inputs, selects, textareas e componentes customizados como `multi-select` e `role="combobox"`. Botões e links podem ser capturados na subaba **Testar seletor**, mas não entram no scan geral de preenchimento.
 

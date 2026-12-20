@@ -98,13 +98,22 @@ export function initNavigationControls({ refs, onSelectorEditionOpen, getShortcu
     return target instanceof Element && Boolean(target.closest('[aria-modal="true"]'));
   }
 
+  // Executa a ação do atalho clicando no controle dela. Retorna false se a ação não existe
+  // ou se o controle está oculto ou desabilitado (ex.: Salvar sem mudanças).
+  function runShortcutAction(actionId) {
+    const control = actionId && Object.prototype.hasOwnProperty.call(shortcuts, actionId) ? shortcuts[actionId] : null;
+    if (!control || control.hidden || control.disabled) return false;
+    control.click();
+    return true;
+  }
+
   function handleShortcut(event) {
     if (isEditableTarget(event.target) || isInsideModal(event.target)) return;
     const actionId = matchShortcut(getShortcuts(), event);
     const control = actionId ? shortcuts[actionId] : null;
     if (!control || control.hidden || control.disabled) return;
     event.preventDefault();
-    control.click();
+    runShortcutAction(actionId);
   }
 
   function closeCurrentSidePanel() {
@@ -160,5 +169,5 @@ export function initNavigationControls({ refs, onSelectorEditionOpen, getShortcu
   if (selectorEditionMappingTab) selectorEditionMappingTab.addEventListener("click", () => activateMappingSubtab("selector-edition"));
   document.addEventListener("keydown", handleShortcut);
 
-  return { applyPopupMode, detectPopupMode, activateTab, activateMappingSubtab, closeCurrentSidePanel };
+  return { applyPopupMode, detectPopupMode, activateTab, activateMappingSubtab, closeCurrentSidePanel, runShortcutAction };
 }
