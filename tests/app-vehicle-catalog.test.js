@@ -22,14 +22,14 @@ describe("popup app - catálogo de veículos", () => {
     click("[data-type='vehicle']");
     click("#open-vehicle-catalog-button");
 
-    document.querySelector("#vehicle-brand-input").value = "Toyota";
-    document.querySelector("#vehicle-model-input").value = "Corolla";
+    document.querySelector("#vehicle-brand-input").value = "Troller";
+    document.querySelector("#vehicle-model-input").value = "T4";
     click("#vehicle-add-button");
     await nextTick();
-    expect(appUtils.getStorageData()["fakedata-vehicle-catalog"]).toEqual([{ marca: "Toyota", modelos: ["Corolla"] }]);
+    expect(appUtils.getStorageData()["fakedata-vehicle-catalog"]).toEqual([{ marca: "Troller", modelos: ["T4"] }]);
     expect(document.querySelector("#vehicle-catalog-status").textContent).toBe("Veículo cadastrado.");
 
-    click("[data-edit-brand='Toyota']");
+    click("[data-edit-brand='Troller']");
     await nextTick();
     expect(document.querySelector("#mapping-modal").hidden).toBe(false);
     expect(document.querySelector("#mapping-modal-title").textContent).toBe("Renomear marca");
@@ -39,14 +39,14 @@ describe("popup app - catálogo de veículos", () => {
     await nextTick();
     expect(appUtils.getStorageData()["fakedata-vehicle-catalog"][0].marca).toBe("Lexus");
 
-    click("[data-edit-model][data-model='Corolla']");
+    click("[data-edit-model][data-model='T4']");
     expect(document.querySelector("#mapping-modal").hidden).toBe(true);
     await nextTick();
     expect(document.querySelector("#vehicle-brand-input").value).toBe("Lexus");
-    expect(document.querySelector("#vehicle-model-input").value).toBe("Corolla");
+    expect(document.querySelector("#vehicle-model-input").value).toBe("T4");
     click("#vehicle-add-button");
     await nextTick();
-    expect(appUtils.getStorageData()["fakedata-vehicle-catalog"][0].modelos).toEqual(["Corolla"]);
+    expect(appUtils.getStorageData()["fakedata-vehicle-catalog"][0].modelos).toEqual(["T4"]);
 
     click("[data-remove-brand='Lexus']");
     await nextTick();
@@ -57,7 +57,7 @@ describe("popup app - catálogo de veículos", () => {
     appUtils.cleanup();
     chromeMock = createChromeMock({
       scanFields: scannedFields,
-      vehicleCatalog: [{ marca: "Toyota", modelos: ["Corolla", "Etios"] }],
+      vehicleCatalog: [{ marca: "Troller", modelos: ["T4", "Pantanal"] }],
     });
     createPopupDOM();
     appUtils = await loadApp(chromeMock);
@@ -65,18 +65,18 @@ describe("popup app - catálogo de veículos", () => {
     click("[data-type='vehicle']");
     click("#open-vehicle-catalog-button");
 
-    click("[data-remove-model='Toyota'][data-model='Corolla']");
+    click("[data-remove-model='Troller'][data-model='T4']");
     await nextTick();
 
-    expect(appUtils.getStorageData()["fakedata-vehicle-catalog"]).toEqual([{ marca: "Toyota", modelos: ["Etios"] }]);
-    expect(document.querySelector("#vehicle-catalog-list").textContent).not.toContain("Corolla");
+    expect(appUtils.getStorageData()["fakedata-vehicle-catalog"]).toEqual([{ marca: "Troller", modelos: ["Pantanal"] }]);
+    expect(document.querySelector("#vehicle-catalog-list").textContent).not.toContain("T4");
   });
 
   it("cancelar renomeação de marca não exibe erro", async () => {
     appUtils.cleanup();
     chromeMock = createChromeMock({
       scanFields: scannedFields,
-      vehicleCatalog: [{ marca: "Toyota", modelos: ["Corolla"] }],
+      vehicleCatalog: [{ marca: "Troller", modelos: ["T4"] }],
     });
     createPopupDOM();
     appUtils = await loadApp(chromeMock);
@@ -84,19 +84,19 @@ describe("popup app - catálogo de veículos", () => {
     click("[data-type='vehicle']");
     click("#open-vehicle-catalog-button");
 
-    click("[data-edit-brand='Toyota']");
+    click("[data-edit-brand='Troller']");
     click("#mapping-modal-cancel");
     await nextTick();
 
     expect(document.querySelector("#vehicle-catalog-status").textContent).not.toContain("Informe uma marca.");
-    expect(appUtils.getStorageData()["fakedata-vehicle-catalog"][0].marca).toBe("Toyota");
+    expect(appUtils.getStorageData()["fakedata-vehicle-catalog"][0].marca).toBe("Troller");
   });
 
   it("informa falha ao salvar o catálogo de veículos", async () => {
     click("[data-type='vehicle']");
     click("#open-vehicle-catalog-button");
-    document.querySelector("#vehicle-brand-input").value = "Toyota";
-    document.querySelector("#vehicle-model-input").value = "Corolla";
+    document.querySelector("#vehicle-brand-input").value = "Troller";
+    document.querySelector("#vehicle-model-input").value = "T4";
     chromeMock.storage.local.set.mockImplementation((items, callback = () => {}) => {
       chromeMock.runtime.lastError = { message: "quota excedida" };
       callback();
@@ -113,8 +113,8 @@ describe("popup app - catálogo de veículos", () => {
     chromeMock = createChromeMock({
       scanFields: scannedFields,
       vehicleCatalog: [
-        { marca: "Toyota", modelos: ["Corolla"] },
-        { marca: "Ford", modelos: ["Ka"] },
+        { marca: "Troller", modelos: ["T4"] },
+        { marca: "Agrale", modelos: ["Marruá"] },
       ],
     });
     createPopupDOM();
@@ -122,22 +122,22 @@ describe("popup app - catálogo de veículos", () => {
 
     click("[data-type='vehicle']");
     click("#open-vehicle-catalog-button");
-    click("[data-edit-brand='Toyota']");
+    click("[data-edit-brand='Troller']");
     await nextTick();
 
-    document.querySelector("#mapping-name-input").value = "Ford";
+    document.querySelector("#mapping-name-input").value = "Agrale";
     click("#mapping-modal-confirm");
     await nextTick();
     await nextTick();
 
     expect(document.querySelector("#vehicle-catalog-status").textContent).toBe("Essa marca já está cadastrada.");
-    expect(appUtils.getStorageData()["fakedata-vehicle-catalog"].map((entry) => entry.marca)).toEqual(["Toyota", "Ford"]);
+    expect(appUtils.getStorageData()["fakedata-vehicle-catalog"].map((entry) => entry.marca)).toEqual(["Troller", "Agrale"]);
   });
 
   it("valida modelo ausente ao cadastrar veículo", () => {
     click("[data-type='vehicle']");
     click("#open-vehicle-catalog-button");
-    document.querySelector("#vehicle-brand-input").value = "Toyota";
+    document.querySelector("#vehicle-brand-input").value = "Troller";
 
     click("#vehicle-add-button");
 
@@ -148,14 +148,14 @@ describe("popup app - catálogo de veículos", () => {
     appUtils.cleanup();
     chromeMock = createChromeMock({
       scanFields: scannedFields,
-      vehicleCatalog: [{ marca: "Toyota", modelos: ["Corolla"] }],
+      vehicleCatalog: [{ marca: "Troller", modelos: ["T4"] }],
     });
     createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
     click("[data-type='vehicle']");
     click("#open-vehicle-catalog-button");
-    click("[data-edit-brand='Toyota']");
+    click("[data-edit-brand='Troller']");
     await nextTick();
 
     document.querySelector("#mapping-name-input").value = "";
@@ -164,6 +164,86 @@ describe("popup app - catálogo de veículos", () => {
 
     click("#mapping-modal-cancel");
     await nextTick();
-    expect(appUtils.getStorageData()["fakedata-vehicle-catalog"][0].marca).toBe("Toyota");
+    expect(appUtils.getStorageData()["fakedata-vehicle-catalog"][0].marca).toBe("Troller");
+  });
+});
+
+describe("popup app - catálogo de veículos: marcas padrão e personalizadas", () => {
+  async function reloadWith(vehicleCatalog) {
+    appUtils.cleanup();
+    chromeMock = createChromeMock({ scanFields: scannedFields, vehicleCatalog });
+    createPopupDOM();
+    appUtils = await loadApp(chromeMock);
+    click("[data-type='vehicle']");
+    click("#open-vehicle-catalog-button");
+  }
+
+  function brandEntries() {
+    return [...document.querySelectorAll("#vehicle-catalog-list details.vehicle-brand-row")];
+  }
+
+  function brandEntry(name) {
+    return brandEntries().find((entry) => entry.querySelector(".vehicle-brand-name").textContent === name);
+  }
+
+  it("sem marcas personalizadas mostra as marcas padrão recolhidas, só leitura", () => {
+    click("[data-type='vehicle']");
+    click("#open-vehicle-catalog-button");
+
+    const list = document.querySelector("#vehicle-catalog-list");
+    expect(list.textContent).not.toContain("Nenhum veículo personalizado cadastrado.");
+    const entries = brandEntries();
+    expect(entries.map((entry) => entry.querySelector(".vehicle-brand-name").textContent)).toEqual([
+      "BYD", "Chevrolet", "Fiat", "Ford", "Honda", "Hyundai", "Jeep", "Kia", "Nissan", "Renault", "Toyota", "Volkswagen"
+    ]);
+    expect(entries.every((entry) => !entry.open)).toBe(true);
+    const toyota = brandEntry("Toyota");
+    expect(toyota.querySelector("summary .vehicle-origin-badge").textContent).toBe("Padrão");
+    expect(toyota.querySelector(".vehicle-models").textContent).toContain("Corolla");
+    expect(list.querySelector("[data-edit-brand], [data-remove-brand], [data-edit-model], [data-remove-model]")).toBeNull();
+  });
+
+  it("marca personalizada entra na ordem alfabética com etiqueta e ações de edição", async () => {
+    await reloadWith([{ marca: "Agrale", modelos: ["Marruá"] }]);
+
+    const entries = brandEntries();
+    expect(entries[0].querySelector(".vehicle-brand-name").textContent).toBe("Agrale");
+    expect(entries).toHaveLength(13);
+    const agrale = brandEntry("Agrale");
+    expect(agrale.querySelector("summary .vehicle-origin-badge").textContent).toBe("Personalizada");
+    expect(agrale.querySelector("[data-edit-brand='Agrale']")).not.toBeNull();
+    expect(agrale.querySelector("[data-remove-brand='Agrale']")).not.toBeNull();
+    expect(agrale.querySelector("[data-remove-model='Agrale'][data-model='Marruá']")).not.toBeNull();
+  });
+
+  it("modelo do usuário numa marca padrão aparece junto dela e só ele pode ser editado ou excluído", async () => {
+    await reloadWith([{ marca: "toyota", modelos: ["Etios"] }]);
+
+    expect(brandEntries().filter((entry) => /toyota/i.test(entry.querySelector(".vehicle-brand-name").textContent))).toHaveLength(1);
+    const toyota = brandEntry("Toyota");
+    expect(toyota.querySelector("summary .vehicle-origin-badge").textContent).toBe("Padrão");
+    expect(toyota.querySelector("[data-edit-brand], [data-remove-brand]")).toBeNull();
+    expect(toyota.querySelector("[data-model='Corolla']")).toBeNull();
+    expect(toyota.querySelector("[data-edit-model][data-model='Etios']")).not.toBeNull();
+
+    toyota.open = true;
+    click("[data-remove-model='Toyota'][data-model='Etios']");
+    await nextTick();
+
+    expect(appUtils.getStorageData()["fakedata-vehicle-catalog"]).toEqual([]);
+    const after = brandEntry("Toyota");
+    expect(after.querySelector(".vehicle-models").textContent).not.toContain("Etios");
+    expect(after.querySelector(".vehicle-models").textContent).toContain("Corolla");
+    // A marca aberta continua aberta depois de salvar.
+    expect(after.open).toBe(true);
+  });
+
+  it("escapa marca e modelo personalizados", async () => {
+    await reloadWith([{ marca: "<img src=x onerror=alert(1)>", modelos: ["<b>M</b>"] }]);
+
+    const list = document.querySelector("#vehicle-catalog-list");
+    expect(list.querySelector("img, b")).toBeNull();
+    expect(list.textContent).toContain("<img src=x onerror=alert(1)>");
+    expect(list.textContent).toContain("<b>M</b>");
   });
 });

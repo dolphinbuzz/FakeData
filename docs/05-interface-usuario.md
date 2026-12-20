@@ -51,7 +51,10 @@ chrome.windows.getCurrent((win) => {
 
 ### Catálogo de Veículos (Modal)
 - Trigger: Botão "Cadastrar Marca x Modelo" (só em Veículo)
-- CRUD: Adicionar marca+modelo, Editar nome, Excluir marca/modelo
+- Lista: todas as marcas (catálogo padrão + personalizadas) em ordem alfabética pt-BR, cada uma num `<details>` recolhido (`.vehicle-brand-row`) com etiqueta "Padrão" ou "Personalizada" e o total de modelos; a lista rola dentro do modal e as marcas abertas continuam abertas depois de salvar
+- Marcas padrão: só leitura (sem Editar/Excluir marca); modelos que o usuário cadastrou nelas aparecem junto (borda tracejada) e podem ser editados/excluídos
+- CRUD (marcas personalizadas): Adicionar marca+modelo, Editar nome, Excluir marca/modelo
+- Nota no modal: enquanto não houver veículo personalizado a geração usa o catálogo padrão; depois, só os personalizados
 - Persistência: `chrome.storage.local` (`fakedata-vehicle-catalog`)
 - Validação: Marca/modelo obrigatórios, case-insensitive dedup
 

@@ -50,6 +50,34 @@ export function normalizeVehicleCatalog(value) {
   return brands;
 }
 
+// Visão de leitura do modal "Cadastrar Marca x Modelo": junta o catálogo padrão e o do
+// usuário por marca (sem diferenciar maiúsculas), em ordem alfabética pt-BR.
+// Uma marca que existe no padrão é "default" (só leitura) e mantém a grafia padrão; os
+// modelos salvos pelo usuário são "custom" (editáveis), mesmo quando repetem um modelo
+// padrão, para que o usuário sempre consiga tirá-los do catálogo salvo.
+// Só serve para exibição: a regra de geração (pickVehicle) não muda.
+export function buildVehicleCatalogView(customCatalog) {
+  const byKey = new Map();
+  normalizeVehicleCatalog(DEFAULT_VEHICLE_CATALOG).forEach((entry) => {
+    byKey.set(entry.marca.toLocaleLowerCase(), {
+      marca: entry.marca,
+      origin: "default",
+      modelos: entry.modelos.map((nome) => ({ nome, origin: "default" }))
+    });
+  });
+  normalizeVehicleCatalog(customCatalog).forEach((entry) => {
+    const brandKey = entry.marca.toLocaleLowerCase();
+    const target = byKey.get(brandKey) || { marca: entry.marca, origin: "custom", modelos: [] };
+    entry.modelos.forEach((nome) => {
+      const index = target.modelos.findIndex((model) => model.nome.toLocaleLowerCase() === nome.toLocaleLowerCase());
+      if (index >= 0) target.modelos[index] = { nome, origin: "custom" };
+      else target.modelos.push({ nome, origin: "custom" });
+    });
+    byKey.set(brandKey, target);
+  });
+  return [...byKey.values()].sort((a, b) => a.marca.localeCompare(b.marca, "pt-BR"));
+}
+
 export function validateVehicleEntry(marca, modelo) {
   const brand = String(marca || "").trim();
   const model = String(modelo || "").trim();

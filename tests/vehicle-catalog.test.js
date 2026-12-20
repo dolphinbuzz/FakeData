@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addVehicleModel,
+  buildVehicleCatalogView,
   DEFAULT_MODEL_YEARS,
   DEFAULT_VEHICLE_CATALOG,
   normalizeVehicleCatalog,
@@ -130,5 +131,51 @@ describe("catálogo de veículos", () => {
     const catalog = [{ marca: "Ford", modelos: ["Ka"] }];
     expect(() => renameVehicleBrand(catalog, "Ford", "")).toThrow("Informe uma marca.");
     expect(() => renameVehicleModel(catalog, "Ford", "Ka", "")).toThrow("Informe um modelo.");
+  });
+});
+
+describe("visão do catálogo de veículos (modal)", () => {
+  it("sem catálogo personalizado lista todas as marcas padrão em ordem alfabética e só leitura", () => {
+    const view = buildVehicleCatalogView([]);
+    expect(view.map((entry) => entry.marca)).toEqual(
+      DEFAULT_VEHICLE_CATALOG.map((entry) => entry.marca).sort((a, b) => a.localeCompare(b, "pt-BR"))
+    );
+    expect(view[0]).toEqual({ marca: "BYD", origin: "default", modelos: [{ nome: "Dolphin", origin: "default" }] });
+    expect(view.every((entry) => entry.origin === "default")).toBe(true);
+  });
+
+  it("mescla marcas personalizadas às padrão, ordenando com localeCompare pt-BR", () => {
+    const view = buildVehicleCatalogView([
+      { marca: "Óptima", modelos: ["X"] },
+      { marca: "agrale", modelos: ["Marruá"] }
+    ]);
+    const names = view.map((entry) => entry.marca);
+    expect(names.indexOf("agrale")).toBe(0);
+    expect(names.indexOf("Óptima")).toBe(names.indexOf("Nissan") + 1);
+    expect(view.find((entry) => entry.marca === "agrale")).toEqual({
+      marca: "agrale", origin: "custom", modelos: [{ nome: "Marruá", origin: "custom" }]
+    });
+  });
+
+  it("modelos do usuário numa marca padrão aparecem junto dela, com a grafia padrão da marca", () => {
+    const view = buildVehicleCatalogView([{ marca: "toyota", modelos: ["Etios", "corolla"] }]);
+    const toyota = view.filter((entry) => entry.marca.toLocaleLowerCase() === "toyota");
+    expect(toyota).toEqual([{
+      marca: "Toyota",
+      origin: "default",
+      modelos: [
+        // Modelo salvo pelo usuário continua removível, mesmo repetindo um padrão.
+        { nome: "corolla", origin: "custom" },
+        { nome: "Etios", origin: "custom" }
+      ]
+    }]);
+  });
+
+  it("modelos padrão vêm antes dos personalizados e não se repetem", () => {
+    const view = buildVehicleCatalogView([{ marca: "Ford", modelos: ["Ka"] }]);
+    expect(view.find((entry) => entry.marca === "Ford").modelos).toEqual([
+      { nome: "Ranger", origin: "default" },
+      { nome: "Ka", origin: "custom" }
+    ]);
   });
 });
