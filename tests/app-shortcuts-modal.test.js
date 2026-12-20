@@ -61,6 +61,13 @@ describe("modal de atalhos - abrir e fechar", () => {
     expect($("#shortcuts-menu-button").getAttribute("aria-controls")).toBe("shortcuts-modal");
   });
 
+  it("explica que os atalhos também funcionam com o foco na página testada", async () => {
+    await setup();
+    expect($("#shortcuts-modal-hint").textContent).toContain(
+      "Os atalhos funcionam aqui e na página testada, com o FakeData aberto no painel lateral ou numa aba."
+    );
+  });
+
   it("lista uma linha por ação com o nome e o atalho atual", async () => {
     await setup();
     openModal();

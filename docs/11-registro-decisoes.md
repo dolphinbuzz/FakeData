@@ -101,3 +101,15 @@ que também traz os ADRs 009 e 010. Os módulos citados aqui são anteriores à 
 - ~66 KB a mais no pacote
 - Novos componentes usam os tokens, nunca cores fixas
 **Alternatives Considered**: Google Fonts por CDN - rejeitado (rede e privacidade). Fonte do sistema - rejeitado (não diferencia Il1/O0 em todos os sistemas).
+
+## ADR 010: Atalhos na página testada pelo content script, não por chrome.commands
+**Status**: Accepted
+**Date**: 2026-12-20
+**Context**: Os atalhos só funcionavam com o foco na extensão. Quem testa clica no site e espera que Alt+Shift+P continue preenchendo.
+**Decision**: O content script escuta `keydown` na fase de captura da janela, lê os atalhos de `chrome.storage.local` (`fakedata-shortcuts`, com os padrões quando ausente, e acompanha `storage.onChanged`) e, quando a combinação é de um atalho do FakeData, chama `preventDefault`/`stopPropagation` e envia `PAGE_SHORTCUT_PRESSED` por `chrome.runtime.sendMessage`. A visão aberta (painel lateral ou aba) que monitora a aba de origem executa a mesma ação do atalho (clica no controle) e responde; as outras não respondem. Sem resposta, o content script mostra um aviso curto na página. As regras de atalho vêm de `domain/keyboard-shortcuts.js` por `import()` dinâmico (entrou em `web_accessible_resources`), sem duplicar código.
+**Consequences**:
+- Os atalhos personalizados no modal valem também na página, com a mesma regra de comparação
+- Precisa de uma visão da extensão aberta: o popup fecha ao clicar na página, então na prática painel lateral ou aba
+- Só funciona em abas onde o content script já foi injetado (depois do primeiro escaneamento) e no frame principal
+- Combinações do FakeData deixam de chegar ao site testado; as outras não são tocadas
+**Alternatives Considered**: `chrome.commands` — rejeitado: o Chrome aceita no máximo 4 atalhos sugeridos por extensão (o FakeData tem 6), o usuário só troca os atalhos em `chrome://extensions/shortcuts` e não pelo modal, e com a extensão fechada a ação teria de rodar num service worker em background, que hoje não existe (escanear, preencher e salvar dependem do estado da visão aberta).

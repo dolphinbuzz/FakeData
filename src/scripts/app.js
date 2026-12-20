@@ -323,8 +323,22 @@ function shouldHandlePageContentChange(sender) {
   return true;
 }
 
+// Atalho pressionado na página testada: só vale se vier da aba monitorada por esta visão.
+function isMonitoredTabSender(sender) {
+  const senderTab = sender && sender.tab;
+  if (!senderTab || !Number.isInteger(senderTab.id)) return false;
+  const monitoredTabId = state.selectedTabId ?? (state.activeTab && state.activeTab.id);
+  return senderTab.id === monitoredTabId;
+}
+
 if (chrome.runtime && chrome.runtime.onMessage) {
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message && message.action === ACTIONS.PAGE_SHORTCUT_PRESSED) {
+      // Sem resposta: outra visão aberta (painel ou aba) pode estar monitorando essa aba.
+      if (!isMonitoredTabSender(sender)) return false;
+      sendResponse({ received: true, executed: navigationControls.runShortcutAction(message.shortcutAction) });
+      return false;
+    }
     if (message && message.action === ACTIONS.PAGE_FIELD_FILL_REQUEST) {
       const field = state.pageFields.find((item) => item.key === message.key || item.selector === message.selector);
       if (!field || !sender.tab || !sender.tab.id) {

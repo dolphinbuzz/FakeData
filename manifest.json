@@ -24,7 +24,8 @@
     {
       "resources": [
         "src/scripts/selector-engine.js",
-        "src/scripts/messages.js"
+        "src/scripts/messages.js",
+        "src/scripts/domain/keyboard-shortcuts.js"
       ],
       "matches": [
         "<all_urls>"

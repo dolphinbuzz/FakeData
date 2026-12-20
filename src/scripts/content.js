@@ -536,6 +536,7 @@
   installationProbe.dispose = () => {
     if (disposed) return;
     disposed = true;
+    disposePageShortcuts();
     disposeNavigationObserver();
     clearMarks();
     removePageControls();
@@ -547,6 +548,146 @@
     }
   };
   window.__fakedataContentInstalled = installationProbe;
+
+  // Atalhos do FakeData com o foco na página testada. O keydown é escutado na fase de
+  // captura da janela; quando a combinação é de um atalho configurado (fakedata-shortcuts,
+  // com os padrões quando ausente), a página não recebe a tecla e a extensão aberta (painel
+  // lateral ou aba) executa a ação. Combinações que não são do FakeData seguem para a página.
+  // Todos os atalhos exigem modificador, então valem mesmo com o foco num campo.
+  const SHORTCUTS_STORAGE_KEY = "fakedata-shortcuts";
+  const SHORTCUT_NOTICE_ID = "fakedata-shortcut-notice";
+  const SHORTCUT_NOTICE_MS = 3500;
+  const NO_VIEW_NOTICE = "Abra o FakeData no painel lateral para usar os atalhos.";
+  const UNAVAILABLE_NOTICE = "Essa ação não está disponível agora no FakeData.";
+  let shortcutsModule = null;
+  let pageShortcuts = null;
+  let shortcutNoticeTimer = null;
+
+  function isContextInvalidated(error) {
+    return /Extension context invalidated/i.test(String(error && error.message || error));
+  }
+
+  function applyStoredShortcuts(stored) {
+    if (shortcutsModule) pageShortcuts = shortcutsModule.mergeWithDefaults(stored);
+  }
+
+  function loadPageShortcuts() {
+    const storage = chrome.storage && chrome.storage.local;
+    if (!storage || typeof storage.get !== "function") {
+      applyStoredShortcuts(null);
+      return;
+    }
+    try {
+      storage.get({ [SHORTCUTS_STORAGE_KEY]: null }, (result) => {
+        const error = chrome.runtime.lastError;
+        applyStoredShortcuts(error || !result ? null : result[SHORTCUTS_STORAGE_KEY]);
+      });
+    } catch (_error) {
+      // Contexto invalidado: sem storage, valem os padrões até a reinstalação.
+      applyStoredShortcuts(null);
+    }
+  }
+
+  function onShortcutsChanged(changes, areaName) {
+    if (disposed || areaName !== "local" || !changes || !changes[SHORTCUTS_STORAGE_KEY]) return;
+    applyStoredShortcuts(changes[SHORTCUTS_STORAGE_KEY].newValue);
+  }
+
+  function removeShortcutNotice() {
+    clearTimeout(shortcutNoticeTimer);
+    shortcutNoticeTimer = null;
+    const notice = document.getElementById(SHORTCUT_NOTICE_ID);
+    if (notice) notice.remove();
+  }
+
+  // Aviso curto no canto da página. Estilos por CSSOM com !important no host (não dependem
+  // de <style> nem são afetados pelo CSS da página) e texto num shadow root via textContent.
+  function showShortcutNotice(text) {
+    let notice = document.getElementById(SHORTCUT_NOTICE_ID);
+    if (!notice) {
+      notice = document.createElement("div");
+      notice.id = SHORTCUT_NOTICE_ID;
+      notice.dataset.fakedataControl = "true";
+      notice.setAttribute("role", "status");
+      notice.setAttribute("aria-live", "polite");
+      const styles = {
+        all: "initial",
+        position: "fixed",
+        right: "16px",
+        bottom: "16px",
+        "z-index": "2147483647",
+        "max-width": "320px",
+        padding: "10px 14px",
+        "border-radius": "8px",
+        background: "#1e293b",
+        color: "#ffffff",
+        "box-shadow": "0 4px 14px rgba(15, 23, 42, .35)",
+        font: "14px/1.4 sans-serif",
+        "pointer-events": "none"
+      };
+      Object.entries(styles).forEach(([property, value]) => notice.style.setProperty(property, value, "important"));
+      if (typeof notice.attachShadow === "function") notice.attachShadow({ mode: "open" });
+      document.documentElement.appendChild(notice);
+    }
+    (notice.shadowRoot || notice).textContent = text;
+    clearTimeout(shortcutNoticeTimer);
+    shortcutNoticeTimer = setTimeout(removeShortcutNotice, SHORTCUT_NOTICE_MS);
+  }
+
+  function requestShortcutAction(actionId) {
+    try {
+      chrome.runtime.sendMessage({ action: actions.PAGE_SHORTCUT_PRESSED, shortcutAction: actionId }, (response) => {
+        // Ler lastError evita o aviso "Unchecked runtime.lastError" no console da página.
+        const error = chrome.runtime.lastError;
+        if (disposed) return;
+        if (error || !response || !response.received) showShortcutNotice(NO_VIEW_NOTICE);
+        else if (!response.executed) showShortcutNotice(UNAVAILABLE_NOTICE);
+      });
+    } catch (error) {
+      // Extensão recarregada ou atualizada: para de interceptar sem quebrar a página.
+      if (isContextInvalidated(error)) installationProbe.dispose();
+    }
+  }
+
+  function onPageKeydown(event) {
+    if (disposed || !pageShortcuts || !actions || !shortcutsModule) return;
+    const actionId = shortcutsModule.matchShortcut(pageShortcuts, event);
+    if (!actionId) return;
+    let alive = false;
+    try {
+      alive = installationProbe();
+    } catch (_error) {
+      alive = false;
+    }
+    if (!alive) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.repeat) return;
+    requestShortcutAction(actionId);
+  }
+
+  function disposePageShortcuts() {
+    window.removeEventListener("keydown", onPageKeydown, true);
+    removeShortcutNotice();
+    try {
+      chrome.storage?.onChanged?.removeListener?.(onShortcutsChanged);
+    } catch (_error) {
+      // O runtime anterior pode já ter sido invalidado.
+    }
+  }
+
+  // Carregado à parte de modulesReady: se falhar, o mapeamento continua funcionando.
+  installationProbe.shortcutsReady = import(chrome.runtime.getURL("src/scripts/domain/keyboard-shortcuts.js"))
+    .then((module) => {
+      if (disposed) return;
+      shortcutsModule = module;
+      loadPageShortcuts();
+      if (chrome.storage?.onChanged && typeof chrome.storage.onChanged.addListener === "function") {
+        chrome.storage.onChanged.addListener(onShortcutsChanged);
+      }
+      window.addEventListener("keydown", onPageKeydown, true);
+    })
+    .catch(() => undefined);
 
   function updatePageControls(fields) {
     removePageControls();
