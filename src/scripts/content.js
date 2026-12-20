@@ -32,6 +32,9 @@
   const pageControls = new Map();
   let pageControlFields = [];
   let lastFillSnapshot = null;
+  // Cada "Preencher todos" recebe um número; "Limpar" troca o número e o
+  // preenchimento em andamento para no próximo campo em vez de repreencher a página.
+  let fillAllRun = 0;
   const controlStyle = document.createElement("style");
   controlStyle.id = "fakedata-page-control-style";
   controlStyle.textContent = `
@@ -627,15 +630,25 @@
       const delay = Math.min(2000, Math.max(0, Number(message.delay) || 0));
       const failed = [];
       const snapshot = [];
+      const run = ++fillAllRun;
+      const cancelledRun = () => run !== fillAllRun;
       lastFillSnapshot = null;
       fields.reduce((chain, item, index) => chain.then(async (results) => {
+        if (cancelledRun()) return results;
         // O snapshot precisa refletir o estado anterior ao preenchimento para
         // permitir desfazer exatamente o que a extensão alterou.
         const anterior = snapshotField(item.selector);
         if (anterior) snapshot.push(anterior);
         if (index > 0 && delay > 0) await wait(delay);
+        if (cancelledRun()) return results;
         try {
           const filled = await fill(item.selector, item.value);
+          if (cancelledRun()) {
+            // "Limpar" chegou enquanto este campo era preenchido (ex.: select
+            // esperando opções): apaga o que entrou depois da limpeza.
+            if (filled) clear(item.selector);
+            return results;
+          }
           results.push(filled);
           if (!filled) {
             failed.push({ selector: item.selector, error: "Campo não encontrado, desabilitado ou não preenchível." });
@@ -647,6 +660,10 @@
         return results;
       }), Promise.resolve([])).then((results) => {
         closeCustomMenus();
+        if (cancelledRun()) {
+          sendResponse({ filled: 0, total: fields.length, failed: [], cancelled: true });
+          return;
+        }
         if (snapshot.length) lastFillSnapshot = snapshot;
         sendResponse({ filled: results.filter(Boolean).length, total: results.length, failed });
       });
@@ -679,6 +696,9 @@
       const selectors = Array.isArray(message.selectors) ? message.selectors : [];
       const failed = [];
       let cleared = 0;
+      // Interrompe um "Preencher todos" em andamento: sem isso os campos
+      // seguintes eram preenchidos depois da limpeza.
+      fillAllRun += 1;
       selectors.forEach((selector) => {
         try {
           clear(selector);

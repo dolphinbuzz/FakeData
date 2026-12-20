@@ -57,6 +57,8 @@ export function initPageFieldsPanel({
   } = refs;
 
   const typeMenu = createTypeMenu({ container: pageFieldsElement });
+  // Número do último "Preencher todos"; "Limpar" também avança para invalidar respostas atrasadas.
+  let fillAllRequest = 0;
   const { exportProfilesFile, importProfilesFile } = createProfilesTransfer({
     state,
     readProfiles,
@@ -95,6 +97,8 @@ export function initPageFieldsPanel({
     }
 
     const selectors = state.pageFields.map((field) => field.selector);
+    // Um "Preencher todos" ainda em andamento não pode marcar campos depois da limpeza.
+    fillAllRequest += 1;
     sendToPage({ action: ACTIONS.CLEAR_PAGE_FIELDS, selectors }, (response, error) => {
       if (error || !response || response.error) {
         setStatus("Não foi possível limpar os campos desta página.");
@@ -119,7 +123,13 @@ export function initPageFieldsPanel({
       if (!pageFieldsStatus) return;
       const cleared = typeof response.cleared === "number" ? response.cleared : state.pageFields.length - failed.length;
       if (failed.length) {
-        pageFieldsStatus.textContent = `${cleared} campo(s) limpado(s); ${failed.length} não foi(ram) limpo(s).`;
+        const names = failed.slice(0, 3).map((item) => {
+          const selector = item && typeof item.selector === "string" ? item.selector : "";
+          const field = state.pageFields.find((candidate) => candidate.selector === selector);
+          return (field && field.label) || selector || "campo sem seletor";
+        }).join(", ");
+        const others = failed.length > 3 ? ` e mais ${failed.length - 3}` : "";
+        pageFieldsStatus.textContent = `${cleared} campo(s) limpado(s); ${failed.length} não foi(ram) limpo(s): ${names}${others}.`;
         return;
       }
       pageFieldsStatus.textContent = `${cleared} campo(s) limpado(s).`;
@@ -652,7 +662,11 @@ export function initPageFieldsPanel({
       selector: field.selector,
       value: values[index]
     }));
+    const request = ++fillAllRequest;
     sendToPage({ action: ACTIONS.FILL_ALL, fields, delay: parseFillDelay() }, (response, error) => {
+      // "Limpar" (ou outro "Preencher todos") veio depois deste pedido: a resposta
+      // atrasada não pode trazer de volta a etiqueta "Preenchido" nem o status.
+      if (request !== fillAllRequest || (response && response.cancelled)) return;
       if (!error && response) {
         const failedSelectors = new Set((Array.isArray(response.failed) ? response.failed : [])
           .map((item) => item && item.selector));

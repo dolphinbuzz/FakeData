@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Não era possível excluir gerações do histórico em Gerar dados; agora há o botão Excluir ao lado de Restaurar, e excluir a geração que está na tela limpa também o resultado. O histórico guarda só o que for gerado pelo botão Gerar: as gerações automáticas (ao abrir a extensão e ao trocar tipo, UF ou catálogo) não entram mais nele
 - Os modais (nome do mapeamento, catálogo de veículos) ficavam por baixo da barra fixa Limpar/Salvar/Preencher todos
 - A etiqueta "Preenchido" sumia quando a extensão relia os campos (ao voltar para a aba ou quando a página mudava) e não aparecia ao preencher pelos botões flutuantes
+- Limpar durante o Preencher todos não apagava tudo: os campos seguintes eram preenchidos depois da limpeza e a etiqueta "Preenchido" voltava em todos; agora Limpar interrompe o preenchimento e o status diz quais campos não puderam ser limpos
 
 ### Changed
 - Gerar dados > Veículo: o modal Cadastrar Marca x Modelo mostra todas as marcas, as padrão da extensão e as personalizadas, em ordem alfabética, recolhidas e com a etiqueta "Padrão" ou "Personalizada"; marcas e modelos padrão são só leitura, e os modelos que o usuário cadastrar numa marca padrão aparecem junto dela e podem ser editados ou excluídos
