@@ -1,4 +1,4 @@
-import { DEFAULT_VEHICLE_CATALOG, normalizeVehicleCatalog, pickVehicle } from "../data/vehicle-catalog.js";
+import { mergeVehicleCatalogs, pickVehicle } from "../data/vehicle-catalog.js";
 import { resolveFieldType } from "./field-value.js";
 
 // A2: mantém marca e modelo coerentes no preenchimento individual.
@@ -26,8 +26,8 @@ function pickBrandModel(brands, pick) {
 }
 
 export function resolveVehicleContext(catalog, fields, pick, targetType = "") {
-  const source = normalizeVehicleCatalog(catalog).filter((entry) => entry.modelos.length);
-  const brands = source.length ? source : normalizeVehicleCatalog(DEFAULT_VEHICLE_CATALOG);
+  // Catálogo padrão e personalizado juntos, como na geração (pickVehicle).
+  const brands = mergeVehicleCatalogs(catalog);
   const list = Array.isArray(fields) ? fields : [];
   const brandField = list.find((field) => fieldType(field) === "brand");
   const modelField = list.find((field) => fieldType(field) === "model");

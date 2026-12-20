@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createChromeMock } from "./fixtures/chrome-mock.js";
 import { createPopupDOM, scannedFields } from "./fixtures/dom-factory.js";
 import { loadApp, nextTick } from "./helpers/app-loader.js";
@@ -14,6 +14,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   appUtils.cleanup();
 });
 
@@ -32,6 +33,8 @@ describe("popup app - escape do resultado do gerador", () => {
     click("#vehicle-add-button");
     await nextTick();
 
+    // A marca personalizada fica depois das padrão: 0,999 a sorteia.
+    vi.spyOn(Math, "random").mockReturnValue(0.999);
     click("#generate-button");
 
     expect(getResultFieldValues()).toContain('Mod"elo');

@@ -58,7 +58,7 @@ Para cadastrar veículos:
 4. Repita a operação para cadastrar vários modelos da mesma marca.
 5. Edite ou exclua marcas e modelos diretamente no modal.
 
-O catálogo é salvo em `chrome.storage.local`. Ao gerar um veículo, a extensão escolhe uma marca e somente um modelo vinculado a ela. Se não houver catálogo personalizado, usa o catálogo padrão.
+O catálogo é salvo em `chrome.storage.local`. Ao gerar um veículo, a extensão escolhe uma marca e somente um modelo vinculado a ela. O sorteio considera o catálogo padrão e o personalizado juntos: um modelo cadastrado numa marca padrão (ex.: Toyota Etios) entra junto dos modelos padrão dela.
 
 ## Mapear e preencher campos
 

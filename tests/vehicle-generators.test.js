@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MAPPING_TYPES } from "../src/scripts/data/mapping-types.js";
 import {
   createGeneratorData,
@@ -87,7 +87,10 @@ describe("veículo - geradores", () => {
   });
 
   it("usa combustível e motorização elétricos para o catálogo BYD", () => {
+    // BYD é a última marca do catálogo combinado: 0,999 a sorteia.
+    vi.spyOn(Math, "random").mockReturnValue(0.999);
     const ctx = contexto([{ marca: "BYD", modelos: ["Dolphin"] }]);
+    vi.restoreAllMocks();
 
     expect(ctx.marca).toBe("BYD");
     expect(ctx.combustivel).toBe("Elétrico");

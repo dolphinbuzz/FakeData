@@ -4,6 +4,7 @@ import {
   buildVehicleCatalogView,
   DEFAULT_MODEL_YEARS,
   DEFAULT_VEHICLE_CATALOG,
+  mergeVehicleCatalogs,
   normalizeVehicleCatalog,
   pickVehicle,
   removeVehicleBrand,
@@ -28,8 +29,9 @@ describe("catálogo de veículos", () => {
   });
 
   it("seleciona um modelo somente da marca selecionada", () => {
-    const result = pickVehicle([{ marca: "Ford", modelos: ["Ranger", "Ka"] }], (items) => items[0]);
-    expect(result).toMatchObject({ marca: "Ford", modelo: "Ranger" });
+    const pickFord = (items) => items.find((item) => item.marca === "Ford") || items[items.length - 1];
+    const result = pickVehicle([{ marca: "Ford", modelos: ["Ranger", "Ka"] }], pickFord);
+    expect(result).toMatchObject({ marca: "Ford", modelo: "Ka" });
     expect(pickVehicle([], (items) => items[0])).toMatchObject({
       marca: DEFAULT_VEHICLE_CATALOG[0].marca,
       modelo: DEFAULT_VEHICLE_CATALOG[0].modelos[0]
@@ -46,7 +48,7 @@ describe("catálogo de veículos", () => {
   });
 
   it("mantém ano indefinido para catálogo customizado sem faixa conhecida", () => {
-    const result = pickVehicle([{ marca: "Marca X", modelos: ["Modelo Y"] }], (items) => items[0]);
+    const result = pickVehicle([{ marca: "Marca X", modelos: ["Modelo Y"] }], (items) => items[items.length - 1]);
 
     expect(result).toMatchObject({ marca: "Marca X", modelo: "Modelo Y" });
     expect(result.ano).toBeUndefined();
@@ -177,5 +179,46 @@ describe("visão do catálogo de veículos (modal)", () => {
       { nome: "Ranger", origin: "default" },
       { nome: "Ka", origin: "custom" }
     ]);
+  });
+});
+
+// Bug do Kanban: cadastrar marca x modelo fazia a geração sortear só o catálogo do usuário.
+describe("geração com catálogo personalizado", () => {
+  it("sorteia entre as marcas padrão e a personalizada com seeds diferentes", async () => {
+    const { random, withSeed } = await import("../src/scripts/domain/random-source.js");
+    const pick = (items) => items[Math.floor(random() * items.length)];
+    const custom = [{ marca: "Troller", modelos: ["T4"] }];
+    const marcas = new Set();
+    for (let seed = 1; seed <= 200; seed += 1) {
+      withSeed(seed, () => marcas.add(pickVehicle(custom, pick).marca));
+    }
+    expect(marcas.has("Troller")).toBe(true);
+    expect(marcas.has("Toyota")).toBe(true);
+    expect(marcas.size).toBeGreaterThan(5);
+  });
+
+  it("modelo cadastrado em marca padrão entra junto dos modelos padrão da marca", () => {
+    const custom = [{ marca: "toyota", modelos: ["Etios", "COROLLA"] }];
+    const toyota = mergeVehicleCatalogs(custom).find((entry) => entry.marca === "Toyota");
+    expect(toyota.modelos).toEqual(["Corolla", "Etios"]);
+    const pickToyota = (items) => items.find((item) => item.marca === "Toyota") || items[items.length - 1];
+    expect(pickVehicle(custom, pickToyota)).toMatchObject({ marca: "Toyota", modelo: "Etios" });
+  });
+
+  it("não repete marcas nem modelos e mantém a ordem padrão antes da personalizada", () => {
+    const merged = mergeVehicleCatalogs([{ marca: "Troller", modelos: ["T4"] }, { marca: "FORD", modelos: ["ranger"] }]);
+    expect(merged.map((entry) => entry.marca)).toEqual([
+      ...DEFAULT_VEHICLE_CATALOG.map((entry) => entry.marca), "Troller"
+    ]);
+    expect(merged.find((entry) => entry.marca === "Ford").modelos).toEqual(["Ranger"]);
+    expect(mergeVehicleCatalogs([])).toEqual(normalizeVehicleCatalog(DEFAULT_VEHICLE_CATALOG));
+  });
+
+  it("é determinística com seed para o mesmo catálogo", async () => {
+    const { random, withSeed } = await import("../src/scripts/domain/random-source.js");
+    const pick = (items) => items[Math.floor(random() * items.length)];
+    const custom = [{ marca: "Troller", modelos: ["T4"] }];
+    const run = () => withSeed(42, () => [1, 2, 3, 4, 5].map(() => pickVehicle(custom, pick)));
+    expect(run()).toEqual(run());
   });
 });
