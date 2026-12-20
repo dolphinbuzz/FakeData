@@ -46,6 +46,7 @@ chrome.windows.getCurrent((win) => {
 - Título dinâmico ("Pessoa gerada", "Veículo gerado", "Empresa gerada")
 - Quantidade e seed ficam antes do botão Gerar (`.generator-run-options`)
 - Campos: Label + Valor + Botão copiar; em Pessoa, agrupados em `<details class="result-group">` por assunto (`domain/result-groups.js`): todos começam fechados e o estado aberto de cada grupo se mantém entre gerações e trocas de tipo
+- Busca (`#result-search`, `type="search"`, placeholder "Buscar dado"): filtra por trecho do nome exibido (`displayResultLabel`), ignorando maiúsculas, acentos e espaços repetidos (`domain/result-search.js`). Campos e grupos sem correspondência recebem `.is-hidden`; com a busca ativa os grupos com resultado ficam abertos e o evento `toggle` não altera o `Set` de grupos abertos, que é reaplicado quando a busca fica vazia. Sem correspondência, `#result-search-empty` mostra `Nenhum dado encontrado para "…"` (via `textContent`). O texto é mantido ao gerar de novo, trocar de tipo, restaurar ou excluir do histórico, e `applyResultSearch` roda a cada renderização. Enquanto a busca está ativa, `#result-section` guarda como `min-height` a altura do início da busca, para a página não encolher e o navegador não puxar a rolagem a cada letra
 - Botão "Copiar JSON" → clipboard com objeto completo
 - Menu "Baixar" (`#download-menu-button`) com JSON, CSV, SQL e XML; desativado sem registros válidos
 
@@ -147,6 +148,7 @@ chrome.windows.getCurrent((win) => {
 - `src/scripts/ui/selector-playground.js` - Subaba Testar seletor
 - `src/scripts/ui/action-menu.js` - Menus ⋯ e painel de opções de preenchimento
 - `src/scripts/domain/result-groups.js` - Grupos dos resultados de Pessoa
+- `src/scripts/domain/result-search.js` - Normalização e correspondência da busca do resultado
 - `src/scripts/ui/selector-editor.js` - Subaba Editar seletores (edição de mapeamentos salvos)
 - `src/scripts/ui/profile-controls.js` - Perfis e modal de mapeamento
 - `src/scripts/ui/navigation-controls.js` - Tema, navegação, atalhos e modos popup/aba/painel

@@ -321,6 +321,11 @@
           <button id="delete-history-button" class="copy-all-button history-delete-button" type="button" title="Excluir do histórico a geração selecionada"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg><span>Excluir</span></button>
         </div>
         <p id="batch-status" class="batch-status" role="status" aria-live="polite"></p>
+        <div class="result-search">
+          <svg class="result-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path></svg>
+          <input id="result-search" class="result-search-input" type="search" placeholder="Buscar dado" aria-label="Buscar dado no resultado" aria-controls="result-fields" autocomplete="off" spellcheck="false">
+        </div>
+        <p id="result-search-empty" class="result-search-empty" role="status" hidden></p>
         <div id="result-fields" class="result-fields"></div>
       </section>
       </div>

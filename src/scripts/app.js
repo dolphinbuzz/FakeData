@@ -58,6 +58,8 @@ const generatorPanel = initGeneratorPanel({
     resultSection: document.querySelector("#result-section"),
     resultFields: document.querySelector("#result-fields"),
     resultTitle: document.querySelector("#result-title"),
+    resultSearchInput: document.querySelector("#result-search"),
+    resultSearchEmpty: document.querySelector("#result-search-empty"),
     generateLabel: document.querySelector("#generate-label"),
     generateButton: document.querySelector("#generate-button"),
     copyJsonButton: document.querySelector("#copy-json-button"),

@@ -2745,6 +2745,76 @@ h1 {
   border-top: 0;
 }
 
+/* Com a busca ativa, a primeira linha visível pode não ser o primeiro filho. */
+.result-fields > .result-field.is-hidden:first-child ~ .result-field:nth-child(1 of :not(.is-hidden)),
+.result-group-fields > .result-field.is-hidden:first-child ~ .result-field:nth-child(1 of :not(.is-hidden)) {
+  border-top: 0;
+}
+
+/* `display: grid` das regras acima vence o `.is-hidden` genérico, declarado antes. */
+.result-fields.is-hidden,
+.result-field.is-hidden,
+.result-group.is-hidden {
+  display: none;
+}
+
+/* Busca no resultado de Gerar dados: ocupa a largura toda em qualquer modo de exibição. */
+.result-search {
+  position: relative;
+  margin-top: 10px;
+}
+
+.result-search-icon {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.result-search-input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px 8px 30px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  outline: none;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.result-search-input::placeholder {
+  color: var(--muted);
+}
+
+.result-search-input:focus {
+  border-color: var(--accent);
+}
+
+.result-search-input::-webkit-search-cancel-button {
+  cursor: pointer;
+}
+
+.result-search-empty {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.result-search-empty[hidden] {
+  display: none;
+}
+
 .field-value {
   font-size: 13px;
 }
