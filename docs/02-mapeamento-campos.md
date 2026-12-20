@@ -24,6 +24,7 @@ Sistema de descoberta, inferência e mapeamento de campos de formulário em pág
 - **Salvar**: habilita só com alteração (nome, seletor ou tipo); valida a sintaxe CSS; seletor editado passa a ter `selectorRule: "manual"`
 - **Excluir mapeamento**: no rodapé do cartão aberto, exclui o mapeamento após confirmação
 - **Copiar JSON**: `{ locatorName: seletor }` de todo o perfil salvo
+- **Adicionar seletor**: à direita de Copiar JSON; abre um formulário com Nome do campo, Seletor (CSS ou XPath começando com `/` ou `(`) e Tipo de dado. Inserir habilita com os três preenchidos, valida a sintaxe, recusa seletor já existente no mapeamento e grava o campo no fim do mesmo mapeamento (`selectorRule: "manual"`). Não exige que o elemento exista na página aberta: use Marcar na nova linha para conferir
 - **Marcar/Desmarcar**: destaca o elemento na página monitorada, como na subaba Campos
 
 ## Inferência de Tipo (33 tipos + `auto`)

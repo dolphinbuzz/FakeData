@@ -83,12 +83,13 @@ chrome.windows.getCurrent((win) => {
 ### Editar seletores (antes "Selector Edition")
 - Lista todos os mapeamentos salvos de todos os sites (`readAllProfiles`), agrupados por base URL; relê o storage sempre que a subaba é aberta
 - Clique num mapeamento → um por vez aberto, com seletor CSS (input) e tipo (select com `MAPPING_TYPES`) lado a lado; em telas estreitas o tipo desce
-- **Salvar alterações**: valida sintaxe (`isValidCssSelector`), grava com `writeProfiles`, recalcula a auditoria; seletor alterado vira `selectorRule: "manual"` e perde a `selectorSuggestion`
+- **Salvar alterações**: valida sintaxe (`isValidSelector`: CSS ou XPath), grava com `writeProfiles`, recalcula a auditoria; seletor alterado vira `selectorRule: "manual"` e perde a `selectorSuggestion`
 - Sincroniza o dropdown de perfis e recarrega o mapeamento aberto na subaba Campos, se for o mesmo
 - Salvar alterações e Copiar JSON no topo do mapeamento aberto (ocultos com ele fechado); nome do mapeamento editável
 - **Salvar alterações**: desativado até mudar nome, seletor ou tipo
 - **Excluir mapeamento**: no rodapé do cartão (`.selector-editor-footer`), longe do Salvar; exclui o mapeamento (com `window.confirm`), sincronizando o select de perfis
 - **Copiar JSON**: mesma ação de Copiar JSON dos seletores, na subaba Campos (`copyMappingJson` em `app.js`), aplicada a `profile.fields` do perfil salvo → `{ locatorName: selector }`
+- **Adicionar seletor** (`.selector-editor-add`, à direita de Copiar JSON): mostra/esconde o formulário `.selector-editor-add-form` (Nome do campo, Seletor, Tipo de dado com as mesmas opções `MAPPING_TYPES` do select de cada linha); fechar (no próprio botão, em Cancelar ou com Esc) limpa os campos. **Inserir** habilita com os três preenchidos; valida com `isValidSelector` (CSS pelo `querySelector` ou XPath por `document.evaluate`), recusa seletor repetido e grava com `writeProfiles` no mesmo perfil, com `key` `seletor::manual-<timestamp>`, `selectorRule: "manual"` e `locatorName` no formato rota-rótulo-tipo (sem colisão). Edições ainda não salvas das outras linhas continuam na tela
 - **Marcar/Desmarcar** por campo (na linha `[seletor][tipo][Marcar]`): `MARK_FIELD`/`UNMARK_FIELD` com o seletor digitado; compartilha `state.markedSelectors` com a subaba Campos; desativado se o mapeamento não é do site monitorado (`state.activeBaseUrl`)
 
 ## Perfis (Dropdown)

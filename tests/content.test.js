@@ -205,6 +205,21 @@ describe("content script", () => {
     expect(await sendContentMessage({ action: ACTIONS.COUNT_SELECTOR_MATCHES, selector: "[" })).toEqual({ invalid: true, count: 0 });
   });
 
+  it("preenche, marca e limpa campos por XPath, como os adicionados no Selector Edition", async () => {
+    expect(await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "//input[@name='cpf']", value: "12345678909" }))
+      .toEqual({ filled: true });
+    expect(document.querySelector("#cpf").value).toBe("12345678909");
+    expect(await sendContentMessage({ action: ACTIONS.MARK_FIELD, selector: "(//input)[1]" })).toEqual({ marked: true });
+    expect(document.querySelector("#email").style.outline).toContain("#ef4444");
+    expect(await sendContentMessage({ action: ACTIONS.UNMARK_FIELD, selector: "(//input)[1]" })).toEqual({ unmarked: true });
+    const cleared = await sendContentMessage({ action: ACTIONS.CLEAR_PAGE_FIELDS, selectors: ["//input[@name='cpf']"] });
+    expect(cleared.failed).toEqual([]);
+    expect(document.querySelector("#cpf").value).toBe("");
+    // XPath que não encontra nada ou com sintaxe quebrada falha sem lançar.
+    expect(await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "//input[@name='nada']", value: "x" })).toEqual({ filled: false });
+    expect(await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "//input[", value: "x" })).toEqual({ filled: false });
+  });
+
   it("marca, desmarca e destaca um campo", async () => {
     expect(await sendContentMessage({ action: ACTIONS.MARK_FIELD, selector: "#email" })).toEqual({ marked: true });
     expect(document.querySelector("#email").style.outline).toContain("#ef4444");

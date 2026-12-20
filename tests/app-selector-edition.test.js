@@ -4,7 +4,7 @@ import { createPopupDOM, scannedFields } from "./fixtures/dom-factory.js";
 import { loadApp, nextTick } from "./helpers/app-loader.js";
 import { click, type, getLastSentMessage } from "./helpers/interaction.js";
 import { ACTIONS } from "../src/scripts/messages.js";
-import { isValidCssSelector } from "../src/scripts/ui/selector-editor.js";
+import { isValidCssSelector, isValidSelector, isXPathSelector } from "../src/scripts/ui/selector-editor.js";
 
 const SITE = "https://sistema.example.test";
 const OTHER_SITE = "https://outro.example.test";
@@ -246,7 +246,7 @@ describe("popup app - Editar seletores", () => {
     click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
     const article = profileArticle("perfil-cadastro");
     expect([...article.querySelectorAll(".selector-editor-actions button")].map((b) => b.textContent))
-      .toEqual(["Salvar alterações", "Copiar JSON"]);
+      .toEqual(["Salvar alterações", "Copiar JSON", "Adicionar seletor"]);
     // Como na proposta: todos os botões do cartão aberto têm ícone, e o cabeçalho tem a seta.
     const iconButtons = [
       ...article.querySelectorAll(".selector-editor-actions button, .selector-editor-mark, .selector-editor-discard")
@@ -457,6 +457,297 @@ describe("popup app - Editar seletores", () => {
     await setup({ windowType: "popup" });
     expect(document.querySelector("#selector-edition-mapping-tab").hidden).toBe(true);
     expect(document.querySelector("#selector-edition-mapping-panel").hidden).toBe(true);
+  });
+});
+
+describe("popup app - Selector Edition: Adicionar seletor", () => {
+  const addForm = () => document.querySelector(".selector-editor-add-form");
+  const insertButton = () => document.querySelector(".selector-editor-add-insert");
+  const addError = () => document.querySelector(".selector-editor-add-error").textContent;
+
+  async function openProfile(id = "perfil-cadastro") {
+    await openSelectorEdition();
+    click(`.selector-editor-profile[data-profile-id="${id}"] .selector-editor-toggle`);
+  }
+
+  function fillAddForm({ name = "", selector = "", dataType = "" } = {}) {
+    type(".selector-editor-add-name", name);
+    type(".selector-editor-add-selector", selector);
+    type(".selector-editor-add-type", dataType);
+  }
+
+  it("fica à direita de Copiar JSON, com ícone, e o formulário começa escondido", async () => {
+    await setup();
+    await openProfile();
+    const buttons = [...profileArticle("perfil-cadastro").querySelectorAll(".selector-editor-actions button")];
+    expect(buttons.map((button) => button.textContent)).toEqual(["Salvar alterações", "Copiar JSON", "Adicionar seletor"]);
+    const addButton = buttons[2];
+    expect(addButton.classList.contains("selector-editor-add")).toBe(true);
+    expect(addButton.querySelector("svg")).not.toBeNull();
+    expect(addButton.querySelector("span").textContent).toBe("Adicionar seletor");
+    expect(addButton.disabled).toBe(false);
+    expect(addButton.getAttribute("aria-expanded")).toBe("false");
+    expect(addForm().hidden).toBe(true);
+    // O formulário fica logo abaixo da linha de botões.
+    expect(document.querySelector(".selector-editor-actions").nextElementSibling).toBe(addForm());
+  });
+
+  it("abre o formulário vazio com Nome do campo, Seletor e o mesmo dropdown de tipos", async () => {
+    await setup();
+    await openProfile();
+    click(".selector-editor-add");
+
+    expect(addForm().hidden).toBe(false);
+    expect(document.querySelector(".selector-editor-add").getAttribute("aria-expanded")).toBe("true");
+    const labels = [...addForm().querySelectorAll("label > span")].map((span) => span.textContent);
+    expect(labels).toEqual(["Nome do campo", "Seletor", "Tipo de dado"]);
+    expect(document.querySelector(".selector-editor-add-name").value).toBe("");
+    expect(document.querySelector(".selector-editor-add-selector").value).toBe("");
+    expect(document.querySelector(".selector-editor-add-type").value).toBe("");
+    expect(document.activeElement).toBe(document.querySelector(".selector-editor-add-name"));
+    // Mesmas opções do tipo de dado de cada campo, mais o "Selecione" vazio no início.
+    const rowOptions = [...document.querySelector(".selector-editor-field .selector-editor-type").options].map((o) => o.value);
+    const addOptions = [...document.querySelector(".selector-editor-add-type").options].map((o) => o.value);
+    expect(addOptions).toEqual(["", ...rowOptions]);
+    expect(insertButton().textContent).toBe("Inserir");
+    expect(insertButton().disabled).toBe(true);
+  });
+
+  it("só habilita Inserir com nome, seletor e tipo preenchidos", async () => {
+    await setup();
+    await openProfile();
+    click(".selector-editor-add");
+
+    type(".selector-editor-add-name", "Telefone");
+    expect(insertButton().disabled).toBe(true);
+    type(".selector-editor-add-selector", "#telefone");
+    expect(insertButton().disabled).toBe(true);
+    type(".selector-editor-add-type", "phone");
+    expect(insertButton().disabled).toBe(false);
+    type(".selector-editor-add-name", "   ");
+    expect(insertButton().disabled).toBe(true);
+    type(".selector-editor-add-name", "Telefone");
+    type(".selector-editor-add-selector", "  ");
+    expect(insertButton().disabled).toBe(true);
+    // Adicionar não conta como alteração dos campos existentes.
+    expect(document.querySelector(".selector-editor-save").disabled).toBe(true);
+  });
+
+  it("clicar de novo em Adicionar seletor ou em Cancelar fecha e limpa o formulário", async () => {
+    await setup();
+    await openProfile();
+    click(".selector-editor-add");
+    fillAddForm({ name: "Telefone", selector: "input[", dataType: "phone" });
+    click(".selector-editor-add-insert");
+    expect(addError()).not.toBe("");
+
+    click(".selector-editor-add");
+    expect(addForm().hidden).toBe(true);
+    expect(document.querySelector(".selector-editor-add").getAttribute("aria-expanded")).toBe("false");
+    click(".selector-editor-add");
+    expect(document.querySelector(".selector-editor-add-name").value).toBe("");
+    expect(document.querySelector(".selector-editor-add-selector").value).toBe("");
+    expect(document.querySelector(".selector-editor-add-type").value).toBe("");
+    expect(addError()).toBe("");
+    expect(insertButton().disabled).toBe(true);
+
+    fillAddForm({ name: "Telefone", selector: "#telefone", dataType: "phone" });
+    click(".selector-editor-add-cancel");
+    expect(addForm().hidden).toBe(true);
+    click(".selector-editor-add");
+    expect(document.querySelector(".selector-editor-add-name").value).toBe("");
+    expect(storedProfile(SITE, "perfil-cadastro").fields).toHaveLength(2);
+  });
+
+  it("recusa seletor CSS ou XPath inválido sem salvar", async () => {
+    await setup();
+    await openProfile();
+    click(".selector-editor-add");
+
+    fillAddForm({ name: "Telefone", selector: "input[name=", dataType: "phone" });
+    click(".selector-editor-add-insert");
+    await nextTick();
+    expect(addError()).toBe('Seletor inválido. Use um seletor CSS (ex.: #telefone) ou um XPath que comece com "/" ou "(".');
+    expect(document.querySelector(".selector-editor-add-selector").getAttribute("aria-invalid")).toBe("true");
+    expect(storedProfile(SITE, "perfil-cadastro").fields).toHaveLength(2);
+
+    type(".selector-editor-add-selector", "//input[@name=");
+    click(".selector-editor-add-insert");
+    await nextTick();
+    expect(addError()).toContain("Seletor inválido");
+    expect(storedProfile(SITE, "perfil-cadastro").fields).toHaveLength(2);
+    expect(addForm().hidden).toBe(false);
+  });
+
+  it("recusa seletor que já está no mapeamento", async () => {
+    await setup();
+    await openProfile();
+    click(".selector-editor-add");
+    fillAddForm({ name: "CPF de novo", selector: "  #cpf  ", dataType: "cpf" });
+    click(".selector-editor-add-insert");
+    await nextTick();
+    expect(addError()).toBe('O seletor "#cpf" já está neste mapeamento, no campo "CPF".');
+    expect(storedProfile(SITE, "perfil-cadastro").fields).toHaveLength(2);
+  });
+
+  it("insere o seletor no mesmo mapeamento, mostra na lista e fecha o formulário", async () => {
+    await setup({ extraSites: { [OTHER_SITE]: { pages: [otherProfile] } } });
+    await openProfile();
+    click(".selector-editor-add");
+    fillAddForm({ name: "  Telefone celular  ", selector: "  [data-cy='celular']  ", dataType: "phone" });
+    click(".selector-editor-add-insert");
+    await nextTick();
+
+    const saved = storedProfile(SITE, "perfil-cadastro");
+    expect(saved.name).toBe("Cadastro de cliente");
+    expect(saved.fields.slice(0, 2)).toEqual(profile.fields);
+    expect(saved.fields[2]).toMatchObject({
+      label: "Telefone celular",
+      selector: "[data-cy='celular']",
+      dataType: "phone",
+      fixed: false,
+      fixedValue: "",
+      selectorRule: "manual",
+      selectorSuggestion: "",
+      locatorName: "cadastro-telefone-celular-phone"
+    });
+    expect(saved.fields[2].key).toMatch(/^\[data-cy='celular'\]::manual-/);
+    expect(saved.audit.map((item) => item.seletorGerado)).toEqual(["#email", "#cpf", "[data-cy='celular']"]);
+    expect(storedProfile(OTHER_SITE, "perfil-outro")).toEqual(otherProfile);
+
+    // O mapeamento continua aberto, agora com o novo campo; o formulário fecha limpo.
+    const rows = [...profileArticle("perfil-cadastro").querySelectorAll(".selector-editor-field")];
+    expect(rows.map((row) => row.querySelector(".selector-editor-selector").value)).toEqual(["#email", "#cpf", "[data-cy='celular']"]);
+    expect(rows[2].querySelector(".selector-editor-field-label").textContent).toBe("Telefone celular");
+    expect(rows[2].querySelector(".selector-editor-type").value).toBe("phone");
+    expect(profileArticle("perfil-cadastro").querySelector(".selector-editor-meta").textContent).toContain("3 campo(s)");
+    expect(addForm().hidden).toBe(true);
+    expect(document.querySelector(".selector-editor-add-name").value).toBe("");
+    expect(document.querySelector("#selector-editor-status").textContent)
+      .toBe('Seletor "Telefone celular" adicionado ao mapeamento "Cadastro de cliente".');
+
+    // Entra no Copiar JSON do mapeamento.
+    click(".selector-editor-copy-json");
+    await nextTick();
+    expect(JSON.parse(navigator.clipboard.writeText.mock.calls.at(-1)[0])["cadastro-telefone-celular-phone"]).toBe("[data-cy='celular']");
+  });
+
+  it("aceita XPath, que continua válido ao salvar o mapeamento depois", async () => {
+    await setup();
+    await openProfile();
+    click(".selector-editor-add");
+    fillAddForm({ name: "Observação", selector: "//textarea[@name='obs']", dataType: "text" });
+    click(".selector-editor-add-insert");
+    await nextTick();
+    expect(storedProfile(SITE, "perfil-cadastro").fields[2].selector).toBe("//textarea[@name='obs']");
+
+    type(".selector-editor-name-input", "Cadastro com XPath");
+    click(".selector-editor-save");
+    await nextTick();
+    expect(document.querySelector(".selector-editor-error")).toBeNull();
+    expect(storedProfile(SITE, "perfil-cadastro").name).toBe("Cadastro com XPath");
+    expect(storedProfile(SITE, "perfil-cadastro").fields[2].selector).toBe("//textarea[@name='obs']");
+  });
+
+  it("Enter no formulário insere quando os três campos estão preenchidos", async () => {
+    await setup();
+    await openProfile();
+    click(".selector-editor-add");
+    type(".selector-editor-add-name", "Telefone");
+    type(".selector-editor-add-selector", "#telefone");
+    const enter = () => document.querySelector(".selector-editor-add-selector")
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    enter();
+    await nextTick();
+    expect(storedProfile(SITE, "perfil-cadastro").fields).toHaveLength(2);
+
+    type(".selector-editor-add-type", "phone");
+    enter();
+    await nextTick();
+    expect(storedProfile(SITE, "perfil-cadastro").fields.map((field) => field.selector)).toEqual(["#email", "#cpf", "#telefone"]);
+  });
+
+  it("mantém as edições ainda não salvas dos outros campos ao inserir", async () => {
+    await setup();
+    await openProfile();
+    type('.selector-editor-field[data-index="0"] .selector-editor-selector', "#email-novo");
+    type(".selector-editor-name-input", "Nome em edição");
+    click(".selector-editor-add");
+    fillAddForm({ name: "Telefone", selector: "#telefone", dataType: "phone" });
+    click(".selector-editor-add-insert");
+    await nextTick();
+
+    // No storage entra só o novo campo; a edição pendente fica na tela, com Salvar habilitado.
+    const saved = storedProfile(SITE, "perfil-cadastro");
+    expect(saved.name).toBe("Cadastro de cliente");
+    expect(saved.fields.map((field) => field.selector)).toEqual(["#email", "#cpf", "#telefone"]);
+    expect(document.querySelector('.selector-editor-field[data-index="0"] .selector-editor-selector').value).toBe("#email-novo");
+    expect(document.querySelector(".selector-editor-name-input").value).toBe("Nome em edição");
+    expect(document.querySelector(".selector-editor-save").disabled).toBe(false);
+  });
+
+  it("atualiza a lista de Campos quando o mapeamento está carregado", async () => {
+    await setup();
+    const select = document.querySelector("#saved-mappings-select");
+    select.value = "perfil-cadastro";
+    select.dispatchEvent(new Event("change"));
+    await openProfile();
+    click(".selector-editor-add");
+    fillAddForm({ name: "Telefone", selector: "#telefone", dataType: "phone" });
+    click(".selector-editor-add-insert");
+    await nextTick();
+    expect([...document.querySelectorAll(".page-field-selector")].map((input) => input.value))
+      .toEqual(["#email", "#cpf", "#telefone"]);
+  });
+
+  it("permite adicionar o primeiro seletor a um mapeamento sem campos", async () => {
+    await setup({ profiles: [{ ...profile, fields: [] }] });
+    await openProfile();
+    expect(document.querySelector(".selector-editor-empty").textContent).toContain("Adicionar seletor");
+    click(".selector-editor-add");
+    fillAddForm({ name: "E-mail", selector: "#email", dataType: "email" });
+    click(".selector-editor-add-insert");
+    await nextTick();
+    expect(storedProfile(SITE, "perfil-cadastro").fields.map((field) => field.selector)).toEqual(["#email"]);
+    expect(document.querySelector(".selector-editor-empty")).toBeNull();
+    expect(document.querySelector('.selector-editor-field[data-index="0"] .selector-editor-selector').value).toBe("#email");
+  });
+
+  it("gera locator único quando o nome já existe no mapeamento", async () => {
+    await setup();
+    await openProfile();
+    click(".selector-editor-add");
+    fillAddForm({ name: "CPF", selector: "[data-cy='cpf']", dataType: "text" });
+    click(".selector-editor-add-insert");
+    await nextTick();
+    // "cadastro-cpf-text" já é o locator do campo CPF existente.
+    expect(storedProfile(SITE, "perfil-cadastro").fields[2].locatorName).toBe("cadastro-cpf-text-2");
+  });
+
+  it("escapa o nome do novo campo ao mostrar na lista", async () => {
+    await setup();
+    await openProfile();
+    click(".selector-editor-add");
+    fillAddForm({ name: "<img src=x onerror=alert(1)>", selector: "#telefone", dataType: "phone" });
+    click(".selector-editor-add-insert");
+    await nextTick();
+    expect(document.querySelector("#selector-editor-list img")).toBeNull();
+    expect(document.querySelector('.selector-editor-field[data-index="2"] .selector-editor-field-label').textContent)
+      .toBe("<img src=x onerror=alert(1)>");
+  });
+});
+
+describe("isValidSelector", () => {
+  it("aceita CSS e XPath válidos e recusa os quebrados", () => {
+    expect(isXPathSelector("//input[@id='cpf']")).toBe(true);
+    expect(isXPathSelector("(//input)[2]")).toBe(true);
+    expect(isXPathSelector("#cpf")).toBe(false);
+    expect(isValidSelector("#cpf")).toBe(true);
+    expect(isValidSelector("//input[@id='cpf']")).toBe(true);
+    expect(isValidSelector("(//input)[2]")).toBe(true);
+    expect(isValidSelector("//input[")).toBe(false);
+    expect(isValidSelector("input[")).toBe(false);
+    expect(isValidSelector("   ")).toBe(false);
   });
 });
 
