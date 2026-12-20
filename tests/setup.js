@@ -15,3 +15,8 @@ if (!globalThis.CSS?.escape) {
 afterEach(() => {
   vi.restoreAllMocks();
 });
+
+// Testes sem rede: o Node expõe `fetch` global e o código de produção o usaria para falar com
+// a BrasilAPI. Sem ele, a extensão segue o caminho offline (lista local de CEPs). Quem testa a
+// consulta monta o próprio `fetch` simulado (globalThis.fetch = vi.fn(...)).
+globalThis.fetch = undefined;

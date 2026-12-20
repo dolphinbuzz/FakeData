@@ -1,10 +1,10 @@
 # Política de Privacidade — FakeData
 
-**Última atualização:** 27 de agosto de 2026
+**Última atualização:** 20 de dezembro de 2026
 
 ## Resumo
 
-O FakeData é uma extensão para Google Chrome e Microsoft Edge que gera dados fictícios para testes de QA. A extensão funciona localmente no navegador e não envia dados para servidores externos.
+O FakeData é uma extensão para Google Chrome e Microsoft Edge que gera dados fictícios para testes de QA. A extensão funciona localmente no navegador. A única comunicação externa é a consulta de endereços na BrasilAPI, descrita abaixo; nenhum dado pessoal, dado de formulário ou dado de navegação é enviado.
 
 ## Dados processados
 
@@ -20,7 +20,14 @@ A permissão `sidePanel` é utilizada para exibir o gerador no painel lateral. A
 
 ## Serviços de terceiros
 
-A extensão não utiliza analytics, anúncios, rastreadores, APIs externas ou serviços de terceiros. Os domínios de e-mail exibidos são apenas valores fictícios para testes.
+A extensão usa um único serviço externo, a [BrasilAPI](https://brasilapi.com.br) (projeto aberto e gratuito), para obter endereços reais e coerentes:
+
+- **Consulta de CEP** (`/api/cep/v2/{cep}`): ao clicar em Gerar (Pessoa ou Empresa) ou em Preencher todos com campos de endereço mapeados, a extensão envia um CEP sorteado de uma lista de CEPs públicos de logradouros embutida na extensão; quando o usuário digita um CEP, é esse CEP que é enviado. Num lote, no máximo 5 CEPs são consultados.
+- **Lista de municípios** (`/api/ibge/municipios/v1/{uf}`): ao escolher uma UF, a extensão envia apenas a sigla da UF para sugerir cidades.
+
+Nada além do CEP ou da sigla da UF vai na requisição: nenhum dado gerado, dado de formulário, URL visitada ou identificador do usuário. Como em qualquer requisição pela internet, a BrasilAPI recebe o endereço IP e o cabeçalho padrão do navegador. As respostas ficam guardadas só em memória enquanto a extensão está aberta, e não são gravadas no armazenamento do navegador. Com seed preenchida, a extensão não faz consultas. Se a BrasilAPI estiver fora do ar ou limitar as consultas, a extensão usa os dados guardados na própria lista.
+
+A extensão não utiliza analytics, anúncios, rastreadores ou outros serviços de terceiros. Os domínios de e-mail exibidos são apenas valores fictícios para testes.
 
 ## Alterações e contato
 

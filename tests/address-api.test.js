@@ -4,6 +4,7 @@ import {
   clearAddressApiCache,
   fetchAddressByCep,
   fetchMunicipiosByUf,
+  getCachedAddress,
   normalizeCep,
   normalizeUf,
   normalizeAddressResponse,
@@ -109,5 +110,25 @@ describe("address API contracts", () => {
     await expect(fetchAddressByCep("01310930", { fetchImpl })).rejects.toMatchObject({
       code: "INVALID_RESPONSE"
     });
+  });
+});
+
+describe("address API - controle de volume", () => {
+  it("não repete na hora uma resposta 429", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue({ ok: false, status: 429, json: async () => ({}) });
+    await expect(fetchAddressByCep("01001000", { fetchImpl })).rejects.toMatchObject({ status: 429 });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("expõe o cache em memória sem chamar a API", async () => {
+    expect(getCachedAddress("01001-000")).toBeNull();
+    expect(getCachedAddress("123")).toBeNull();
+    const fetchImpl = vi.fn().mockResolvedValue({
+      ok: true, status: 200,
+      json: async () => ({ cep: "01001000", state: "SP", city: "São Paulo", street: "Praça da Sé", neighborhood: "Sé" })
+    });
+    await fetchAddressByCep("01001000", { fetchImpl });
+    expect(getCachedAddress("01001-000")).toMatchObject({ cep: "01001000", street: "Praça da Sé" });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });

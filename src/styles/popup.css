@@ -2753,6 +2753,12 @@ h1 {
   font-size: 14px;
 }
 
+/* Buscando endereço na BrasilAPI: o botão segue clicável, só sinaliza a espera. */
+#generate-button.is-loading {
+  cursor: progress;
+  opacity: 0.8;
+}
+
 .generate-icon {
   width: 16px;
   height: 16px;
