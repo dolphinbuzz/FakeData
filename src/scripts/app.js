@@ -13,6 +13,7 @@ import { initSelectorEditor } from "./ui/selector-editor.js";
 import { initProfileControls } from "./ui/profile-controls.js";
 import { initNavigationControls } from "./ui/navigation-controls.js";
 import { initActionMenu, initFillOptionsPanel } from "./ui/action-menu.js";
+import { initShortcutsModal } from "./ui/shortcuts-modal.js";
 
 import { state } from "./state/app-store.js";
 
@@ -164,8 +165,22 @@ const selectorEditor = initSelectorEditor({
   }
 });
 
+// Modal de atalhos de teclado, aberto pelo item do menu Mais ações.
+const shortcutsModal = initShortcutsModal({
+  refs: {
+    modal: document.querySelector("#shortcuts-modal"),
+    list: document.querySelector("#shortcuts-list"),
+    status: document.querySelector("#shortcuts-status"),
+    openButton: document.querySelector("#shortcuts-menu-button"),
+    closeButton: document.querySelector("#close-shortcuts-button"),
+    restoreButton: document.querySelector("#restore-shortcuts-button"),
+    returnFocusTo: document.querySelector("#more-actions-button")
+  }
+});
+
 const navigationControls = initNavigationControls({
   onSelectorEditionOpen: selectorEditor.refresh,
+  getShortcuts: shortcutsModal.getShortcuts,
   refs: {
     themeToggle: document.querySelector("#theme-toggle"),
     openSidepanelButton: document.querySelector("#open-sidepanel-button"),
@@ -252,13 +267,11 @@ initFillOptionsPanel({
   openButton: document.querySelector("#fill-options-button"),
   closeButton: document.querySelector("#close-fill-options-button"),
   panel: document.querySelector("#fill-options-panel"),
-  returnFocusTo: document.querySelector("#more-actions-button"),
-  shortcuts: [
-    { button: document.querySelector("#shortcuts-menu-button"), target: document.querySelector("#shortcut-help") }
-  ]
+  returnFocusTo: document.querySelector("#more-actions-button")
 });
 
 vehicleCatalogPanel.load();
+shortcutsModal.load();
 migrateLegacyProfiles(() => {
   loadFloatingControlsPreference(() => {
     navigationControls.detectPopupMode((isPopup) => {

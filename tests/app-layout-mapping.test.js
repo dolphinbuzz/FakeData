@@ -124,17 +124,6 @@ describe("popup app - organização da aba Mapear campos", () => {
     expect(mappingItems.every((item) => item.querySelector("svg"))).toBe(true);
   });
 
-  it.each([
-    ["#shortcuts-menu-button", "#shortcut-help"]
-  ])("%s abre as opções de preenchimento já em %s", async (itemId, targetId) => {
-    await setup();
-    click("#more-actions-button");
-    click(itemId);
-    expect($("#fill-options-panel").hidden).toBe(false);
-    expect($("#more-actions-menu").hidden).toBe(true);
-    expect(document.activeElement).toBe($(targetId));
-  });
-
   it("mostra quantos campos a página tem na barra da lista", async () => {
     await setup();
     await nextTick();

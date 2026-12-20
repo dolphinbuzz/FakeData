@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A etiqueta "Preenchido" não aparecia nos campos depois de Preencher ou Preencher todos
 - O menu Mais ações não tinha Aplicar template e Atalhos de teclado; menus e Selector Edition sem ícones
 - Não era possível excluir gerações do histórico em Gerar dados; agora há o botão Excluir ao lado de Restaurar, e excluir a geração que está na tela limpa também o resultado. O histórico guarda só o que for gerado pelo botão Gerar: as gerações automáticas (ao abrir a extensão e ao trocar tipo, UF ou catálogo) não entram mais nele
+- Os modais (nome do mapeamento, catálogo de veículos) ficavam por baixo da barra fixa Limpar/Salvar/Preencher todos
 - A etiqueta "Preenchido" sumia quando a extensão relia os campos (ao voltar para a aba ou quando a página mudava) e não aparecia ao preencher pelos botões flutuantes
 
 ### Changed
@@ -34,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Editar seletores: botão Adicionar seletor, à direita de Copiar JSON, abre um formulário com Nome do campo, Seletor (CSS ou XPath) e Tipo de dado; Inserir só habilita com os três preenchidos, recusa seletor inválido ou já existente no mapeamento e grava o novo campo no mesmo mapeamento, que passa a aparecer na lista do editor e na subaba Campos
 - O content script também encontra campos por XPath (seletor que começa com `/` ou `(`) ao preencher, marcar, localizar e limpar
+- Modal **Atalhos de teclado** (menu ⋯ da subaba Campos) com atalhos editáveis: clique no atalho e pressione a nova combinação. Exige ao menos Alt, Ctrl ou Shift, recusa atalho já usado por outra ação (avisando qual), Esc cancela e **Restaurar padrões** volta aos originais. A escolha fica em `chrome.storage.local` e vale no popup, no painel lateral e na aba; as dicas dos botões e o atalho ao lado de Marcar todos mostram o atalho escolhido. A lista de atalhos saiu do painel Opções de preenchimento
 - Geração de lotes de até 100 registros para Pessoa, Veículo e Empresa, com exportação em JSON e CSV
 - Agentic development team structure with specialized agents
 - OpenCode configuration with hooks, skills, workflows

@@ -61,7 +61,8 @@ chrome.windows.getCurrent((win) => {
 - **Cartão de contexto** (`.mapping-context`): Página e Mapeamento; o menu ⋯ do mapeamento (`#mapping-options-menu`) tem Renomear, Exportar, Importar e Excluir
 - **Barra da lista** (`.mapping-toolbar`): contagem (`#page-fields-count`, "N campos"), Escanear, + Campo e menu ⋯ (`#more-actions-menu`)
 - **Menus ⋯**: `ui/action-menu.js` (`initActionMenu`); abre pelo botão, fecha com Escape (foco volta ao botão), clique fora ou ao escolher um item; setas navegam
-- **Opções de preenchimento** (`#fill-options-panel`): intervalo entre campos, botões flutuantes e atalhos; aberto pelo item do menu Mais
+- **Opções de preenchimento** (`#fill-options-panel`): intervalo entre campos e botões flutuantes; aberto pelo item do menu Mais
+- **Atalhos de teclado** (`#shortcuts-modal`): modal próprio aberto pelo item do menu Mais (veja a seção Atalhos de Teclado)
 - **Barra fixa** (`.mapping-action-bar`, `position: sticky; bottom: 0`): Limpar, Salvar e Preencher todos; a lista rola por baixo
 - **URL monitorada**: Dropdown com uma opção por guia HTTP(S), mostrando a URL completa e selecionando pela identidade da guia (`tabId`)
 - **Escanear**: `SCAN_FIELDS` → lista campos com tipo inferido, mesclando com o mapeamento salvo (não remapeia; o remapeamento tem botão próprio)
@@ -111,17 +112,23 @@ chrome.windows.getCurrent((win) => {
 - `tabIndex` management (ativo=0, inativo=-1)
 - Focus management em modais (trap, restore)
 - Escape para fechar modais
-- Atalhos bloqueados em inputs/editáveis (`isEditableTarget`)
+- Atalhos bloqueados em inputs/editáveis (`isEditableTarget`) e dentro de diálogos `aria-modal`
 
-## Atalhos de Teclado (`Alt+Shift+`)
-| Tecla | Ação | Seletor |
-|-------|------|---------|
-| `S` | Escanear | `#scan-fields-button` |
-| `P` | Preencher todos | `#fill-all-button` |
-| `F` | Toggle flutuantes | `#floating-controls-toggle` |
-| `L` | Salvar mapeamento | `#save-mappings-button` |
-| `M` | Marcar todos | `#mark-all-button` |
-| `C` | Limpar preenchimentos | `#clear-all-button` |
+## Atalhos de Teclado (editáveis)
+| Ação (`id`) | Padrão | Seletor |
+|-------------|--------|---------|
+| Escanear campos (`scan`) | `Alt+Shift+S` | `#scan-fields-button` |
+| Preencher todos (`fill`) | `Alt+Shift+P` | `#fill-all-button` |
+| Mostrar/ocultar botões flutuantes (`floating`) | `Alt+Shift+F` | `#floating-controls-toggle` |
+| Salvar mapeamento (`save`) | `Alt+Shift+L` | `#save-mappings-button` |
+| Marcar todos (`mark`) | `Alt+Shift+M` | `#mark-all-button` |
+| Limpar preenchimentos (`clear`) | `Alt+Shift+C` | `#clear-all-button` |
+
+- **Modal** (`#shortcuts-modal`, `ui/shortcuts-modal.js`): aberto por ⋯ > Atalhos de teclado; `role="dialog"`, `aria-modal`, foco preso (Tab/Shift+Tab), Esc ou X fecham e o foco volta ao botão ⋯. Uma linha por ação; clicar no atalho entra em captura (`aria-pressed="true"`) e a próxima combinação é gravada. Esc, Tab, sair do botão ou clicar de novo cancelam; tecla só de modificador não grava. **Restaurar padrões** volta à tabela acima.
+- **Regras** (`domain/keyboard-shortcuts.js`, lógica pura): formato canônico `Ctrl+Alt+Shift+Tecla`; exige ao menos Alt, Ctrl ou Shift; recusa o atalho de outra ação dizendo qual a usa; Meta (Windows/Command) não é suportada. Letras e dígitos vêm de `event.code` (Alt/Shift mudam o `event.key` conforme o sistema e o layout).
+- **Persistência**: `chrome.storage.local` (`fakedata-shortcuts`); `storage.onChanged` aplica a mudança nas outras visões abertas (popup, painel, aba). Dados inválidos caem nos padrões (`mergeWithDefaults`).
+- **Textos**: elementos com `data-shortcut-action` recebem o atalho atual em `title` (`data-shortcut-title`), `aria-label` (`data-shortcut-label`) e no `<kbd data-shortcut-kbd>`.
+- Os atalhos só valem com a extensão aberta (listener `keydown` em `navigation-controls.js`).
 
 ## Estados de UI
 - `hidden` attribute (não `display:none`)
@@ -142,6 +149,8 @@ chrome.windows.getCurrent((win) => {
 - `src/scripts/ui/selector-editor.js` - Subaba Editar seletores (edição de mapeamentos salvos)
 - `src/scripts/ui/profile-controls.js` - Perfis e modal de mapeamento
 - `src/scripts/ui/navigation-controls.js` - Tema, navegação, atalhos e modos popup/aba/painel
+- `src/scripts/ui/shortcuts-modal.js` - Modal de atalhos de teclado editáveis
+- `src/scripts/domain/keyboard-shortcuts.js` - Regras dos atalhos (formatar, validar, mesclar com os padrões)
 - `src/scripts/ui/page-fields-panel.js` - Lista, scan, preenchimento e ações dos campos
 - `src/scripts/domain/` - Helpers puros usados pela UI (url-utils, html-utils, field-merge, field-value, vehicle-context, mapping-audit)
 - `src/scripts/services/` - Serviços com dependência de `chrome.*` (tabs-service, profiles-repository)
