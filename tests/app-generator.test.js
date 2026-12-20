@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createChromeMock } from "./fixtures/chrome-mock.js";
 import { createPopupDOM, scannedFields } from "./fixtures/dom-factory.js";
 import { loadApp, nextTick } from "./helpers/app-loader.js";
-import { click, getResultFieldValues } from "./helpers/interaction.js";
+import { click, getResultFieldValues, type } from "./helpers/interaction.js";
 import { validarCPF } from "../src/scripts/generators.js";
 import { clearAddressApiCache } from "../src/scripts/domain/address-api.js";
 let chromeMock;
@@ -745,5 +745,136 @@ describe("popup app - feedback da geração", () => {
       randomSpy.mockRestore();
       errorSpy.mockRestore();
     }
+  });
+});
+
+describe("popup app - busca no resultado de Gerar dados", () => {
+  const searchInput = () => document.querySelector("#result-search");
+  const emptyMessage = () => document.querySelector("#result-search-empty");
+  const isShown = (element) => !element.closest(".is-hidden") && !element.closest("[hidden]");
+  const visibleLabels = () => [...document.querySelectorAll("#result-fields .field-label")]
+    .filter(isShown).map((el) => el.textContent);
+  const allLabels = () => [...document.querySelectorAll("#result-fields .field-label")].map((el) => el.textContent);
+  const groupState = () => [...document.querySelectorAll("#result-fields .result-group")]
+    .map((group) => ({ group: group.dataset.group, shown: isShown(group), open: group.open }));
+  const strip = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+  it("tem um campo de busca com o texto interno Buscar dado no resultado", () => {
+    const input = searchInput();
+    expect(input).not.toBeNull();
+    expect(input.getAttribute("placeholder")).toBe("Buscar dado");
+    expect(input.type).toBe("search");
+    expect(input.closest("#result-section")).not.toBeNull();
+    expect(input.getAttribute("aria-label") || document.querySelector(`label[for="${input.id}"]`)).toBeTruthy();
+  });
+
+  it("em Pessoa mostra só os campos cujo nome contém o texto, abrindo as seções com resultado", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    const labels = allLabels();
+    type("#result-search", "ome");
+    const expected = labels.filter((label) => strip(label).includes("ome"));
+    expect(expected).toContain("Nome");
+    expect(visibleLabels()).toEqual(expected);
+    const state = groupState();
+    const withMatches = state.filter((group) => group.shown).map((group) => group.group);
+    expect(withMatches).toEqual(["Identificação"]);
+    expect(state.filter((group) => group.shown).every((group) => group.open)).toBe(true);
+    expect(emptyMessage().hidden).toBe(true);
+  });
+
+  it("ignora maiúsculas e acentos", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    type("#result-search", "AGENCIA");
+    expect(visibleLabels()).toEqual(["Agência"]);
+    type("#result-search", "mae");
+    expect(visibleLabels()).toEqual(["Mãe"]);
+  });
+
+  it("busca pelo nome exibido, não pela chave exportada", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    type("#result-search", "chave de api");
+    expect(visibleLabels()).toEqual(["Chave de API"]);
+    type("#result-search", "api key");
+    expect(visibleLabels()).toEqual([]);
+  });
+
+  it("ao limpar a busca volta ao estado anterior das seções, sem guardar as que a busca abriu", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    const financeiro = document.querySelector('.result-group[data-group="Financeiro"]');
+    financeiro.open = true;
+    financeiro.dispatchEvent(new Event("toggle"));
+    const total = allLabels().length;
+
+    type("#result-search", "cpf");
+    // O navegador dispara toggle nas seções que a busca abriu; isso não pode virar escolha do usuário.
+    document.querySelectorAll("#result-fields .result-group").forEach((group) => group.dispatchEvent(new Event("toggle")));
+    expect(groupState().find((group) => group.group === "Identificação")).toMatchObject({ shown: true, open: true });
+    expect(groupState().find((group) => group.group === "Financeiro").shown).toBe(false);
+
+    type("#result-search", "");
+    document.querySelectorAll("#result-fields .result-group").forEach((group) => group.dispatchEvent(new Event("toggle")));
+    expect(visibleLabels()).toHaveLength(total);
+    expect(groupState().filter((group) => group.open).map((group) => group.group)).toEqual(["Financeiro"]);
+    expect(groupState().every((group) => group.shown)).toBe(true);
+
+    // Gerar de novo confirma que a seção aberta pela busca não ficou guardada como aberta.
+    click("#generate-button");
+    expect(groupState().filter((group) => group.open).map((group) => group.group)).toEqual(["Financeiro"]);
+  });
+
+  it("mostra mensagem quando nada corresponde, com o texto escapado", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    type("#result-search", "<img src=x>");
+    expect(visibleLabels()).toEqual([]);
+    expect(emptyMessage().hidden).toBe(false);
+    expect(emptyMessage().textContent).toBe('Nenhum dado encontrado para "<img src=x>".');
+    expect(emptyMessage().querySelector("img")).toBeNull();
+    expect(groupState().every((group) => !group.shown)).toBe(true);
+
+    type("#result-search", "");
+    expect(emptyMessage().hidden).toBe(true);
+  });
+
+  it("filtra Empresa e Veículo, que não têm seções", () => {
+    click("#generator-tab");
+    click('.type-button[data-type="company"]');
+    type("#result-search", "ome");
+    expect(visibleLabels()).toEqual(allLabels().filter((label) => strip(label).includes("ome")));
+    expect(visibleLabels()).toContain("Nome fantasia");
+    expect(visibleLabels()).not.toContain("CNPJ");
+
+    click('.type-button[data-type="vehicle"]');
+    type("#result-search", "placa");
+    expect(visibleLabels()).toEqual(allLabels().filter((label) => strip(label).includes("placa")));
+    expect(visibleLabels().length).toBeGreaterThan(0);
+  });
+
+  it("mantém o texto ao gerar de novo e ao trocar de tipo, reaplicando o filtro ao novo resultado", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    type("#result-search", "cnh");
+    click("#generate-button");
+    expect(searchInput().value).toBe("cnh");
+    expect(visibleLabels()).toEqual(["CNH", "Categoria CNH", "Emissão CNH", "Validade CNH"]);
+
+    click('.type-button[data-type="company"]');
+    expect(searchInput().value).toBe("cnh");
+    expect(visibleLabels()).toEqual([]);
+    expect(emptyMessage().hidden).toBe(false);
+  });
+
+  it("reaplica o filtro ao restaurar uma geração do histórico", () => {
+    click("#generator-tab");
+    click("#generate-button");
+    type("#result-search", "cvv");
+    const select = document.querySelector("#generation-history");
+    select.value = select.options[1].value;
+    click("#restore-history-button");
+    expect(visibleLabels()).toEqual(["CVV"]);
   });
 });

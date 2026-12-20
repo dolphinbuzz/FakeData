@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Gerar dados: campo **Buscar dado** no resultado de Pessoa, Veículo e Empresa. Filtra enquanto você digita os campos cujo nome contém o texto em qualquer posição, sem diferenciar maiúsculas nem acentos ("agencia" encontra Agência). Em Pessoa, abre as seções com resultado e esconde as demais; ao limpar a busca (apagando, no X ou com Esc), as seções voltam como estavam. Sem resultado, mostra "Nenhum dado encontrado para …". O texto continua ao gerar de novo, trocar de tipo ou restaurar do histórico, e o filtro é reaplicado ao novo resultado
+
 ### Fixed
 
 - Localizar não destacava campos de páginas que zeram o contorno com `outline: none !important` (ex.: First Name em demo.automationtesting.in)

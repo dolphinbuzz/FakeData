@@ -9,12 +9,15 @@ import { resolveVehicleContext } from "../domain/vehicle-context.js";
 import { fetchAddressByCep, fetchMunicipiosByUf } from "../domain/address-api.js";
 import { downloadFile } from "./download.js";
 import { displayResultLabel, groupResultLabels } from "../domain/result-groups.js";
+import { isSearchActive, matchesResultSearch } from "../domain/result-search.js";
 
 export function initGeneratorPanel({ state, refs, copyText }) {
   const {
     resultSection,
     resultFields,
     resultTitle,
+    resultSearchInput,
+    resultSearchEmpty,
     generateLabel,
     generateButton,
     copyJsonButton,
@@ -127,6 +130,11 @@ export function initGeneratorPanel({ state, refs, copyText }) {
   if (exportXmlButton) exportXmlButton.addEventListener("click", () => downloadBatch("xml"));
   if (restoreHistoryButton) restoreHistoryButton.addEventListener("click", restoreHistory);
   if (deleteHistoryButton) deleteHistoryButton.addEventListener("click", deleteHistoryEntry);
+  if (resultSearchInput) {
+    // "search" cobre o X nativo e o Esc do campo type="search".
+    resultSearchInput.addEventListener("input", applyResultSearch);
+    resultSearchInput.addEventListener("search", applyResultSearch);
+  }
   renderHistory();
 
   function renderHistory() {
@@ -158,6 +166,7 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     setBatchActionsEnabled(false);
     resultTitle.textContent = "Nenhum resultado na tela";
     resultFields.innerHTML = "";
+    applyResultSearch();
     if (batchStatus) batchStatus.textContent = "Geração excluída do histórico. Gere novos dados ou restaure outra geração.";
   }
 
@@ -211,6 +220,9 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     }).join("");
     resultFields.querySelectorAll(".result-group").forEach((details) => {
       details.addEventListener("toggle", () => {
+        // Com a busca ativa quem abre e fecha as seções é o filtro; guardar isso apagaria a
+        // escolha do usuário, que volta quando a busca é limpa.
+        if (isSearchActive(currentSearchQuery())) return;
         if (details.open) openResultGroups.add(details.dataset.group);
         else openResultGroups.delete(details.dataset.group);
       });
@@ -218,6 +230,45 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     resultFields.querySelectorAll(".copy-field-button").forEach((button) => {
       button.addEventListener("click", () => copyText(button.dataset.value, button));
     });
+    // O texto da busca continua ao gerar de novo, trocar de tipo ou restaurar do histórico.
+    applyResultSearch();
+  }
+
+  function currentSearchQuery() {
+    return resultSearchInput ? resultSearchInput.value : "";
+  }
+
+  // Esconde os campos cujo nome exibido não contém o texto buscado. Em Pessoa, abre as seções
+  // com resultado e esconde as vazias; sem busca, as seções voltam ao que o usuário escolheu.
+  function applyResultSearch() {
+    const query = currentSearchQuery();
+    const active = isSearchActive(query);
+    // Filtrar encolhe a página; sem isso o navegador puxa a rolagem para cima a cada letra e o
+    // campo de busca sai do lugar. A altura do início da busca vale até ela ser limpa.
+    if (resultSection) {
+      if (!active) resultSection.style.minHeight = "";
+      else if (!resultSection.style.minHeight) resultSection.style.minHeight = `${resultSection.offsetHeight}px`;
+    }
+    const fields = [...resultFields.querySelectorAll(".result-field")];
+    let matches = 0;
+    fields.forEach((field) => {
+      const label = field.querySelector(".field-label");
+      const match = matchesResultSearch(label ? label.textContent : "", query);
+      field.classList.toggle("is-hidden", !match);
+      if (match) matches += 1;
+    });
+    resultFields.querySelectorAll(".result-group").forEach((details) => {
+      const hasMatch = Boolean(details.querySelector(".result-field:not(.is-hidden)"));
+      details.classList.toggle("is-hidden", active && !hasMatch);
+      details.open = active ? hasMatch : openResultGroups.has(details.dataset.group);
+    });
+    const nothingFound = active && fields.length > 0 && matches === 0;
+    resultFields.classList.toggle("is-hidden", nothingFound);
+    if (resultSearchEmpty) {
+      // textContent não interpreta HTML: o texto digitado aparece como foi escrito.
+      resultSearchEmpty.textContent = nothingFound ? `Nenhum dado encontrado para "${query.trim()}".` : "";
+      resultSearchEmpty.hidden = !nothingFound;
+    }
   }
 
   function gerarEstadoSelecionado() {
