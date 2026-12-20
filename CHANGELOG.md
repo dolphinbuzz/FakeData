@@ -32,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Templates de formulário: saem o item "Aplicar template de formulário…" do menu Mais ações, a lista "Template de formulário" e o botão Aplicar do painel Opções de preenchimento e a etiqueta "Seletor do template". Mapeamentos salvos com campos vindos de um template continuam abrindo e preenchendo normalmente; se o campo tiver seletor, ele aparece com a etiqueta "Seletor frágil"
 
 ### Added
-- Selector Edition: botão Adicionar seletor, à direita de Copiar JSON, abre um formulário com Nome do campo, Seletor (CSS ou XPath) e Tipo de dado; Inserir só habilita com os três preenchidos, recusa seletor inválido ou já existente no mapeamento e grava o novo campo no mesmo mapeamento, que passa a aparecer na lista do editor e na subaba Campos
+- Editar seletores: botão Adicionar seletor, à direita de Copiar JSON, abre um formulário com Nome do campo, Seletor (CSS ou XPath) e Tipo de dado; Inserir só habilita com os três preenchidos, recusa seletor inválido ou já existente no mapeamento e grava o novo campo no mesmo mapeamento, que passa a aparecer na lista do editor e na subaba Campos
 - O content script também encontra campos por XPath (seletor que começa com `/` ou `(`) ao preencher, marcar, localizar e limpar
 - Geração de lotes de até 100 registros para Pessoa, Veículo e Empresa, com exportação em JSON e CSV
 - Agentic development team structure with specialized agents

@@ -68,7 +68,7 @@
   });
 
   // Aceita seletor CSS ou XPath (começa com "/" ou "(", como os adicionados à mão no
-  // Selector Edition). Lança erro se a sintaxe for inválida, como o querySelector.
+  // Editar seletores). Lança erro se a sintaxe for inválida, como o querySelector.
   function queryElement(selector) {
     const trimmed = selector.trim();
     if (/^[/(]/.test(trimmed)) {
