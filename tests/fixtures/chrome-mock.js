@@ -49,6 +49,9 @@ export function createChromeMock(overrides = {}) {
 
   const sentMessages = [];
   let appMessageListener = null;
+  const storageChangedListeners = [];
+  // Content scripts registrados com chrome.scripting.registerContentScripts (por id).
+  const registeredScripts = new Map();
 
   const storageData = {
     "fakedata-field-mappings": profiles.length
@@ -57,6 +60,17 @@ export function createChromeMock(overrides = {}) {
     "fakedata-vehicle-catalog": vehicleCatalog,
     "fakedata-floating-controls": true,
   };
+
+  function respondAsync(callback, errorMessage) {
+    Promise.resolve().then(() => {
+      if (errorMessage) chrome.runtime.lastError = { message: errorMessage };
+      try {
+        if (typeof callback === "function") callback();
+      } finally {
+        chrome.runtime.lastError = null;
+      }
+    });
+  }
 
   const chrome = {
     runtime: {
@@ -106,8 +120,20 @@ export function createChromeMock(overrides = {}) {
           if (typeof callback === "function") callback(result);
         }),
         set: vi.fn((items, callback = () => {}) => {
+          const changes = {};
+          Object.keys(items).forEach((key) => {
+            changes[key] = { oldValue: clone(storageData[key] ?? null), newValue: clone(items[key]) };
+          });
           Object.assign(storageData, clone(items));
           callback();
+          storageChangedListeners.slice().forEach((listener) => listener(clone(changes), "local"));
+        }),
+      },
+      onChanged: {
+        addListener: vi.fn((listener) => storageChangedListeners.push(listener)),
+        removeListener: vi.fn((listener) => {
+          const index = storageChangedListeners.indexOf(listener);
+          if (index >= 0) storageChangedListeners.splice(index, 1);
         }),
       },
     },
@@ -124,6 +150,18 @@ export function createChromeMock(overrides = {}) {
           chrome.runtime.lastError = null;
         }
       }),
+      // Como no Chrome, o callback é assíncrono e o lastError vale só dentro dele.
+      registerContentScripts: vi.fn((scripts, callback) => {
+        const duplicate = scripts.find((script) => registeredScripts.has(script.id));
+        if (!duplicate) scripts.forEach((script) => registeredScripts.set(script.id, clone(script)));
+        respondAsync(callback, duplicate ? `Duplicate script ID '${duplicate.id}'` : null);
+      }),
+      unregisterContentScripts: vi.fn((filter, callback) => {
+        const ids = filter && filter.ids ? filter.ids : [...registeredScripts.keys()];
+        const missing = ids.find((id) => !registeredScripts.has(id));
+        if (!missing) ids.forEach((id) => registeredScripts.delete(id));
+        respondAsync(callback, missing ? `Nonexistent script ID '${missing}'` : null);
+      }),
     },
   };
 
@@ -133,6 +171,10 @@ export function createChromeMock(overrides = {}) {
     clearSentMessages: () => { sentMessages.length = 0; },
     getAppMessageListener: () => appMessageListener,
     getStorageData: () => clone(storageData),
+    getRegisteredScripts: () => clone([...registeredScripts.values()]),
+    registerScript: (script) => registeredScripts.set(script.id, clone(script)),
+    // Simula outra visão ou o content script gravando no storage (dispara storage.onChanged).
+    emitStorageChange: (items) => chrome.storage.local.set(items),
     setStorageData: (data) => { Object.assign(storageData, data); },
     simulatePageChange: (changeType, url = activeTab.url) => {
       if (appMessageListener) {

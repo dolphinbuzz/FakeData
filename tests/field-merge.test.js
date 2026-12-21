@@ -134,5 +134,24 @@ describe("field-merge", () => {
       expect(merged.fixed).toBe(true);
       expect(merged.fixedValue).toBe(0);
     });
+
+    it("mantém os botões salvos (o escaneamento só lê campos), sem duplicar", () => {
+      const button = { key: "auto::#salvar", selector: "#salvar", label: "Salvar", kind: "button", dataType: "button", fixed: false, fixedValue: "" };
+      const merged = mergeScannedFields({
+        scanned: [scannedField()],
+        saved: [{ key: "k", selector: "#scanned", dataType: "cpf" }, button],
+        previous: [],
+      });
+      expect(merged.map((field) => field.selector)).toEqual(["#scanned", "#salvar"]);
+      expect(merged[1]).toMatchObject({ kind: "button", dataType: "button" });
+
+      const preserved = mergeScannedFields({
+        scanned: [scannedField()],
+        saved: [button],
+        previous: merged,
+        preserveCurrent: true
+      });
+      expect(preserved.map((field) => field.selector)).toEqual(["#scanned", "#salvar"]);
+    });
   });
 });

@@ -7,6 +7,8 @@ import { ACTIONS } from "../messages.js";
 import { escapeHtml } from "../domain/html-utils.js";
 import { mergeScannedFields } from "../domain/field-merge.js";
 import { normalizePageUrl, getBaseUrl } from "../domain/url-utils.js";
+import { profileMatchesPage } from "../domain/auto-map.js";
+import { isSelectorOnlyField } from "../domain/field-value.js";
 
 /**
  * Cria o painel de campos e registra seus listeners.
@@ -96,7 +98,8 @@ export function initPageFieldsPanel({
       return;
     }
 
-    const selectors = state.pageFields.map((field) => field.selector);
+    // Botões guardam só o seletor: não há o que limpar neles.
+    const selectors = state.pageFields.filter((field) => !isSelectorOnlyField(field)).map((field) => field.selector);
     // Um "Preencher todos" ainda em andamento não pode marcar campos depois da limpeza.
     fillAllRequest += 1;
     sendToPage({ action: ACTIONS.CLEAR_PAGE_FIELDS, selectors }, (response, error) => {
@@ -164,7 +167,7 @@ export function initPageFieldsPanel({
           return;
         }
         readProfiles(state.activeBaseUrl, (profiles) => {
-          const matchingProfiles = profiles.filter((profile) => normalizePageUrl(profile.pageUrl) === state.activePageUrl);
+          const matchingProfiles = profiles.filter((profile) => profileMatchesPage(profile, tab.url));
           if (!state.selectedProfileId || !matchingProfiles.some((profile) => profile.id === state.selectedProfileId)) {
             state.selectedProfileId = matchingProfiles.length === 1 ? matchingProfiles[0].id : "";
           }
@@ -508,7 +511,7 @@ export function initPageFieldsPanel({
     if (!state.activeTab) return;
     sendToPage({
       action: ACTIONS.UPDATE_PAGE_FIELD_CONTROLS,
-      fields: state.pageFields.map((field) => ({
+      fields: state.pageFields.filter((field) => !isSelectorOnlyField(field)).map((field) => ({
         key: field.key,
         selector: field.selector,
         label: field.label
@@ -628,6 +631,10 @@ export function initPageFieldsPanel({
   function fillPageField(index) {
     const field = state.pageFields[index];
     if (!field) return;
+    if (isSelectorOnlyField(field)) {
+      setStatus("Botões guardam só o seletor e não são preenchidos.");
+      return;
+    }
     const value = generateFieldValue(field);
     sendToPage({ action: ACTIONS.FILL_FIELD, selector: field.selector, value }, (response, error) => {
       if (!error && response && response.filled) {
@@ -655,20 +662,26 @@ export function initPageFieldsPanel({
       setStatus("Nenhum campo mapeado.");
       return;
     }
+    // Botões (mapeamento automático) guardam só o seletor e ficam fora do preenchimento.
+    const fillable = state.pageFields.filter((field) => !isSelectorOnlyField(field));
+    if (!fillable.length) {
+      setStatus("Nenhum campo preenchível: botões guardam só o seletor.");
+      return;
+    }
     // P1: só campos fixados participam da escolha do veículo; os demais entram
     // com `value` vazio para não influenciar a coerência marca/modelo.
-    const generated = generateAllFieldValues(state.pageFields);
+    const generated = generateAllFieldValues(fillable);
     // Com campos de endereço, os valores dependem da BrasilAPI e chegam por Promise.
     if (generated && typeof generated.then === "function") {
       if (pageFieldsStatus) pageFieldsStatus.textContent = "Buscando endereço real na BrasilAPI...";
-      generated.then(sendFillAll);
+      generated.then((values) => sendFillAll(values, fillable));
       return;
     }
-    sendFillAll(generated);
+    sendFillAll(generated, fillable);
   }
 
-  function sendFillAll(values) {
-    const fields = state.pageFields.map((field, index) => ({
+  function sendFillAll(values, fillable) {
+    const fields = fillable.map((field, index) => ({
       selector: field.selector,
       value: values[index]
     }));
@@ -680,7 +693,7 @@ export function initPageFieldsPanel({
       if (!error && response) {
         const failedSelectors = new Set((Array.isArray(response.failed) ? response.failed : [])
           .map((item) => item && item.selector));
-        state.pageFields.forEach((field, index) => {
+        fillable.forEach((field, index) => {
           field.value = String(fields[index].value);
           if (field.fixed) field.fixedValue = String(fields[index].value);
           updatePageFieldValueInput(field);

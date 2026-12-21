@@ -117,7 +117,8 @@ describe("popup app - organização da aba Mapear campos", () => {
       "Desfazer preenchimento",
       "Copiar JSON dos seletores",
       "Opções de preenchimento…",
-      "Atalhos de teclado"
+      "Atalhos de teclado",
+      "Mapear automaticamente"
     ]);
     expect(items.every((item) => item.querySelector("svg"))).toBe(true);
     const mappingItems = [...$("#mapping-options-menu").querySelectorAll('[role="menuitem"]')];

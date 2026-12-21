@@ -354,10 +354,12 @@ describe("modal de atalhos - textos, padrões e storage", () => {
   });
 
   it("aplica mudanças feitas em outra janela da extensão (popup, painel ou aba)", async () => {
-    let onChangedListener = null;
+    // Outros módulos (ex.: mapeamento automático) também escutam o storage: avisa todos.
+    const onChangedListeners = [];
+    const onChangedListener = (changes, areaName) => onChangedListeners.forEach((listener) => listener(changes, areaName));
     await setup({
       configure: (mock) => {
-        mock.storage.onChanged = { addListener: vi.fn((listener) => { onChangedListener = listener; }) };
+        mock.storage.onChanged = { addListener: vi.fn((listener) => { onChangedListeners.push(listener); }) };
       }
     });
     onChangedListener({ [STORAGE_KEY]: { newValue: { mark: "Alt+K" } } }, "local");

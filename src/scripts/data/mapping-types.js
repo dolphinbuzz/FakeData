@@ -95,7 +95,9 @@ export const MAPPING_TYPES = [
   ["partners", "Sócios"],
   ["legalRepresentative", "Responsável legal"],
   ["invalidCnpj", "CNPJ inválido"],
-  ["text", "Texto"]
+  ["text", "Texto"],
+  // Botões do mapeamento automático: guardam só o seletor, nunca são preenchidos.
+  ["button", "Botão (só seletor)"]
 ].sort(([, firstLabel], [, secondLabel]) => collator.compare(firstLabel, secondLabel));
 
 function normalizeSearchTerm(value) {

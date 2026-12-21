@@ -279,10 +279,17 @@
     }
   }
 
+  // Botões entram no mapeamento automático só como seletor: preencher nunca clica neles.
+  function isButtonLike(element) {
+    if (element.tagName === "BUTTON") return true;
+    if (element.tagName === "INPUT") return ["submit", "button", "reset", "image"].includes(String(element.type).toLowerCase());
+    return element.getAttribute("role") === "button";
+  }
+
   async function fill(selector, value) {
     const mappedElement = find(selector);
     const element = select2NativeField(mappedElement) || mappedElement;
-    if (!element || element.disabled) return false;
+    if (!element || element.disabled || isButtonLike(element)) return false;
     if (element.type === "checkbox" || element.type === "radio") {
       const shouldBeChecked = Boolean(value);
       if (element.checked !== shouldBeChecked) element.click();
@@ -540,6 +547,7 @@
     if (disposed) return;
     disposed = true;
     disposePageShortcuts();
+    disposeAutoMap();
     disposeNavigationObserver();
     clearMarks();
     removePageControls();
@@ -689,6 +697,330 @@
         chrome.storage.onChanged.addListener(onShortcutsChanged);
       }
       window.addEventListener("keydown", onPageKeydown, true);
+    })
+    .catch(() => undefined);
+
+  // Mapeamento automático durante a navegação (ADR 016). A sessão fica em
+  // chrome.storage.local (fakedata-auto-map) e vale para a origem onde foi iniciada.
+  // Com ela ativa e sem pausa, mudanças no DOM (com espera) disparam uma captura dos
+  // campos e botões visíveis; as regras de estado/limite vêm de domain/auto-map.js.
+  // Nada do que é digitado é lido ou salvo: só seletores e metadados.
+  const AUTO_MAP_SESSION_KEY = "fakedata-auto-map";
+  const MAPPINGS_STORAGE_KEY = "fakedata-field-mappings";
+  const AUTO_MAP_INDICATOR_ID = "fakedata-auto-map-indicator";
+  const AUTO_MAP_WATCHED_ATTRIBUTES = ["style", "class", "hidden", "open", "aria-hidden", "aria-expanded", "disabled"];
+  let autoMapModule = null;
+  let autoMapSession = null;
+  let autoMapObserver = null;
+  let autoMapTimer = null;
+  let autoMapLastSignature = "";
+  let autoMapSaving = false;
+  let autoMapPending = false;
+  let autoMapLastOutcome = null;
+
+  function autoMapActiveHere() {
+    return Boolean(autoMapModule) && autoMapModule.isAutoMapSessionActiveFor(autoMapSession, window.location.href);
+  }
+
+  function autoMapStorage() {
+    const storage = chrome.storage && chrome.storage.local;
+    return storage && typeof storage.get === "function" ? storage : null;
+  }
+
+  function handleAutoMapError(error) {
+    // Extensão recarregada ou atualizada: para tudo sem quebrar a página.
+    if (isContextInvalidated(error)) installationProbe.dispose();
+  }
+
+  function readAutoMapSession(callback) {
+    const storage = autoMapStorage();
+    if (!storage) {
+      callback(null);
+      return;
+    }
+    try {
+      storage.get({ [AUTO_MAP_SESSION_KEY]: null }, (result) => {
+        const error = chrome.runtime.lastError;
+        callback(error || !result ? null : result[AUTO_MAP_SESSION_KEY]);
+      });
+    } catch (error) {
+      handleAutoMapError(error);
+      callback(null);
+    }
+  }
+
+  function writeAutoMapSession(changes) {
+    const storage = autoMapStorage();
+    if (!storage || !autoMapSession) return;
+    const next = { ...autoMapSession, ...changes };
+    try {
+      storage.set({ [AUTO_MAP_SESSION_KEY]: next }, () => {
+        if (chrome.runtime.lastError) renderAutoMapIndicator("Não foi possível atualizar o mapeamento automático.");
+      });
+    } catch (error) {
+      handleAutoMapError(error);
+    }
+  }
+
+  function applyAutoMapSession(session) {
+    autoMapSession = session || null;
+    if (disposed) return;
+    if (!autoMapActiveHere()) {
+      stopAutoMapObserver();
+      removeAutoMapIndicator();
+      autoMapLastSignature = "";
+      return;
+    }
+    renderAutoMapIndicator();
+    if (autoMapSession.paused) {
+      stopAutoMapObserver();
+      return;
+    }
+    startAutoMapObserver();
+    scheduleAutoMapCapture();
+  }
+
+  function isOwnControlNode(node) {
+    return node instanceof Element && Boolean(node.closest("[data-fakedata-control]"));
+  }
+
+  function isRelevantAutoMapMutation(record) {
+    if (isOwnControlNode(record.target)) return false;
+    if (record.type !== "childList") return true;
+    const nodes = Array.from(record.addedNodes).concat(Array.from(record.removedNodes))
+      .filter((node) => node instanceof Element);
+    return nodes.some((node) => !node.matches("[data-fakedata-control]"));
+  }
+
+  function startAutoMapObserver() {
+    if (autoMapObserver || !document.body) return;
+    autoMapObserver = new MutationObserver((records) => {
+      if (records.some(isRelevantAutoMapMutation)) scheduleAutoMapCapture();
+    });
+    autoMapObserver.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: AUTO_MAP_WATCHED_ATTRIBUTES
+    });
+    window.addEventListener("popstate", scheduleAutoMapCapture);
+    window.addEventListener("hashchange", scheduleAutoMapCapture);
+  }
+
+  function stopAutoMapObserver() {
+    clearTimeout(autoMapTimer);
+    autoMapTimer = null;
+    if (!autoMapObserver) return;
+    autoMapObserver.disconnect();
+    autoMapObserver = null;
+    window.removeEventListener("popstate", scheduleAutoMapCapture);
+    window.removeEventListener("hashchange", scheduleAutoMapCapture);
+  }
+
+  function scheduleAutoMapCapture() {
+    if (disposed || !autoMapActiveHere() || autoMapSession.paused) return;
+    clearTimeout(autoMapTimer);
+    autoMapTimer = setTimeout(captureAutoMapState, autoMapModule.AUTO_MAP_LIMITS.debounceMs);
+  }
+
+  function captureAutoMapState() {
+    autoMapTimer = null;
+    if (disposed || !autoMapActiveHere() || autoMapSession.paused) return;
+    if (autoMapSaving) {
+      autoMapPending = true;
+      return;
+    }
+    const url = window.location.href;
+    const elements = selectorEngine.scanAutoMapElements();
+    const route = autoMapModule.normalizeRoute(url);
+    const signature = `${route ? route.key : url}::${elements.map((item) => item.selector).sort().join("|")}`;
+    if (signature === autoMapLastSignature) return;
+    const storage = autoMapStorage();
+    if (!storage) return;
+    const siteKey = autoMapModule.siteKeyFor(url);
+    autoMapSaving = true;
+    const finish = (outcome, saved) => {
+      autoMapSaving = false;
+      autoMapLastOutcome = outcome;
+      // Só lembra a tela salva: depois de uma falha, a próxima mudança tenta de novo.
+      if (saved) autoMapLastSignature = signature;
+      renderAutoMapIndicator();
+      if (autoMapPending) {
+        autoMapPending = false;
+        scheduleAutoMapCapture();
+      }
+    };
+    try {
+      storage.get({ [MAPPINGS_STORAGE_KEY]: {} }, (result) => {
+        if (disposed) return;
+        if (chrome.runtime.lastError) {
+          finish({ status: "error", warning: "Não foi possível ler os mapeamentos salvos." }, false);
+          return;
+        }
+        const stored = (result && result[MAPPINGS_STORAGE_KEY]) || {};
+        if (Array.isArray(stored[siteKey])) {
+          // Formato antigo (lista): a migração roda quando a extensão é aberta; não sobrescreve.
+          finish({ status: "legacy", warning: "Abra o FakeData uma vez neste site para atualizar os mapeamentos antigos." }, false);
+          return;
+        }
+        const application = stored[siteKey] && Array.isArray(stored[siteKey].pages) ? stored[siteKey] : { pages: [] };
+        const { pages, outcome } = autoMapModule.applyAutoMapSnapshot(application.pages, elements, { url });
+        if (pages === application.pages) {
+          finish(outcome, true);
+          return;
+        }
+        stored[siteKey] = { ...application, pages };
+        storage.set({ [MAPPINGS_STORAGE_KEY]: stored }, () => {
+          if (disposed) return;
+          if (chrome.runtime.lastError) {
+            finish({ ...outcome, status: "error", warning: "Não foi possível salvar o mapeamento automático (armazenamento cheio?)." }, false);
+            return;
+          }
+          finish(outcome, true);
+        });
+      });
+    } catch (error) {
+      autoMapSaving = false;
+      handleAutoMapError(error);
+    }
+  }
+
+  function autoMapStatusText() {
+    if (autoMapSession && autoMapSession.paused) return "FakeData: mapeamento pausado";
+    const outcome = autoMapLastOutcome;
+    if (outcome && outcome.state && outcome.elementCount) {
+      const elements = `${outcome.elementCount} ${outcome.elementCount === 1 ? "elemento" : "elementos"}`;
+      return `FakeData mapeando · estado ${outcome.state} · ${elements}`;
+    }
+    if (outcome && outcome.warning) return `FakeData: ${outcome.warning}`;
+    return "FakeData mapeando esta tela…";
+  }
+
+  function styleIndicatorPart(element, styles) {
+    Object.entries(styles).forEach(([property, value]) => element.style.setProperty(property, value, "important"));
+  }
+
+  function createIndicatorButton(action, text) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.autoMapAction = action;
+    button.textContent = text;
+    styleIndicatorPart(button, {
+      all: "initial",
+      cursor: "pointer",
+      padding: "3px 8px",
+      "border-radius": "999px",
+      border: "1px solid rgba(255, 255, 255, .45)",
+      background: "transparent",
+      color: "#ffffff",
+      font: "600 12px/1.3 sans-serif"
+    });
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (action === "pause") writeAutoMapSession({ paused: !(autoMapSession && autoMapSession.paused) });
+      else writeAutoMapSession({ active: false, paused: false, finishedAt: Date.now() });
+    });
+    return button;
+  }
+
+  // Indicador discreto no canto inferior esquerdo (o aviso de atalhos fica à direita).
+  // Mesmo cuidado do aviso de atalhos: estilos por CSSOM com !important e conteúdo num
+  // shadow root, para o CSS da página não interferir; texto sempre por textContent.
+  function renderAutoMapIndicator(extraWarning = "") {
+    if (disposed || !autoMapActiveHere()) {
+      removeAutoMapIndicator();
+      return;
+    }
+    let host = document.getElementById(AUTO_MAP_INDICATOR_ID);
+    if (!host) {
+      host = document.createElement("div");
+      host.id = AUTO_MAP_INDICATOR_ID;
+      host.dataset.fakedataControl = "true";
+      host.setAttribute("role", "status");
+      host.setAttribute("aria-live", "polite");
+      styleIndicatorPart(host, {
+        all: "initial",
+        position: "fixed",
+        left: "16px",
+        bottom: "16px",
+        "z-index": "2147483647",
+        display: "flex",
+        "align-items": "center",
+        gap: "8px",
+        "max-width": "calc(100vw - 32px)",
+        padding: "6px 8px 6px 12px",
+        "border-radius": "999px",
+        background: "#1e293b",
+        color: "#ffffff",
+        "box-shadow": "0 4px 14px rgba(15, 23, 42, .35)",
+        font: "12px/1.3 sans-serif"
+      });
+      const root = typeof host.attachShadow === "function" ? host.attachShadow({ mode: "open" }) : host;
+      const dot = document.createElement("span");
+      dot.dataset.autoMapDot = "true";
+      styleIndicatorPart(dot, { width: "8px", height: "8px", "border-radius": "50%", background: "#3fb37f", flex: "none" });
+      const text = document.createElement("span");
+      text.dataset.autoMapText = "true";
+      styleIndicatorPart(text, { "white-space": "nowrap", overflow: "hidden", "text-overflow": "ellipsis" });
+      root.append(dot, text, createIndicatorButton("pause", "Pausar"), createIndicatorButton("finish", "Finalizar"));
+      document.documentElement.appendChild(host);
+    }
+    const root = host.shadowRoot || host;
+    const paused = Boolean(autoMapSession.paused);
+    root.querySelector("[data-auto-map-text]").textContent = autoMapStatusText();
+    root.querySelector("[data-auto-map-dot]").style.setProperty("background", paused ? "#9aa3ae" : "#3fb37f", "important");
+    root.querySelector('[data-auto-map-action="pause"]').textContent = paused ? "Retomar" : "Pausar";
+    const warning = extraWarning || (autoMapLastOutcome && autoMapLastOutcome.warning) || "";
+    const route = autoMapModule.normalizeRoute(window.location.href);
+    host.title = [`Mapeamento automático do FakeData${route ? ` em ${route.path}` : ""}`, warning].filter(Boolean).join("\n");
+  }
+
+  function removeAutoMapIndicator() {
+    const host = document.getElementById(AUTO_MAP_INDICATOR_ID);
+    if (host) host.remove();
+  }
+
+  function autoMapStatus() {
+    const route = autoMapModule ? autoMapModule.normalizeRoute(window.location.href) : null;
+    return {
+      active: autoMapActiveHere(),
+      paused: Boolean(autoMapSession && autoMapSession.paused),
+      path: route ? route.path : "",
+      outcome: autoMapLastOutcome
+    };
+  }
+
+  function onAutoMapStorageChanged(changes, areaName) {
+    if (disposed || areaName !== "local" || !changes || !changes[AUTO_MAP_SESSION_KEY]) return;
+    applyAutoMapSession(changes[AUTO_MAP_SESSION_KEY].newValue);
+  }
+
+  function disposeAutoMap() {
+    stopAutoMapObserver();
+    removeAutoMapIndicator();
+    try {
+      chrome.storage?.onChanged?.removeListener?.(onAutoMapStorageChanged);
+    } catch (_error) {
+      // O runtime anterior pode já ter sido invalidado.
+    }
+  }
+
+  // Carregado à parte: se falhar, o resto do content script continua funcionando.
+  installationProbe.autoMapReady = Promise.all([
+    modulesReady,
+    import(chrome.runtime.getURL("src/scripts/domain/auto-map.js"))
+  ])
+    .then(([, module]) => {
+      if (disposed) return undefined;
+      autoMapModule = module;
+      if (chrome.storage?.onChanged && typeof chrome.storage.onChanged.addListener === "function") {
+        chrome.storage.onChanged.addListener(onAutoMapStorageChanged);
+      }
+      return new Promise((resolveSession) => readAutoMapSession((session) => {
+        applyAutoMapSession(session);
+        resolveSession();
+      }));
     })
     .catch(() => undefined);
 
@@ -881,6 +1213,13 @@
     }
     if (message.action === actions.MARK_SELECTOR_MATCHES) sendResponse(markSelectorMatches(message.selector || ""));
     if (message.action === actions.UNMARK_SELECTOR_MATCHES) sendResponse(unmarkSelectorMatches(message.selector || ""));
+    if (message.action === actions.AUTO_MAP_SYNC) {
+      installationProbe.autoMapReady.then(() => readAutoMapSession((session) => {
+        if (autoMapModule) applyAutoMapSession(session);
+        sendResponse(autoMapStatus());
+      }));
+      return true;
+    }
     if (message.action === actions.CAPTURE_NEXT_CLICK) {
       modulesReady.then(() => selectorEngine.captureNextClick(sendResponse));
       return true;

@@ -118,6 +118,16 @@ Os perfis são agrupados por origem (protocolo, domínio e porta) e identificado
 
 Na mesma URL, alterações relevantes do DOM atualizam a lista e preservam as edições existentes. Ao mudar de rota, query, fragmento ou página, o estado visual é limpo e um novo scan pode ser executado. Os dados salvos não são apagados automaticamente.
 
+### Mapeamento automático
+
+Para não mapear tela por tela, use **⋯ > Mapear automaticamente** com a página do site aberta e navegue normalmente. A cada tela, a extensão salva os campos e os botões visíveis como mapeamentos comuns, que aparecem no select **Mapeamento**, na subaba Campos e em **Editar seletores**.
+
+- Cada caminho da URL tem os seus mapeamentos. IDs no caminho (números, UUID etc.) viram `:id` e a query string é ignorada, então `/clientes/42` e `/clientes/7?aba=2` são o mesmo caminho.
+- Um caminho pode ter vários estados ("estado 1", "estado 2"...): quando a tela muda bastante (por exemplo, a próxima etapa de um formulário), nasce um novo estado; mudanças pequenas entram no estado atual sem duplicar o que já foi salvo.
+- Uma barra na extensão e uma pílula discreta no canto inferior esquerdo da página mostram que o mapeamento está ativo, com **Pausar/Retomar** e **Finalizar**. A captura continua com o popup fechado e vale só para o site em que foi iniciada.
+- **Nada do que é digitado é salvo** (nem senhas): só seletores e metadados. Botões guardam só o seletor e nunca são preenchidos nem clicados.
+- Limites: 100 elementos por estado, 5 estados por caminho e 20 caminhos por site; ao chegar neles, o indicador avisa.
+
 ### Subaba Testar seletor
 
 Na subaba **Testar seletor** (antes chamada Playground):

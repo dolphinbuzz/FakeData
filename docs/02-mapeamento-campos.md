@@ -10,7 +10,7 @@ Sistema de descoberta, inferência e mapeamento de campos de formulário em pág
 - **Revisar campos**: Tipo inferido, seletor CSS, label, status
 - **Ações por campo** (todas com texto): Marcar, Localizar, Capturar, Preencher; etiquetas de estado *Marcado na página* e *Seletor frágil*
 - **Barra fixa no rodapé**: Limpar (limpa também a página), Salvar, Preencher todos
-- **Menu ⋯ (Mais ações)**: Marcar todos, Remapear todos, Desfazer preenchimento, Copiar JSON dos seletores, Opções de preenchimento…
+- **Menu ⋯ (Mais ações)**: Marcar todos, Remapear todos, Desfazer preenchimento, Copiar JSON dos seletores, Opções de preenchimento…, Atalhos de teclado, Mapear automaticamente (ver abaixo)
 
 ### Testar seletor (antes "Playground")
 - **Verificar seletor CSS**: Conta matches em tempo real
@@ -80,7 +80,61 @@ Formato: `rota-contexto-tipo` (ex: `cadastro-email-email`)
 - Debounce 250ms → notifica `PAGE_CONTENT_CHANGED`
 - **Cleanup**: `installNavigationObserver()` retorna função que desconecta observer, remove listeners, restaura `history.pushState`/`replaceState` originais, limpa timer
 
+## Mapeamento automático durante a navegação (ADR 016)
+
+Com a função ativa, o usuário navega normalmente pelo site e a extensão salva sozinha os elementos de cada tela (campos e botões). Cada estado vira um **mapeamento normal** no grupo do site (`fakedata-field-mappings[baseUrl].pages`), que aparece no select Mapeamento, em Campos e em Editar seletores.
+
+- **Iniciar**: menu ⋯ > Mapear automaticamente, com a página do site aberta. Vale só para a **origem** (protocolo + host + porta) da página monitorada naquele momento.
+- **Indicador**: na extensão, uma barra abaixo da barra de ferramentas ("Mapeando *host* automaticamente", com **Pausar/Retomar** e **Finalizar**); na página, uma pílula discreta no canto inferior esquerdo ("FakeData mapeando · estado N · M elementos") com os mesmos botões. Pausar ou finalizar por um lado reflete no outro (via `storage.onChanged`).
+- **Finalizar**: tira o registro do content script e mostra quantos estados e caminhos foram gravados durante a sessão.
+
+### O que é capturado
+- Campos: os mesmos do Escanear (inputs, selects, textareas, selects customizados) visíveis e habilitados.
+- Botões: `button`, `input[type=submit|button|reset]` e `[role=button]` visíveis, inclusive desabilitados (costumam ser habilitados depois do preenchimento). `[role=button]` em elemento não nativo só entra com seletor estável, para cabeçalhos de grade não virarem cadeias `nth-of-type`. Botões ficam com `kind: "button"` e tipo **Botão (só seletor)** (`dataType: "button"`): aparecem na lista, mas **nunca** são preenchidos, limpos, clicados nem recebem botão flutuante (o content script recusa preencher botões).
+- Controles da própria extensão (`[data-fakedata-control]`) são ignorados.
+- **Nada digitado é salvo**: cada elemento passa por uma lista de permissão (`sanitizeAutoMapElement`: seletor, rótulo, tipo inferido, tag, `inputType`, obrigatório, regra/status/sugestão do seletor, `locatorName`). No modo automático, o seletor também não usa o atributo `value` de campos de texto (alguns frameworks espelham o valor digitado nesse atributo) nem `aria-labelledby` com ID gerado; `value` continua valendo em checkbox, radio e botões, onde identifica a opção.
+
+### Caminho normalizado (URL dinâmica)
+`normalizeRoute(url)` em `domain/auto-map.js`:
+- Segmentos que são IDs viram `:id`: número puro, UUID, hexadecimal com 12+ caracteres e dígito (ObjectId), token com 20+ letras e dígitos (ULID etc.). Nomes legíveis (`etapa-2`, `v2`, `Register.html`) ficam.
+- Query string e âncora comum são ignoradas; barra final também.
+- Rota de SPA por hash (`#/...`, `#!/...`) entra no caminho, normalizada do mesmo jeito: `/#/usuarios/:id`.
+- Chave do caminho: `origin + caminho` (ex.: `https://app.com/clientes/:id/editar`).
+
+### Estados no mesmo caminho
+Captura com espera de **800 ms** sem mudanças no DOM (`MutationObserver` em `childList`, `subtree` e nos atributos `style`, `class`, `hidden`, `open`, `aria-hidden`, `aria-expanded`, `disabled`; também `popstate`/`hashchange`). A mesma tela (mesmo caminho + mesmos seletores) não é reprocessada. Para cada captura (`applyAutoMapSnapshot`):
+1. Escolhe o estado do caminho que já tem mais elementos da tela atual.
+2. Nada novo → nada é gravado (voltar a uma tela já vista não cria estado).
+3. **Mudança pequena** → os elementos novos entram nesse estado: menos de **3** elementos novos **ou** **80%** ou mais da tela já conhecida.
+4. Senão → **novo estado** com tudo o que está visível (mapeamento autossuficiente para preencher aquela tela).
+
+### Limites (com aviso no indicador)
+- **100** elementos por estado (os excedentes ficam de fora).
+- **5** estados por caminho (a nova tela não é salva).
+- **20** caminhos com mapeamento automático por site.
+- Falha ao gravar (ex.: cota do `chrome.storage.local`) → aviso no indicador; a próxima mudança tenta de novo.
+
+### Formato salvo (compatível com perfis antigos)
+```json
+{
+  "id": "auto::https://app.com/clientes/:id/editar::2",
+  "name": "Automático /clientes/:id/editar · estado 2",
+  "pageUrl": "https://app.com/clientes/42/editar",
+  "fields": [{ "key": "auto::#cpf", "selector": "#cpf", "label": "CPF", "dataType": "cpf", "kind": "field", "fixed": false, "fixedValue": "" }],
+  "audit": [],
+  "autoMap": { "route": "https://app.com/clientes/:id/editar", "path": "/clientes/:id/editar", "state": 2, "createdAt": 0, "updatedAt": 0 }
+}
+```
+- Perfis sem `autoMap` continuam casando com a página pela URL normalizada; perfis com `autoMap` casam por qualquer URL do mesmo caminho normalizado (`profileMatchesPage`). Não há migração: o campo é opcional e exportar/importar o preserva.
+- Os estados podem ser renomeados, editados e excluídos como qualquer mapeamento. Um novo estado recebe o número seguinte ao maior existente.
+- Se o grupo do site ainda estiver no formato antigo (lista), o content script não grava e pede para abrir o FakeData uma vez no site (a migração roda na abertura).
+
+### Sobrevivência à navegação
+Ao iniciar, a extensão grava a sessão em `chrome.storage.local` (`fakedata-auto-map`: `{ active, paused, origin, startedAt }`) e registra `content.js` com `chrome.scripting.registerContentScripts` (id `fakedata-auto-map`, `matches: ["<protocolo>://<host>/*"]`, `document_idle`, só frame principal, `persistAcrossSessions: false`). A cada carregamento de página da origem, o content script é injetado, lê a sessão e continua, mesmo com o popup fechado. Navegação SPA não recarrega o content script: o `MutationObserver` segue ativo e a nova rota entra pelo caminho normalizado. Ao abrir a extensão com sessão ativa, o registro é refeito (não sobrevive ao reinício do navegador); com sessão finalizada, um registro que tenha sobrado é removido.
+
 ## Arquivos Relacionados
-- `src/scripts/selector-engine.js` - Scan, inferType, selectorFor, captureNextClick, installNavigationObserver (retorna cleanup), normalize, visible, isDynamicId, hasAngularAttributes
+- `src/scripts/selector-engine.js` - Scan, scanAutoMapElements, inferType, selectorFor, captureNextClick, installNavigationObserver (retorna cleanup), normalize, visible, isDynamicId, hasAngularAttributes
 - `src/scripts/content.js` - captureNextClick handler, fieldFromTarget, messageListener, installationProbe, dispose
-- `src/scripts/messages.js` - ACTIONS (SCAN_FIELDS, CAPTURE_NEXT_CLICK, PAGE_CONTENT_CHANGED, etc.)
+- `src/scripts/messages.js` - ACTIONS (SCAN_FIELDS, CAPTURE_NEXT_CLICK, PAGE_CONTENT_CHANGED, AUTO_MAP_SYNC, etc.)
+- `src/scripts/domain/auto-map.js` - Mapeamento automático: normalizeRoute, sanitizeAutoMapElement, applyAutoMapSnapshot, profileMatchesPage, limites
+- `src/scripts/ui/auto-map-controls.js` - Iniciar/pausar/finalizar, sessão e registro do content script

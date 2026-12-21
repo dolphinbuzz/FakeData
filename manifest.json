@@ -25,7 +25,10 @@
       "resources": [
         "src/scripts/selector-engine.js",
         "src/scripts/messages.js",
-        "src/scripts/domain/keyboard-shortcuts.js"
+        "src/scripts/domain/keyboard-shortcuts.js",
+        "src/scripts/domain/auto-map.js",
+        "src/scripts/domain/url-utils.js",
+        "src/scripts/domain/mapping-audit.js"
       ],
       "matches": [
         "<all_urls>"
