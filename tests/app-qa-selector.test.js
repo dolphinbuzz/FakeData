@@ -146,6 +146,8 @@ describe("qa-selector - editor de seletores", () => {
     const list = qa("selector-editor-list-profiles");
     expect(qaAll("selector-editor-item-site", list)).toHaveLength(1);
     expect(qaAll("selector-editor-item-profile", list)).toHaveLength(1);
+    // A lixeira da linha usa o id do mapeamento, como o botão de abrir.
+    expect(qa("selector-editor-button-trash-perfil-cadastro", list).getAttribute("aria-label")).toBe("Excluir mapeamento Cadastro de cliente");
     qa("selector-editor-button-toggle-perfil-cadastro", list).click();
     await nextTick();
 

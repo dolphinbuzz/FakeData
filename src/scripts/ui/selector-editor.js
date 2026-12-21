@@ -182,14 +182,17 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
       <section class="selector-editor-group" qa-selector="selector-editor-item-site">
         <h3 class="selector-editor-site">${escapeHtml(group.baseUrl)}</h3>
         ${group.profiles.map((profile) => {
-          const isOpen = openProfile && openProfile.baseUrl === group.baseUrl && openProfile.id === profile.id;
+          const isOpen = Boolean(openProfile && openProfile.baseUrl === group.baseUrl && openProfile.id === profile.id);
           const count = (profile.fields || []).length;
           return `
             <article class="selector-editor-profile${isOpen ? " is-open" : ""}" data-base-url="${escapeHtml(group.baseUrl)}" data-profile-id="${escapeHtml(profile.id)}" qa-selector="selector-editor-item-profile">
-              <button class="selector-editor-toggle"${qaSelectorAttr("selector-editor-button-toggle", profile.id)} type="button" aria-expanded="${isOpen}">
-                <span class="selector-editor-name">${icon("chevron", "selector-editor-chevron")}${escapeHtml(profile.name || "Sem nome")}</span>
-                <span class="selector-editor-meta">${count} campo(s) · ${escapeHtml(profile.pageUrl || "")}</span>
-              </button>
+              <div class="selector-editor-head">
+                <button class="selector-editor-toggle"${qaSelectorAttr("selector-editor-button-toggle", profile.id)} type="button" aria-expanded="${isOpen}">
+                  <span class="selector-editor-name">${icon("chevron", "selector-editor-chevron")}<span class="selector-editor-name-text" title="${escapeHtml(profile.name || "Sem nome")}">${escapeHtml(profile.name || "Sem nome")}</span></span>
+                  <span class="selector-editor-meta">${count} campo(s) · ${escapeHtml(profile.pageUrl || "")}</span>
+                </button>
+                <button class="selector-editor-trash"${qaSelectorAttr("selector-editor-button-trash", profile.id)} type="button" title="Excluir mapeamento" aria-label="Excluir mapeamento ${escapeHtml(profile.name || "Sem nome")}">${icon("trash")}</button>
+              </div>
               ${isOpen ? fieldsMarkup(profile, group.baseUrl) : ""}
             </article>`;
         }).join("")}
@@ -234,7 +237,13 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     if (button) button.disabled = !isDirty(article);
   }
 
+  function findArticle(baseUrl, id) {
+    return [...list.querySelectorAll(".selector-editor-profile")]
+      .find((item) => item.dataset.baseUrl === baseUrl && item.dataset.profileId === id) || null;
+  }
+
   // Excluir mapeamento apaga o mapeamento inteiro (com confirmação, como o botão Excluir).
+  // Usado pelo rodapé do cartão aberto e pela lixeira de cada linha da lista.
   function remove(article) {
     const { baseUrl, profileId } = article.dataset;
     const profile = findProfile(baseUrl, profileId);
@@ -246,9 +255,25 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     writeProfiles(baseUrl, profiles, () => {
       group.profiles = profiles;
       if (!profiles.length) groups = groups.filter((item) => item !== group);
-      openProfile = null;
-      render();
-      if (groups.length) setStatus(`Mapeamento "${name}" excluído.`);
+      // Só fecha o cartão se for o excluído: outro cartão aberto continua com a edição em andamento.
+      if (openProfile && openProfile.baseUrl === baseUrl && openProfile.id === profileId) openProfile = null;
+      const current = findArticle(baseUrl, profileId);
+      if (current && groups.length) {
+        // Tira só a linha excluída (e o site, se ficou vazio), sem redesenhar os outros cartões.
+        const articles = [...list.querySelectorAll(".selector-editor-profile")];
+        const position = articles.indexOf(current);
+        const neighbour = articles[position + 1] || articles[position - 1];
+        const section = current.closest(".selector-editor-group");
+        current.remove();
+        if (section && !section.querySelector(".selector-editor-profile")) section.remove();
+        setStatus(`Mapeamento "${name}" excluído.`);
+        if (neighbour) neighbour.querySelector(".selector-editor-toggle").focus();
+        else list.focus();
+      } else {
+        render();
+        if (groups.length) setStatus(`Mapeamento "${name}" excluído.`);
+        list.focus();
+      }
       if (onProfilesSaved) onProfilesSaved({ baseUrl, profiles, profileId, deleted: true });
     });
   }
@@ -566,6 +591,7 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
       else if (event.target.closest(".selector-editor-remove-field")) removeSelector(event.target.closest(".selector-editor-field"));
       else if (event.target.closest(".selector-editor-save")) save(article);
       else if (event.target.closest(".selector-editor-discard")) remove(article);
+      else if (event.target.closest(".selector-editor-trash")) remove(article);
       else if (event.target.closest(".selector-editor-copy-json")) copyJson(article);
       else if (event.target.closest(".selector-editor-add-insert")) insertSelector(article);
       else if (event.target.closest(".selector-editor-add-cancel")) setAddFormOpen(article, false);
