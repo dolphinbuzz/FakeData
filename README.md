@@ -34,7 +34,8 @@ O botão **Aparência** (meio círculo, no cabeçalho) abre um menu com:
 - **Tema**: Seguir o sistema (padrão para quem instala), Claro, Escuro, Alto contraste claro, Alto contraste escuro, Sinais (para daltonismo), Carbono, Formulário contínuo e Personalizado. Cada tema tem uma amostra de quatro cores (fundo, texto, ação e marca-texto). Quem já tinha escolhido Claro ou Escuro no antigo botão de sol e lua continua com a escolha.
 - **Seguir o sistema** acompanha o modo claro/escuro do sistema e, quando o sistema pede mais contraste, usa o alto contraste correspondente. O Alto Contraste do Windows (cores forçadas) sempre vence.
 - **Tamanho do texto** (Normal, Grande, Maior), **Mais espaço entre linhas e botões** e **Animações** (seguir o sistema ou reduzir).
-- **Editar tema personalizado**: escolha fundo, texto, ação e marca-texto; o resto é calculado e ajustado para continuar legível. Abaixo de 4,5:1 o editor avisa e oferece **Ajustar**; abaixo de 3:1 **Salvar tema** fica bloqueado. **Restaurar padrão** volta às cores do tema de base. O editor fica no tema de base e só a prévia muda.
+- **Editar tema personalizado**: escolha fundo, texto, ação e marca-texto; o resto é calculado e ajustado para continuar legível. Abaixo de 4,5:1 o editor avisa e oferece **Ajustar**; abaixo de 3:1 **Salvar tema** fica bloqueado. **Restaurar padrão** volta às cores do tema de base. O editor fica no tema de base e só a prévia muda. O tema pode ter um nome.
+- **Compartilhar tema**: **Exportar tema** baixa um `.json` pequeno (`fakedata-tema-<nome>.json`) com o tema que está na tela, para mandar a outra pessoa; um tema pronto sai como personalizado com as cores dele. **Importar tema** lê o arquivo, recusa com mensagem clara o que não for um tema válido (JSON malformado, outra versão do formato, cor inválida, mais de 4 KB) e mostra a prévia antes de aplicar, com as mesmas regras de contraste do personalizado. É separado da exportação de mapeamentos e nada sai da máquina.
 
 Em todos os temas as etiquetas de estado têm ícone e texto (Preenchido, Marcado na página, Seletor frágil). Em Sinais e nos de alto contraste os cartões também mudam de forma: faixa listrada no campo marcado, borda tracejada no seletor frágil e borda dupla no preenchido. A escolha fica em `chrome.storage.local` e vale no popup, no painel lateral, na aba, na página de privacidade e na página testada: a marcação vira um contorno amarelo com anel escuro (4 px no alto contraste) e o botão flutuante usa a cor de ação do tema.
 
@@ -283,6 +284,7 @@ FakeData/
 │   │   │   ├── appearance.js    # aparência salva, migração e Seguir o sistema
 │   │   │   ├── contrast.js      # contraste WCAG
 │   │   │   ├── custom-theme.js  # tema personalizado
+│   │   │   ├── theme-file.js    # arquivo de tema (exportar/importar)
 │   │   │   ├── themes.js        # os sete temas e os pares conferidos
 │   │   │   ├── field-merge.js
 │   │   │   ├── field-value.js
@@ -303,6 +305,7 @@ FakeData/
 │   │       ├── appearance-controller.js
 │   │       ├── appearance-menu.js
 │   │       ├── custom-theme-editor.js
+│   │       ├── theme-transfer.js
 │   │       ├── generator-panel.js
 │   │       ├── navigation-controls.js
 │   │       ├── page-fields-panel.js

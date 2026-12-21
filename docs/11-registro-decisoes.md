@@ -164,8 +164,9 @@ que também traz os ADRs 009 e 010. Os módulos citados aqui são anteriores à 
 - A resolução de "Seguir o sistema" é repetida, resumida, no `theme-boot.js` (não pode importar módulos); um teste confere que concorda com `domain/appearance.js`
 - A marcação passa a mexer também no `box-shadow` inline do campo enquanto ele está marcado
 - O botão de tema da página de privacidade saiu: ela segue a aparência da extensão
-- Sem atalho para trocar de tema (Alt+Shift+T é do Chrome) e sem exportar o tema com os mapeamentos: ficaram para depois
+- Sem atalho para trocar de tema (Alt+Shift+T é do Chrome); exportar o tema ficou para depois (ver revisão abaixo)
 **Alternatives Considered**: Gerar as variáveis só por JavaScript - rejeitado (sem JS não haveria tema e a primeira pintura dependeria de módulo). `zoom` para o tamanho do texto - rejeitado (aumenta também larguras e estoura o painel de 300 px). Ler o tema em `localStorage` no content script - impossível (é o armazenamento do site testado).
+**Revisão (2026-12-21) - exportar e importar tema**: por decisão do usuário, o tema tem exportação **própria**, separada da dos mapeamentos, para as pessoas trocarem temas entre si. Arquivo `{ format: "fakedata-theme", version: 1, name, base, colors: { background, text, accent, mark } }` (`domain/theme-file.js`), no máximo 4 KB. Leva só o tema personalizado (4 cores, nome e o tema de base, que decide as cores de erro e de Preenchido, para a ida e volta ser exata); tamanho do texto, espaçamento e animações ficaram de fora e podem entrar numa versão 2 do formato (quem lê a 1 recusa a 2 com aviso para atualizar). Exportar leva o tema que está na tela: um tema pronto sai como personalizado com as cores dele, em vez de um botão desabilitado. Importar valida tudo e abre o editor do personalizado como prévia (mesmas regras de 4,5:1 e 3:1); nada é aplicado sem "Aplicar tema". O personalizado ganhou `name` (até 40 caracteres, sem controles nem marcas bidi). Sem rede e sem permissão nova.
 ## ADR 015: Mapeamento de endpoints - captura no mundo MAIN com scripts registrados e dados só no storage.session
 **Status**: Accepted
 **Date**: 2026-12-21

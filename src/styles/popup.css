@@ -4102,7 +4102,7 @@ h1 {
   outline-offset: 2px;
 }
 
-:root :is(.action-menu-item, .appearance-option, .appearance-edit, .appearance-check, .appearance-segmented button, .page-field-type-option, .selector-editor-toggle):focus-visible {
+:root :is(.action-menu-item, .appearance-option, .appearance-edit, .appearance-transfer, .appearance-check, .appearance-segmented button, .page-field-type-option, .selector-editor-toggle):focus-visible {
   outline-offset: -2px;
 }
 
@@ -4179,6 +4179,10 @@ h1 {
   .field-chip,
   .custom-color-ratio {
     border: 1px solid CanvasText;
+  }
+
+  .appearance-status-icon {
+    stroke: CanvasText;
   }
 
   .page-field.is-marked {
@@ -4269,6 +4273,8 @@ h1 {
 .appearance-option:focus-visible,
 .appearance-edit:hover,
 .appearance-edit:focus-visible,
+.appearance-transfer:hover,
+.appearance-transfer:focus-visible,
 .appearance-check:hover,
 .appearance-check:focus-visible {
   background: var(--surface);
@@ -4346,6 +4352,7 @@ h1 {
 }
 
 .appearance-edit,
+.appearance-transfer,
 .appearance-check {
   display: flex;
   align-items: center;
@@ -4368,6 +4375,78 @@ h1 {
 
 .appearance-edit .menu-icon {
   color: currentColor;
+}
+
+/* Exportar/Importar tema: ícone alinhado à coluna do rádio dos temas, texto comum. */
+.appearance-transfer {
+  gap: 9px;
+}
+
+/* ----- Aviso de exportar/importar tema (abaixo do cabeçalho) ----- */
+.appearance-status {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  margin: -14px 0 16px;
+  padding: 8px 8px 8px 10px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--success);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.appearance-status[hidden] {
+  display: none;
+}
+
+.appearance-status p {
+  margin: 0;
+  padding-top: 6px;
+  font-size: calc(12px * var(--font-scale));
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.appearance-status-icon {
+  width: 16px;
+  height: 16px;
+  margin-top: 7px;
+  fill: none;
+  stroke: var(--success);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.appearance-status .icon-error,
+.appearance-status.is-error .icon-ok {
+  display: none;
+}
+
+.appearance-status.is-error .icon-error {
+  display: inline;
+}
+
+.appearance-status.is-error {
+  border-color: var(--danger);
+  border-left-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.appearance-status.is-error .appearance-status-icon {
+  stroke: var(--danger);
+}
+
+.appearance-status .icon-button {
+  width: 28px;
+  height: 28px;
+}
+
+.appearance-status .icon-button svg {
+  width: 14px;
+  height: 14px;
 }
 
 .appearance-checkbox {
@@ -4453,6 +4532,21 @@ h1 {
   color: var(--muted);
   font-size: calc(11px * var(--font-scale));
   font-weight: 700;
+}
+
+.custom-theme-name {
+  min-height: 34px;
+  margin-top: -6px;
+  padding: 0 9px;
+  border: 1px solid var(--control-border);
+  border-radius: 7px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font: inherit;
+}
+
+.custom-theme-name + .custom-theme-note {
+  margin-top: -6px;
 }
 
 #custom-theme-base {

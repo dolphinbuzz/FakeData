@@ -1,6 +1,8 @@
 // Editor do tema personalizado (modal): quatro cores, contraste medido ao vivo, aviso com
 // "Ajustar" abaixo de 4,5:1 e "Salvar tema" bloqueado abaixo de 3:1. O diálogo fica no tema
 // de base e só a prévia recebe as cores novas: uma escolha ilegível nunca esconde o editor.
+// Também serve de prévia do tema importado de arquivo (openImport): mesmas regras de
+// contraste, título "Importar tema" e botão "Aplicar tema"; fechar não muda nada.
 import { normalizeHex } from "../domain/contrast.js";
 import {
   CUSTOM_KEYS,
@@ -9,7 +11,8 @@ import {
   analyzeCustom,
   customFromTheme,
   deriveCustomTokens,
-  formatRatio
+  formatRatio,
+  normalizeCustom
 } from "../domain/custom-theme.js";
 import { resolveThemeId } from "../domain/appearance.js";
 import { THEMES } from "../domain/themes.js";
@@ -19,11 +22,20 @@ const FOCUSABLE = "button:not([disabled]), [href], input:not([disabled]), select
 const ACCENT_MIN = 3;
 
 export function initCustomThemeEditor({ refs, controller }) {
-  const { modal, baseSelect, preview, alertBox, alertText, fixButton, saveButton, resetButton, closeButton, returnFocusTo } = refs;
-  if (!modal) return { open() {}, close() {} };
+  const { modal, baseSelect, nameInput, title, hint, preview, alertBox, alertText, fixButton, saveButton, resetButton, closeButton, returnFocusTo } = refs;
+  if (!modal) return { open() {}, openImport() {}, close() {} };
   const dialog = modal.querySelector("[role='dialog']");
   let draft = null;
   let pendingFix = null;
+  // Modo importação: callback chamado depois de aplicar o tema vindo do arquivo.
+  let onImportApplied = null;
+  const editTexts = { title: title.textContent, hint: hint.textContent, save: saveButton.textContent };
+
+  function setMode(texts) {
+    title.textContent = texts.title;
+    hint.textContent = texts.hint;
+    saveButton.textContent = texts.save;
+  }
 
   baseSelect.replaceChildren(...THEMES.map(({ id, name }) => new Option(name, id)));
 
@@ -46,6 +58,7 @@ export function initCustomThemeEditor({ refs, controller }) {
     const { tokens, scheme } = deriveCustomTokens(draft);
     setCustomTokens(preview, tokens, scheme);
 
+    if (syncInputs) nameInput.value = draft.name || "";
     CUSTOM_KEYS.forEach((key) => {
       if (syncInputs) {
         inputsFor(key).forEach((input) => {
@@ -86,24 +99,47 @@ export function initCustomThemeEditor({ refs, controller }) {
     render({ syncInputs: false });
   }
 
+  function show() {
+    modal.hidden = false;
+    render();
+    nameInput.focus();
+  }
+
   function open() {
     const appearance = controller.get();
     const current = resolveThemeId(appearance, controller.getMedia());
     draft = appearance.custom ? { ...appearance.custom } : customFromTheme(current);
-    modal.hidden = false;
-    render();
-    baseSelect.focus();
+    onImportApplied = null;
+    setMode(editTexts);
+    show();
+  }
+
+  // Prévia de um tema já validado (domain/theme-file.js). O nome vem de arquivo de outra
+  // pessoa: entra só por textContent e value, nunca como HTML.
+  function openImport(custom, { onApplied } = {}) {
+    draft = { ...custom };
+    onImportApplied = typeof onApplied === "function" ? onApplied : () => {};
+    setMode({
+      title: "Importar tema",
+      hint: `Confira “${custom.name}” na prévia. Nada muda até você aplicar, e dá para ajustar as cores antes.`,
+      save: "Aplicar tema"
+    });
+    show();
   }
 
   function close() {
     if (modal.hidden) return;
     modal.hidden = true;
+    onImportApplied = null;
+    setMode(editTexts);
     if (returnFocusTo) returnFocusTo.focus();
   }
 
   function save() {
     if (!analyzeCustom(draft).canSave) return;
-    controller.update({ theme: "custom", custom: draft }, (error) => {
+    const custom = normalizeCustom(draft);
+    const applied = onImportApplied;
+    controller.update({ theme: "custom", custom }, (error) => {
       if (error) {
         alertBox.hidden = false;
         alertText.textContent = "Não foi possível salvar o tema. Tente de novo.";
@@ -111,6 +147,7 @@ export function initCustomThemeEditor({ refs, controller }) {
         return;
       }
       close();
+      if (applied) applied(custom);
     });
   }
 
@@ -136,9 +173,12 @@ export function initCustomThemeEditor({ refs, controller }) {
   }
 
   modal.addEventListener("input", onColorInput);
+  nameInput.addEventListener("input", () => {
+    draft = { ...draft, name: nameInput.value };
+  });
   modal.addEventListener("keydown", onModalKeydown);
   baseSelect.addEventListener("change", () => {
-    draft = customFromTheme(baseSelect.value);
+    draft = { ...customFromTheme(baseSelect.value), name: draft.name };
     render();
   });
   fixButton.addEventListener("click", () => {
@@ -151,7 +191,7 @@ export function initCustomThemeEditor({ refs, controller }) {
     if (fixButton.hidden && target) target.focus();
   });
   resetButton.addEventListener("click", () => {
-    draft = customFromTheme(draft.base);
+    draft = { ...customFromTheme(draft.base), name: draft.name };
     render();
   });
   saveButton.addEventListener("click", save);
@@ -159,5 +199,5 @@ export function initCustomThemeEditor({ refs, controller }) {
   const backdrop = modal.querySelector("[data-custom-theme-close]");
   if (backdrop) backdrop.addEventListener("click", close);
 
-  return { open, close };
+  return { open, openImport, close };
 }
