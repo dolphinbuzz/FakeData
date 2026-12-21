@@ -25,6 +25,14 @@ Estrutura hierárquica por Base URL:
 }
 ```
 
+Perfis do mapeamento automático têm também `autoMap: { route, path, state, createdAt, updatedAt }`, id `auto::<route>::<estado>` e campos com `kind` (`"field"` ou `"button"`); botões têm `dataType: "button"`. O campo é opcional: perfis antigos não mudam (ADR 016).
+
+#### `fakedata-auto-map`
+```json
+{ "active": true, "paused": false, "origin": "https://exemplo.com.br", "startedAt": 1797882488441, "finishedAt": 1797882999000 }
+```
+Sessão do mapeamento automático, lida pelo content script de cada página da origem e pela visão aberta (ambos acompanham `storage.onChanged`). Fica em `local`, e não em `session`, porque content scripts não leem `chrome.storage.session` sem mudar o nível de acesso. Ao finalizar, `active` vai a `false` (a chave fica).
+
 #### `fakedata-vehicle-catalog`
 ```json
 [

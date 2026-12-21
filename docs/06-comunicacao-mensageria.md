@@ -3,7 +3,7 @@
 ## Visão Geral
 Protocolo de mensagens entre Popup/Side Panel (extension pages) e Content Scripts (páginas web). Baseado em `chrome.runtime.sendMessage` + `chrome.tabs.sendMessage` com fila de injeção, retry e guarda de re-injeção/dispose (A2).
 
-## ACTIONS (Contrato Imutável — 17 actions)
+## ACTIONS (Contrato Imutável — 20 actions)
 
 ```javascript
 const ACTIONS = Object.freeze({
@@ -31,7 +31,10 @@ const ACTIONS = Object.freeze({
   PAGE_FIELD_FILL_REQUEST: "PAGE_FIELD_FILL_REQUEST", // { key, selector } → { filled }
 
   // Content → visões da extensão (atalho pressionado com o foco na página testada)
-  PAGE_SHORTCUT_PRESSED: "PAGE_SHORTCUT_PRESSED"   // { shortcutAction } → { received, executed }
+  PAGE_SHORTCUT_PRESSED: "PAGE_SHORTCUT_PRESSED",  // { shortcutAction } → { received, executed }
+
+  // Popup → Content (mapeamento automático; também injeta o content script na aba, se faltar)
+  AUTO_MAP_SYNC: "AUTO_MAP_SYNC"                    // {} → { active, paused, path, outcome }
 });
 ```
 
@@ -126,6 +129,15 @@ Detalhes e motivos no ADR 011 (`docs/11-registro-decisoes.md`).
 // Limpa input/textarea/select/custom select/checkbox/radio/contenteditable
 // e dispara os eventos nativos correspondentes. Falhas são isoladas por seletor.
 ```
+
+### AUTO_MAP_SYNC
+```typescript
+// Popup → Content, ao iniciar o mapeamento automático (sendToPage injeta o content script se preciso)
+{}
+// Content relê a sessão (chrome.storage.local "fakedata-auto-map"), aplica e responde:
+{ active: boolean, paused: boolean, path: string /* caminho normalizado */, outcome: object | null /* última captura */ }
+```
+Pausar, retomar e finalizar não usam mensagem: a visão e o indicador da página gravam a sessão em `chrome.storage.local` e todos os contextos reagem por `chrome.storage.onChanged`. A captura grava direto em `fakedata-field-mappings` pelo content script (a visão pode estar fechada). Detalhes no ADR 016.
 
 ### PAGE_CONTENT_CHANGED
 ```typescript

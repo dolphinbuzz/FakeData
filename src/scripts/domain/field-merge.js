@@ -1,3 +1,5 @@
+import { isSelectorOnlyField } from "./field-value.js";
+
 // Atenção: `remapping` pode chegar como objeto truthy (ver achado A1). Não converter nem "corrigir".
 export function mergeScannedFields({ scanned, saved, previous, remapping, preserveCurrent }) {
   let merged = scanned.map((field) => {
@@ -12,6 +14,11 @@ export function mergeScannedFields({ scanned, saved, previous, remapping, preser
       fixedValue: mapping && mapping.fixedValue != null ? mapping.fixedValue : ""
     };
   });
+  // O escaneamento só lê campos: os botões do perfil salvo continuam na lista.
+  const scannedSelectors = new Set(merged.map((field) => field.selector));
+  merged = merged.concat(saved.filter((field) =>
+    isSelectorOnlyField(field) && field.selector && !scannedSelectors.has(field.selector)
+  ).map((field) => ({ ...field, fixed: false, fixedValue: "" })));
   if (preserveCurrent) {
     const scannedKeys = new Set(merged.map((field) => field.key));
     merged = merged.concat(previous.filter((field) => !scannedKeys.has(field.key)));

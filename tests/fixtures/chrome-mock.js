@@ -55,7 +55,8 @@ export function createChromeMock(overrides = {}) {
   let appMessageListener = null;
   // chrome.storage.session (mapeamento de endpoints) e ouvintes de storage.onChanged.
   const sessionData = {};
-  const registeredScripts = [];
+  // Content scripts registrados com chrome.scripting.registerContentScripts (por id).
+  const registeredScripts = new Map();
   let sessionAccessLevel = "TRUSTED_CONTEXTS";
 
   function notifyStorageChange(changes, areaName) {
@@ -69,6 +70,17 @@ export function createChromeMock(overrides = {}) {
     "fakedata-vehicle-catalog": vehicleCatalog,
     "fakedata-floating-controls": true,
   };
+
+  function respondAsync(callback, errorMessage) {
+    Promise.resolve().then(() => {
+      if (errorMessage) chrome.runtime.lastError = { message: errorMessage };
+      try {
+        if (typeof callback === "function") callback();
+      } finally {
+        chrome.runtime.lastError = null;
+      }
+    });
+  }
 
   const chrome = {
     runtime: {
@@ -128,8 +140,13 @@ export function createChromeMock(overrides = {}) {
           if (typeof callback === "function") callback(result);
         }),
         set: vi.fn((items, callback = () => {}) => {
+          const changes = {};
+          Object.keys(items).forEach((key) => {
+            changes[key] = { oldValue: clone(storageData[key] ?? null), newValue: clone(items[key]) };
+          });
           Object.assign(storageData, clone(items));
           callback();
+          notifyStorageChange(clone(changes), "local");
         }),
       },
       session: {
@@ -173,27 +190,6 @@ export function createChromeMock(overrides = {}) {
       close: vi.fn(() => Promise.resolve()),
     },
     scripting: {
-      registerContentScripts: vi.fn((scripts, callback = () => {}) => {
-        const duplicated = scripts.find((script) => registeredScripts.some((item) => item.id === script.id));
-        if (duplicated) {
-          chrome.runtime.lastError = { message: `Duplicate script ID '${duplicated.id}'` };
-          callback();
-          chrome.runtime.lastError = null;
-          return;
-        }
-        registeredScripts.push(...clone(scripts));
-        callback();
-      }),
-      unregisterContentScripts: vi.fn((filter, callback = () => {}) => {
-        const ids = (filter && filter.ids) || registeredScripts.map((script) => script.id);
-        const missing = ids.find((id) => !registeredScripts.some((script) => script.id === id));
-        for (let index = registeredScripts.length - 1; index >= 0; index -= 1) {
-          if (ids.includes(registeredScripts[index].id)) registeredScripts.splice(index, 1);
-        }
-        if (missing) chrome.runtime.lastError = { message: `Nonexistent script ID '${missing}'` };
-        callback();
-        chrome.runtime.lastError = null;
-      }),
       executeScript: vi.fn((details, callback) => {
         if (scriptingExecuteScript && typeof callback === "function") callback();
         else if (!scriptingExecuteScript && typeof callback === "function") {
@@ -201,6 +197,18 @@ export function createChromeMock(overrides = {}) {
           callback();
           chrome.runtime.lastError = null;
         }
+      }),
+      // Como no Chrome, o callback é assíncrono e o lastError vale só dentro dele.
+      registerContentScripts: vi.fn((scripts, callback) => {
+        const duplicate = scripts.find((script) => registeredScripts.has(script.id));
+        if (!duplicate) scripts.forEach((script) => registeredScripts.set(script.id, clone(script)));
+        respondAsync(callback, duplicate ? `Duplicate script ID '${duplicate.id}'` : null);
+      }),
+      unregisterContentScripts: vi.fn((filter, callback) => {
+        const ids = filter && filter.ids ? filter.ids : [...registeredScripts.keys()];
+        const missing = ids.find((id) => !registeredScripts.has(id));
+        if (!missing) ids.forEach((id) => registeredScripts.delete(id));
+        respondAsync(callback, missing ? `Nonexistent script ID '${missing}'` : null);
       }),
     },
   };
@@ -214,7 +222,8 @@ export function createChromeMock(overrides = {}) {
     getSessionData: () => clone(sessionData),
     setSessionData: (data) => { Object.assign(sessionData, clone(data)); },
     getSessionAccessLevel: () => sessionAccessLevel,
-    getRegisteredScripts: () => clone(registeredScripts),
+    getRegisteredScripts: () => clone([...registeredScripts.values()]),
+    registerScript: (script) => registeredScripts.set(script.id, clone(script)),
     notifyStorageChange,
     setStorageData: (data) => { Object.assign(storageData, data); },
     // Simula uma gravação feita em outra visão da extensão (popup, painel lateral ou aba).

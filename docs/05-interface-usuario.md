@@ -68,10 +68,13 @@ chrome.windows.getCurrent((win) => {
 - **Menus ⋯**: `ui/action-menu.js` (`initActionMenu`); abre pelo botão, fecha com Escape (foco volta ao botão), clique fora ou ao escolher um item; setas navegam
 - **Opções de preenchimento** (`#fill-options-panel`): intervalo entre campos e botões flutuantes; aberto pelo item do menu Mais
 - **Atalhos de teclado** (`#shortcuts-modal`): modal próprio aberto pelo item do menu Mais (veja a seção Atalhos de Teclado)
+- **Mapear automaticamente** (`#auto-map-start-button`, último item do menu Mais; `ui/auto-map-controls.js`): inicia o mapeamento automático na origem da página monitorada (regras em `docs/02-mapeamento-campos.md` e ADR 016). Fica desativado enquanto a sessão está ativa. Disponível também no popup: a captura continua com o popup fechado
+- **Barra do mapeamento automático** (`#auto-map-bar`, logo abaixo da barra da lista, escondida sem sessão ativa): ponto verde, texto `#auto-map-text` ("Mapeando *host* automaticamente" / "Mapeamento automático pausado em *host*", com reticências se não couber) e os botões **Pausar/Retomar** (`aria-pressed`) e **Finalizar**. Pausada, a barra fica neutra (`.is-paused`: borda `--border`, fundo `--surface-soft`, ponto `--muted`); ativa, usa `--accent`/`--accent-soft`/`--success`. Só tokens existentes; cabe em uma linha de 300 px a 800 px. O resumo ao finalizar e os avisos vão para `#page-fields-status`
+- **Indicador na página**: pílula no canto inferior esquerdo da página testada (`#fakedata-auto-map-indicator`, `data-fakedata-control`, shadow root, estilos por CSSOM com `!important`, texto por `textContent`), com Pausar/Retomar e Finalizar. Mostra o estado e a quantidade de elementos do estado atual, ou o aviso de limite/erro no texto e no `title`
 - **Barra fixa** (`.mapping-action-bar`, `position: sticky; bottom: 0`): Limpar, Salvar e Preencher todos; a lista rola por baixo
 - **URL monitorada**: Dropdown com uma opção por guia HTTP(S), mostrando a URL completa e selecionando pela identidade da guia (`tabId`)
 - **Escanear**: `SCAN_FIELDS` → lista campos com tipo inferido, mesclando com o mapeamento salvo (não remapeia; o remapeamento tem botão próprio)
-- **Linha de campo**: Label (editável), seletor pesquisável com 34 opções em ordem alfabética (33 tipos + auto), Seletor (editável), Fixed checkbox + value, Ações
+- **Linha de campo**: Label (editável), seletor pesquisável com os tipos de `MAPPING_TYPES` em ordem alfabética (inclui auto e **Botão (só seletor)**, usado pelos botões do mapeamento automático, que não são preenchidos), Seletor (editável), Fixed checkbox + value, Ações
 - Ao abrir o seletor de tipo, a busca aparece dentro da lista e filtra por rótulo ou chave, ignorando caixa e acentos; o tipo atual muda somente após escolher uma opção
 - Todos os campos da aba Gerar dados têm um tipo correspondente no mapeamento, incluindo Cor, Inscrição Estadual, Data de abertura e Segmento
 - **Ações por linha** (com texto, sem botões só de ícone): Preencher ao lado do valor; Marcar/Desmarcar, Localizar e Capturar na última linha
@@ -110,7 +113,7 @@ chrome.windows.getCurrent((win) => {
 - Abaixo de 440 px as quatro subabas quebram em duas linhas
 
 ## Perfis (Dropdown)
-- Agrupados por `pageUrl` normalizada (host e caminho; query string e fragmento são ignorados)
+- Agrupados por `pageUrl` normalizada (host e caminho; query string e fragmento são ignorados). Perfis do mapeamento automático (com `autoMap`) casam por qualquer URL do mesmo caminho normalizado (IDs viram `:id`), então os vários estados de um caminho aparecem juntos; com a sessão ativa, o dropdown é atualizado quando a página grava um estado
 - Seleção automática se apenas 1 perfil na URL
 - Ações (menu ⋯ do mapeamento): Renomear (modal), Exportar, Importar, Excluir (confirmação)
 

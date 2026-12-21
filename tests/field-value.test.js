@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { resolveFieldType, resolveFieldValue } from "../src/scripts/domain/field-value.js";
+import { isSelectorOnlyField, resolveFieldType, resolveFieldValue } from "../src/scripts/domain/field-value.js";
 
 describe("field-value", () => {
   describe("resolveFieldType", () => {
@@ -53,6 +53,15 @@ describe("field-value", () => {
       }, generate);
 
       expect(value).toBe("valor-cnpj");
+    });
+  });
+  describe("isSelectorOnlyField", () => {
+    it("botões (kind ou tipo button) guardam só o seletor; campos comuns, não", () => {
+      expect(isSelectorOnlyField({ kind: "button", dataType: "text" })).toBe(true);
+      expect(isSelectorOnlyField({ dataType: "button" })).toBe(true);
+      expect(isSelectorOnlyField({ dataType: "auto", inferredType: "button" })).toBe(true);
+      expect(isSelectorOnlyField({ dataType: "cpf", kind: "field" })).toBe(false);
+      expect(isSelectorOnlyField(null)).toBe(false);
     });
   });
 });

@@ -18,5 +18,7 @@ export const ACTIONS = Object.freeze({
   UNDO_FILL: "UNDO_FILL",
   PAGE_FIELD_FILL_REQUEST: "PAGE_FIELD_FILL_REQUEST",
   // Content script → extensão: atalho do FakeData pressionado com o foco na página testada.
-  PAGE_SHORTCUT_PRESSED: "PAGE_SHORTCUT_PRESSED"
+  PAGE_SHORTCUT_PRESSED: "PAGE_SHORTCUT_PRESSED",
+  // Extensão → content script: relê a sessão do mapeamento automático e devolve o estado na página.
+  AUTO_MAP_SYNC: "AUTO_MAP_SYNC"
 });

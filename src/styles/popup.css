@@ -1822,6 +1822,54 @@ footer {
   border-color: var(--accent);
 }
 
+/* Barra do mapeamento automático: aparece só com a sessão ativa. */
+.auto-map-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 6px 8px 6px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.auto-map-bar[hidden] {
+  display: none;
+}
+
+.auto-map-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+.auto-map-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.auto-map-bar .toolbar-button {
+  flex: none;
+  min-height: 28px;
+}
+
+.auto-map-bar.is-paused {
+  border-color: var(--border);
+  background: var(--surface-soft);
+}
+
+.auto-map-bar.is-paused .auto-map-dot {
+  background: var(--muted);
+}
+
 .fill-options-panel {
   display: grid;
   gap: 4px;

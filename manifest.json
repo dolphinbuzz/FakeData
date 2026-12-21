@@ -30,7 +30,10 @@
         "src/scripts/domain/appearance.js",
         "src/scripts/domain/custom-theme.js",
         "src/scripts/domain/themes.js",
-        "src/scripts/domain/contrast.js"
+        "src/scripts/domain/contrast.js",
+        "src/scripts/domain/auto-map.js",
+        "src/scripts/domain/url-utils.js",
+        "src/scripts/domain/mapping-audit.js"
       ],
       "matches": [
         "<all_urls>"

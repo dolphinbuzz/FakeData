@@ -4,6 +4,10 @@ const FIELD_SELECTOR = "input, select, textarea";
 const CUSTOM_FIELD_SELECTOR = "multi-select, [role='combobox'], .ui-autocomplete-multiselect";
 const SELECT2_OPTION_SELECTOR = "li.select2-results__option, li[list-select], [role='option'], .ui-menu-item";
 const IGNORED_TYPES = new Set(["hidden", "submit", "button", "reset", "image", "file"]);
+// Botões capturados pelo mapeamento automático (só seletor e rótulo; nunca são clicados).
+const BUTTON_SELECTOR = "button, input[type='submit'], input[type='button'], input[type='reset'], [role='button']";
+// Tipos em que o atributo value identifica a opção (ou é o rótulo do botão), não um texto digitado.
+const VALUE_CHOICE_TYPES = new Set(["checkbox", "radio", "submit", "button", "reset", "image"]);
 let lastPageSignature = "";
 let pageChangeTimer = null;
 let pendingDomChange = false;
@@ -278,10 +282,19 @@ function staticText(element) {
   return text;
 }
 
-function selectorFor(element) {
+// `allowTypedValue: false` (mapeamento automático) impede seletores com o atributo value em
+// campos de texto: alguns frameworks (ex.: React) espelham o valor digitado nesse atributo.
+function selectorFor(element, options = {}) {
   const tag = element.tagName.toLowerCase();
   const attributeValue = element.getAttribute("value");
-  const supportsValueSelector = ["INPUT", "SELECT", "TEXTAREA"].includes(element.tagName);
+  const supportsValueSelector = ["INPUT", "SELECT", "TEXTAREA"].includes(element.tagName) &&
+    (options.allowTypedValue !== false || VALUE_CHOICE_TYPES.has(String(element.type || "").toLowerCase()));
+  // `allowDynamicReferences: false` (mapeamento automático) ignora aria-labelledby com ID gerado:
+  // o seletor mudaria a cada carregamento e o mesmo elemento entraria de novo no estado.
+  const rawLabelledBy = element.getAttribute("aria-labelledby");
+  const labelledBy = rawLabelledBy && (options.allowDynamicReferences !== false || !isDynamicId(rawLabelledBy))
+    ? rawLabelledBy
+    : null;
 
   // Atributos de teste explícitos (data-cy, data-test, data-testid) - máxima prioridade
   // São adicionados intencionalmente por desenvolvedores para serem únicos e estáveis.
@@ -319,7 +332,7 @@ function selectorFor(element) {
     ["placeholder + name", element.getAttribute("placeholder") && element.getAttribute("name"), () => `${tag}[placeholder="${escapeAttribute(element.getAttribute("placeholder"))}"][name="${escapeAttribute(element.getAttribute("name"))}"]`, 1],
     ["name + type", element.getAttribute("name") && element.getAttribute("type"), () => `${tag}[name="${escapeAttribute(element.getAttribute("name"))}"][type="${escapeAttribute(element.getAttribute("type"))}"]`, 2],
     ["role + aria-label", element.getAttribute("role") && element.getAttribute("aria-label"), () => `${tag}[role="${escapeAttribute(element.getAttribute("role"))}"][aria-label="${escapeAttribute(element.getAttribute("aria-label"))}"]`, 2],
-    ["aria-labelledby + role", element.getAttribute("aria-labelledby") && element.getAttribute("role"), () => `${tag}[aria-labelledby="${escapeAttribute(element.getAttribute("aria-labelledby"))}"][role="${escapeAttribute(element.getAttribute("role"))}"]`, 2]
+    ["aria-labelledby + role", labelledBy && element.getAttribute("role"), () => `${tag}[aria-labelledby="${escapeAttribute(element.getAttribute("aria-labelledby"))}"][role="${escapeAttribute(element.getAttribute("role"))}"]`, 2]
   ];
   for (const [rule, value, create, priority] of combinations) {
     if (value && uniqueCandidate(element, create())) return { selector: create(), rule, priority, status: "stable" };
@@ -329,7 +342,7 @@ function selectorFor(element) {
     ["id", element.id, (value) => `#${escapeCssIdentifier(value)}`, 1, (v) => !isDynamicId(v)],
     ["role", element.getAttribute("role"), (value) => `${tag}[role="${escapeAttribute(value)}"]`, 2],
     ["aria-label", element.getAttribute("aria-label"), (value) => `${tag}[aria-label="${escapeAttribute(value)}"]`, 2],
-    ["aria-labelledby", element.getAttribute("aria-labelledby"), (value) => `${tag}[aria-labelledby="${escapeAttribute(value)}"]`, 2],
+    ["aria-labelledby", labelledBy, (value) => `${tag}[aria-labelledby="${escapeAttribute(value)}"]`, 2],
     ["value", supportsValueSelector && attributeValue, (value) => `${tag}[value="${escapeAttribute(value)}"]`, 3],
     ["value parcial", supportsValueSelector && attributeValue, (value) => `${tag}[value*="${escapeAttribute(value)}"]`, 3],
     ["name", element.getAttribute("name"), (value) => `${tag}[name="${escapeAttribute(value)}"]`, 3, (v) => !isDynamicId(v)],
@@ -431,8 +444,8 @@ function isRequiredField(element, labelText) {
   return /\*/.test(rotulo);
 }
 
-function describe(element, index) {
-  const locator = selectorFor(element);
+function describe(element, index, options = {}) {
+  const locator = selectorFor(element, options);
   const labelText = labelsFor(element).replace(/\s+/g, " ").trim();
   const label = labelText ||
     element.getAttribute("name") || element.getAttribute("placeholder") || `${element.tagName.toLowerCase()} ${index + 1}`;
@@ -461,6 +474,10 @@ function locatorName(element, label) {
 }
 
 function scan() {
+  return collectFields((element, index) => describe(element, index));
+}
+
+function collectFields(describeField) {
   const nativeFields = Array.from(document.querySelectorAll(FIELD_SELECTOR));
   const customFields = Array.from(document.querySelectorAll(CUSTOM_FIELD_SELECTOR))
     .filter((element) => !element.closest("multi-select") || element.tagName.toLowerCase() === "multi-select");
@@ -469,7 +486,7 @@ function scan() {
       return !IGNORED_TYPES.has(String(element.type || "").toLowerCase()) &&
         visible(element) && !element.disabled && fields.indexOf(element) === index;
     })
-    .map(describe);
+    .map((element, index) => describeField(element, index));
   const selectors = new Map();
   elements.forEach((item) => {
     if (!item.selector) return;
@@ -483,6 +500,52 @@ function scan() {
       selectorSuggestion: "Adicionar data-cy único ao elemento para eliminar a colisão."
     }
     : item);
+}
+
+function insideExtensionControl(element) {
+  return Boolean(element.closest("[data-fakedata-control]"));
+}
+
+function buttonLabel(element) {
+  const text = (element.textContent || "").replace(/\s+/g, " ").trim();
+  const label = element.getAttribute("aria-label") || text || element.getAttribute("value") ||
+    element.getAttribute("title") || element.tagName.toLowerCase();
+  return label.trim().slice(0, 120);
+}
+
+function withoutValue(item) {
+  const { value: _value, ...rest } = item;
+  return rest;
+}
+
+// Mapeamento automático: campos (como no scan) e botões visíveis, sem o valor digitado.
+// Botões desabilitados entram: costumam ser habilitados depois que o formulário é preenchido.
+function scanAutoMapElements() {
+  const options = { allowTypedValue: false, allowDynamicReferences: false };
+  const fieldElements = [];
+  const fields = collectFields((element, index) => {
+    fieldElements.push(element);
+    return describe(element, index, options);
+  })
+    .filter((item, index) => !insideExtensionControl(fieldElements[index]))
+    .map((item) => ({ ...withoutValue(item), kind: "field" }));
+  const buttons = Array.from(document.querySelectorAll(BUTTON_SELECTOR))
+    .filter((element, index, list) => list.indexOf(element) === index && !fieldElements.includes(element) &&
+      !insideExtensionControl(element) && visible(element))
+    .map((element, index) => ({
+      element,
+      item: {
+        ...withoutValue(describe(element, fields.length + index, options)),
+        label: buttonLabel(element),
+        inferredType: "button",
+        kind: "button"
+      }
+    }))
+    // role="button" em elemento não nativo (ex.: cabeçalho de grade) só entra com seletor
+    // estável: sem isso viraria uma cadeia nth-of-type que quebra com qualquer mudança.
+    .filter(({ element, item }) => ["BUTTON", "INPUT"].includes(element.tagName) || item.selectorStatus === "stable")
+    .map(({ item }) => item);
+  return fields.concat(buttons);
 }
 
 function currentPageUrl() {
@@ -591,6 +654,7 @@ export {
   pageSignature,
   notifyPageChanged,
   scan,
+  scanAutoMapElements,
   SELECT2_OPTION_SELECTOR,
   selectorFor,
   visible,

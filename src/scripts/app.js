@@ -19,6 +19,7 @@ import { downloadFile } from "./ui/download.js";
 import { createAppearanceController } from "./ui/appearance-controller.js";
 import { initAppearanceMenu } from "./ui/appearance-menu.js";
 import { initCustomThemeEditor } from "./ui/custom-theme-editor.js";
+import { initAutoMapControls } from "./ui/auto-map-controls.js";
 
 import { state } from "./state/app-store.js";
 
@@ -291,6 +292,25 @@ pageFieldsPanel = initPageFieldsPanel({
   generateAllFieldValues: generatorPanel.generateAllFieldValues
 });
 
+// Mapeamento automático durante a navegação (item do menu Mais ações + barra de estado).
+const autoMapControls = initAutoMapControls({
+  refs: {
+    startButton: document.querySelector("#auto-map-start-button"),
+    bar: document.querySelector("#auto-map-bar"),
+    text: document.querySelector("#auto-map-text"),
+    pauseButton: document.querySelector("#auto-map-pause-button"),
+    finishButton: document.querySelector("#auto-map-finish-button"),
+    status: pageFieldsStatus
+  },
+  getSelectedTab,
+  sendToPage,
+  // Estados gravados pela página entram no select de mapeamentos da página monitorada.
+  refreshSavedProfiles: () => {
+    if (!state.activeBaseUrl) return;
+    profileControls.readProfiles(state.activeBaseUrl, profileControls.updateSavedProfiles);
+  }
+});
+
 // Menus ⋯ (opções do mapeamento e mais ações) e o painel de opções de preenchimento.
 initActionMenu(document.querySelector("#mapping-options-button"), document.querySelector("#mapping-options-menu"));
 initActionMenu(document.querySelector("#more-actions-button"), document.querySelector("#more-actions-menu"));
@@ -335,6 +355,7 @@ appearanceController.load();
 vehicleCatalogPanel.load();
 shortcutsModal.load();
 endpointMappingPanel.load();
+autoMapControls.load();
 migrateLegacyProfiles(() => {
   loadFloatingControlsPreference(() => {
     navigationControls.detectPopupMode((isPopup) => {
