@@ -5,6 +5,7 @@
 // persistir entre sessões, para serem reinjetados a cada navegação na origem mapeada mesmo
 // com a extensão fechada. Não exige permissões além de "scripting", "storage" e <all_urls>.
 import { ENDPOINT_COUNT_KEY, ENDPOINT_REQUEST_PREFIX, ENDPOINT_SCRIPT_IDS, ENDPOINT_SESSION_KEY } from "../domain/endpoint-capture.js";
+import { ENDPOINT_EDIT_PREFIX } from "../domain/endpoint-edit.js";
 
 const RECORDER_FILE = "src/scripts/endpoint-recorder.js";
 const COLLECTOR_FILE = "src/scripts/endpoint-collector.js";
@@ -50,15 +51,21 @@ function unregisterScripts() {
   return call(chrome.scripting, "unregisterContentScripts", { ids: Object.values(ENDPOINT_SCRIPT_IDS) });
 }
 
+// Chaves do mapeamento no storage.session: sessão, contador, requisições e edições de cURL.
+function isMappingKey(key) {
+  return key === ENDPOINT_SESSION_KEY || key === ENDPOINT_COUNT_KEY || key.startsWith(ENDPOINT_REQUEST_PREFIX) || key.startsWith(ENDPOINT_EDIT_PREFIX);
+}
+
 /**
- * Lê a sessão de mapeamento e as requisições capturadas, em ordem de captura. total é quantas
- * requisições os coletores já gravaram na sessão (para o teto MAX_TOTAL_REQUESTS).
- * @param {(data: {session: object|null, requests: object[], total: number}, error: Error|null) => void} callback
+ * Lê a sessão de mapeamento, as requisições capturadas (em ordem de captura) e as edições de
+ * cURL por grupo. total é quantas requisições os coletores já gravaram na sessão (para o teto
+ * MAX_TOTAL_REQUESTS).
+ * @param {(data: {session: object|null, requests: object[], total: number, edits: Record<string, object>}, error: Error|null) => void} callback
  */
 export function readEndpointMapping(callback) {
   call(sessionArea(), "get", null).then(({ error, result }) => {
     if (error) {
-      callback({ session: null, requests: [], total: 0 }, error);
+      callback({ session: null, requests: [], total: 0, edits: {} }, error);
       return;
     }
     const items = result || {};
@@ -68,7 +75,11 @@ export function readEndpointMapping(callback) {
       .filter((item) => item && typeof item === "object")
       .sort((a, b) => (a.capturedAt || 0) - (b.capturedAt || 0));
     const total = Number(items[ENDPOINT_COUNT_KEY]) || 0;
-    callback({ session: items[ENDPOINT_SESSION_KEY] || null, requests, total }, null);
+    const edits = {};
+    Object.keys(items).filter((key) => key.startsWith(ENDPOINT_EDIT_PREFIX)).forEach((key) => {
+      if (items[key] && typeof items[key] === "object") edits[key.slice(ENDPOINT_EDIT_PREFIX.length)] = items[key];
+    });
+    callback({ session: items[ENDPOINT_SESSION_KEY] || null, requests, total, edits }, null);
   });
 }
 
@@ -128,11 +139,11 @@ export function startEndpointMapping(tab, callback) {
   });
 }
 
-/** Para a captura e apaga tudo: sessão e requisições. */
+/** Para a captura e apaga tudo: sessão, requisições e edições de cURL. */
 export function clearEndpointMapping(callback) {
   stop().then(async () => {
     const { result } = await call(sessionArea(), "get", null);
-    const keys = Object.keys(result || {}).filter((key) => key === ENDPOINT_SESSION_KEY || key === ENDPOINT_COUNT_KEY || key.startsWith(ENDPOINT_REQUEST_PREFIX));
+    const keys = Object.keys(result || {}).filter(isMappingKey);
     const { error } = keys.length ? await call(sessionArea(), "remove", keys) : { error: null };
     callback(error || null);
   });
@@ -146,6 +157,31 @@ export function removeEndpointRequests(ids, callback) {
     return;
   }
   call(sessionArea(), "remove", keys).then(({ error }) => callback(error || null));
+}
+
+/**
+ * Remove um endpoint da lista: as requisições do grupo (ids) e a edição de cURL dele.
+ * @param {string[]} ids
+ * @param {string} groupKey chave do grupo (group.key)
+ */
+export function removeEndpointGroup(ids, groupKey, callback) {
+  const keys = [...(ids || []).map((id) => `${ENDPOINT_REQUEST_PREFIX}${id}`), `${ENDPOINT_EDIT_PREFIX}${groupKey}`];
+  call(sessionArea(), "remove", keys).then(({ error }) => callback(error || null));
+}
+
+/**
+ * Grava a edição do cURL de um grupo, como a captura: só no storage.session (em memória),
+ * já com as credenciais mascaradas.
+ * @param {string} groupKey
+ * @param {{request: object, editedAt: number}} edit
+ */
+export function saveEndpointEdit(groupKey, edit, callback) {
+  call(sessionArea(), "set", { [`${ENDPOINT_EDIT_PREFIX}${groupKey}`]: edit }).then(({ error }) => callback(error || null));
+}
+
+/** Apaga a edição do cURL de um grupo (volta à requisição capturada). */
+export function removeEndpointEdit(groupKey, callback) {
+  call(sessionArea(), "remove", [`${ENDPOINT_EDIT_PREFIX}${groupKey}`]).then(({ error }) => callback(error || null));
 }
 
 /** Confere se a aba ainda existe (para avisar quando a aba mapeada foi fechada). */

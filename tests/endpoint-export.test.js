@@ -2,6 +2,7 @@ import { crc32 } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { readZip } from "./helpers/zip-reader.js";
 import { groupRequests, sanitizeCapturedRequest } from "../src/scripts/domain/endpoint-capture.js";
+import { applyEndpointEdits, buildEditedRequest } from "../src/scripts/domain/endpoint-edit.js";
 import {
   POSTMAN_SCHEMA_URL,
   buildBrunoFiles,
@@ -470,5 +471,101 @@ describe("createZip", () => {
     });
     expect(new TextDecoder().decode(entries[1].data)).toBe("meta {\n  name: ação\n}\n");
     expect(localOffsets[0]).toBe(0);
+  });
+});
+
+describe("exportação com cURL editado", () => {
+  const usersKey = groups.find((group) => group.pathTemplate === "/api/users/:userId").key;
+  const loginKey = groups.find((group) => group.pathTemplate === "/api/auth/login").key;
+  const usersEdit = buildEditedRequest([
+    "curl --globoff -X PUT 'https://app.example.test/api/users/{{clienteId}}?page=2&token={{token}}'",
+    "-H 'Authorization: Bearer {{meuToken}}'",
+    "-H 'X-Tenant: {{tenantId}}'",
+    "-H 'Content-Type: application/json'",
+    `--data-raw '{"nome":"Editado","senha":"digitada-real"}'`
+  ].join(" "), groups[0].sample).request;
+  const loginEdit = buildEditedRequest(
+    `curl -X POST 'https://app.example.test/api/auth/login' -H 'Content-Type: application/json' --data-raw '{"email":"editado@teste.com","password":"{{password}}"}'`,
+    groups[0].sample
+  ).request;
+  const edits = { [usersKey]: { request: usersEdit }, [loginKey]: { request: loginEdit } };
+  const editedGroups = applyEndpointEdits(groups, edits);
+
+  it("Postman usa a versão editada (método, URL, headers e corpo)", () => {
+    const collection = buildPostmanCollection(editedGroups, options);
+    const users = findItem(collection.item, "PUT /api/users/{{clienteId}}");
+    expect(users.request.method).toBe("PUT");
+    expect(users.request.url.raw).toBe("{{baseUrl}}/api/users/{{clienteId}}?page=2&token={{token}}");
+    expect(users.request.header).toEqual([
+      { key: "Authorization", value: "Bearer {{meuToken}}", type: "text" },
+      { key: "X-Tenant", value: "{{tenantId}}", type: "text" },
+      { key: "Content-Type", value: "application/json", type: "text" }
+    ]);
+    expect(JSON.parse(users.request.body.raw)).toEqual({ nome: "Editado", senha: "{{senha}}" });
+    expect(findItem(collection.item, "POST /api/auth/login").request.body.raw).toContain("editado@teste.com");
+    expect(JSON.stringify(collection)).not.toContain("digitada-real");
+  });
+
+  it("variáveis novas do cURL editado entram no ambiente: credenciais como segredo, as demais vazias", () => {
+    const environment = buildEnvironmentVariables(editedGroups, options);
+    expect(environment).toEqual([
+      { key: "baseUrl", value: "https://app.example.test", secret: false },
+      { key: "baseUrlCdnOutraTest8443", value: "https://cdn.outra.test:8443", secret: false },
+      { key: "clienteId", value: "", secret: false },
+      { key: "tenantId", value: "", secret: false },
+      { key: "authToken", value: "", secret: true },
+      { key: "meuToken", value: "", secret: true },
+      { key: "password", value: "", secret: true },
+      { key: "senha", value: "", secret: true },
+      { key: "token", value: "", secret: true }
+    ]);
+  });
+
+  it("Bruno usa a versão editada", () => {
+    const files = buildBrunoFiles(editedGroups, options);
+    const users = files.find((file) => file.path.endsWith("PUT api users {{clienteId}}.bru"));
+    expect(users.content).toContain("put {\n  url: {{baseUrl}}/api/users/{{clienteId}}?page=2&token={{token}}\n  body: json");
+    expect(users.content).toContain("  Authorization: Bearer {{meuToken}}\n  X-Tenant: {{tenantId}}");
+    expect(users.content).toContain('"senha": "{{senha}}"');
+    expect(JSON.stringify(files)).not.toContain("digitada-real");
+  });
+
+  it("no modo remover tira as credenciais da versão editada, mantendo variáveis comuns", () => {
+    const removeOptions = { ...options, credentialMode: "remove" };
+    const users = findItem(buildPostmanCollection(editedGroups, removeOptions).item, "PUT /api/users/{{clienteId}}");
+    expect(users.request.header.map((header) => header.key)).toEqual(["X-Tenant", "Content-Type"]);
+    expect(users.request.url.raw).toBe("{{baseUrl}}/api/users/{{clienteId}}?page=2");
+    expect(buildEnvironmentVariables(editedGroups, removeOptions).map((variable) => variable.key))
+      .toEqual(["baseUrl", "baseUrlCdnOutraTest8443", "clienteId", "tenantId", "authToken"]);
+  });
+
+  const editedCases = [
+    ["editado, mascarar", editedGroups, options],
+    ["editado, remover", editedGroups, { ...options, credentialMode: "remove" }]
+  ];
+
+  it.each(editedCases)("Postman (%s): toda variável usada existe no ambiente e vice-versa", (_label, input, exportOptions) => {
+    const collection = buildPostmanCollection(input, exportOptions);
+    const environment = buildPostmanEnvironment(input, exportOptions);
+    const keys = environment.values.map((variable) => variable.key);
+    expect([...usedVariables(JSON.stringify(collection))].sort()).toEqual([...keys].sort());
+    expect(collection.variable.map((variable) => variable.key)).toEqual(keys);
+    environment.values.filter((variable) => variable.type === "secret").forEach((variable) => expect(variable.value).toBe(""));
+  });
+
+  it.each(editedCases)("Bruno (%s): toda variável usada existe no ambiente e vice-versa", (_label, input, exportOptions) => {
+    const files = buildBrunoFiles(input, exportOptions);
+    const environmentFile = files.find((file) => file.path.includes("/environments/"));
+    const { vars, secret } = parseBruEnvironment(environmentFile.content);
+    const requestText = files.filter((file) => file.path.endsWith(".bru") && !file.path.includes("/environments/")).map((file) => file.content).join("\n");
+    expect([...usedVariables(requestText)].sort()).toEqual([...Object.keys(vars), ...secret].sort());
+    expect(secret.filter((name) => name in vars)).toEqual([]);
+  });
+
+  it("ignora variáveis dinâmicas do Postman/Bruno ({{$guid}}) ao montar o ambiente", () => {
+    const key = groups[0].key;
+    const edit = buildEditedRequest("curl https://app.example.test/api/auth/login -H 'X-Request-Id: {{$guid}}'", groups[0].sample).request;
+    const keys = buildEnvironmentVariables(applyEndpointEdits(groups, { [key]: { request: edit } }), options).map((variable) => variable.key);
+    expect(keys).not.toContain("$guid");
   });
 });

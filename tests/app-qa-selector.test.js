@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { MAPPING_TYPES } from "../src/scripts/data/mapping-types.js";
 import { SHORTCUT_ACTIONS } from "../src/scripts/domain/keyboard-shortcuts.js";
 import { QA_SELECTOR_PATTERN, toQaSlug } from "../src/scripts/domain/qa-selector.js";
+import { ENDPOINT_REQUEST_PREFIX, ENDPOINT_SESSION_KEY, sanitizeCapturedRequest } from "../src/scripts/domain/endpoint-capture.js";
 import { createChromeMock } from "./fixtures/chrome-mock.js";
 import { createPopupDOM, scannedFields } from "./fixtures/dom-factory.js";
 import { loadApp, nextTick } from "./helpers/app-loader.js";
@@ -228,6 +229,48 @@ describe("qa-selector - modal de atalhos", () => {
       expect(qa(`shortcuts-modal-button-key-${id}`, list).dataset.shortcutId).toBe(id);
     });
     expect(findMissingQaSelectors(list)).toEqual([]);
+  });
+});
+
+describe("qa-selector - endpoints", () => {
+  it("cada requisição tem o valor base e os controles da linha e dos detalhes, sem índice no valor", async () => {
+    createPopupDOM();
+    const chromeMock = createChromeMock({ windowType: "tab", activeTab: { id: 10, url: `${SITE}/cadastro`, active: true } });
+    const record = (id, overrides) => ({
+      ...sanitizeCapturedRequest({ type: "fetch", method: "GET", headers: [["Accept", "application/json"]], ...overrides }),
+      id,
+      capturedAt: Number(id.slice(1))
+    });
+    chromeMock.__testUtils.setSessionData({
+      [ENDPOINT_SESSION_KEY]: { active: false, tabId: 10, origin: SITE },
+      [`${ENDPOINT_REQUEST_PREFIX}r1`]: record("r1", { method: "POST", url: `${SITE}/api/login`, body: '{"a":1}' }),
+      [`${ENDPOINT_REQUEST_PREFIX}r2`]: record("r2", { url: `${SITE}/api/me` })
+    });
+    appUtils = await loadApp(chromeMock);
+    await nextTick();
+    click("#endpoint-mapping-tab");
+    for (let index = 0; index < 5; index += 1) await nextTick();
+
+    const list = qa("endpoints-list-requests");
+    const rows = qaAll("endpoints-item-row", list);
+    expect(rows).toHaveLength(2);
+    rows.forEach((row) => qa("endpoints-item-button-expand", row).click());
+    const textarea = qa("endpoints-item-input-curl", qaAll("endpoints-item-row", list)[0]);
+    textarea.value = "curl 'https://sem-fechar";
+    qa("endpoints-item-button-save", qaAll("endpoints-item-row", list)[0]).click();
+    await nextTick();
+
+    const first = qaAll("endpoints-item-row", list)[0];
+    [
+      "endpoints-item-button-expand", "endpoints-item-button-curl", "endpoints-item-button-remove",
+      "endpoints-item-panel-detail", "endpoints-item-text-method", "endpoints-item-text-url",
+      "endpoints-item-list-headers", "endpoints-item-text-body", "endpoints-item-input-curl",
+      "endpoints-item-text-error", "endpoints-item-text-notice", "endpoints-item-button-save",
+      "endpoints-item-button-restore"
+    ].forEach((value) => expect(qa(value, first), value).not.toBeNull());
+    expect(findMissingQaSelectors(list)).toEqual([]);
+    expect(findInvalidQaValues(list)).toEqual([]);
+    expect(qaValues(list).filter((value) => /\d/.test(value))).toEqual([]);
   });
 });
 

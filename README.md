@@ -167,7 +167,9 @@ Seletores vazios ou com sintaxe CSS inválida não são salvos. Um seletor edita
 Na subaba **Endpoints** (painel lateral e aba; o popup fecha ao clicar na página):
 
 1. Escolha a página em **Página** e clique em **Iniciar mapeamento**. Navegue normalmente: as requisições XHR/fetch da origem da página entram na lista, mesmo trocando de página dentro do mesmo site.
-2. A lista agrupa por domínio e evita duplicatas: a mesma chamada com IDs diferentes (`/api/users/42` e `/api/users/7`) vira `GET /api/users/:userId ×2`. **cURL** copia o cURL daquele endpoint e **×** tira o endpoint da collection. "corpo cortado" indica corpo acima de 16 KB.
+2. A lista agrupa por domínio e evita duplicatas: a mesma chamada com IDs diferentes (`/api/users/42` e `/api/users/7`) vira `GET /api/users/:userId ×2`. **cURL** copia o cURL daquele endpoint e **×** tira o endpoint da collection. "corpo cortado" indica corpo acima de 16 KB. **Exportar Postman**, **Exportar Bruno** e **Descartar** ficam no topo, ao lado de Iniciar mapeamento.
+   - **Clique numa requisição** para expandi-la: aparecem método, URL, headers, corpo e o cURL completo (dá para deixar várias abertas).
+   - **Editar o cURL antes de exportar**: altere o texto e clique em **Salvar**. A versão editada vale para o **cURL** copiado e para as exportações do Postman e do Bruno (inclusive o ambiente: uma variável nova como `{{tenantId}}` entra vazia) e o item ganha a etiqueta **editado**. A edição vale para o endpoint inteiro (todas as chamadas agrupadas nele). **Restaurar capturado** desfaz. Um cURL inválido (sem URL, aspas sem fechar, opção que o FakeData não entende, `$VAR`, `@arquivo`) mostra o erro e não é aplicado. Se você digitar um valor que parece credencial (`Authorization: Bearer …`, `Cookie`, token ou senha na query, no corpo ou no formulário), ele vira `{{variável}}` como na captura e um aviso diz qual; escreva `{{nome}}` para usar a sua própria variável. As edições ficam só em memória e são apagadas ao exportar ou descartar.
 3. Em **Filtros e credenciais**: por padrão ficam de fora arquivos estáticos (JS, CSS, imagens, fontes) e serviços de métricas/anúncios; marque para incluí-los ou para ver só o domínio da página. Tokens, cookies e senhas são trocados por variáveis (`Bearer {{authToken}}`, `{{cookie}}`, `{{apiKey}}`…) já na captura; ao exportar, escolha mantê-los como variáveis ou removê-los.
 4. Clique em **Finalizar** e em **Exportar Postman** ou **Exportar Bruno**. Os dois baixam um ZIP já com o **ambiente** pronto para importar:
    - **Postman**: `.postman_collection.json` (Collection v2.1) e `.postman_environment.json`. Descompacte e, no Postman, use **Import** e selecione (ou arraste) os dois arquivos juntos; depois escolha o ambiente com o nome do site no seletor de ambientes.
@@ -273,6 +275,8 @@ FakeData/
 │   │   │   └── vehicle-catalog.js
 │   │   ├── domain/
 │   │   │   ├── endpoint-capture.js  # mascaramento, filtro, agrupamento e cURL
+│   │   │   ├── endpoint-edit.js     # cURL editado: mascaramento e aplicação aos grupos
+│   │   │   ├── curl-parser.js       # interpreta o cURL (parseCurl)
 │   │   │   ├── endpoint-export.js   # Postman v2.1, Bruno (.bru), ambientes e ZIP
 │   │   │   ├── appearance.js    # aparência salva, migração e Seguir o sistema
 │   │   │   ├── contrast.js      # contraste WCAG
