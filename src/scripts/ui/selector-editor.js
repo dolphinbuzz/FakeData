@@ -73,7 +73,7 @@ function extensionVersion() {
   }
 }
 
-export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, downloadFile, onProfilesSaved, onMarksChanged }) {
+export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, downloadFile, onProfilesSaved, onMarksChanged, confirmDialog = () => Promise.resolve(false) }) {
   const { list, status, exportButton, exportHint } = refs;
   let groups = [];
   // Mapeamento aberto: { baseUrl, id }. Só um por vez, para a edição não se espalhar.
@@ -270,14 +270,20 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, d
       .find((item) => item.dataset.baseUrl === baseUrl && item.dataset.profileId === id) || null;
   }
 
-  // Excluir mapeamento apaga o mapeamento inteiro (com confirmação, como o botão Excluir).
+  // Excluir mapeamento apaga o mapeamento inteiro, depois de confirmar no modal da extensão.
   // Usado pelo rodapé do cartão aberto e pela lixeira de cada linha da lista.
-  function remove(article) {
+  async function remove(article) {
     const { baseUrl, profileId } = article.dataset;
     const profile = findProfile(baseUrl, profileId);
     if (!profile) return;
     const name = profile.name || "Sem nome";
-    if (!window.confirm(`Excluir o mapeamento "${name}"? Esta ação não pode ser desfeita.`)) return;
+    const confirmed = await confirmDialog({
+      title: "Excluir mapeamento?",
+      message: `Excluir o mapeamento "${name}"? Esta ação não pode ser desfeita.`,
+      confirmLabel: "Excluir"
+    });
+    // Enquanto o modal estava aberto, o mapeamento pode ter saído por outro caminho.
+    if (!confirmed || !findProfile(baseUrl, profileId)) return;
     const group = groups.find((item) => item.baseUrl === baseUrl);
     const profiles = group.profiles.filter((item) => item.id !== profileId);
     writeProfiles(baseUrl, profiles, () => {
@@ -552,9 +558,9 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, d
       });
   }
 
-  // Exclui só um campo do mapeamento salvo (com confirmação, como o Excluir mapeamento).
+  // Exclui só um campo do mapeamento salvo (com confirmação no modal, como o Excluir mapeamento).
   // O mapeamento continua aberto, e as edições não salvas das outras linhas ficam na tela.
-  function removeSelector(row) {
+  async function removeSelector(row) {
     const article = row.closest(".selector-editor-profile");
     const { baseUrl, profileId } = article.dataset;
     const profile = findProfile(baseUrl, profileId);
@@ -566,7 +572,13 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, d
     // A confirmação cita o seletor salvo, que é o que sai do storage.
     const selector = (field.selector || "").trim();
     const label = field.label || selector || `Campo ${index + 1}`;
-    if (!window.confirm(`Excluir o seletor "${selector}" do campo "${label}"? Esta ação não pode ser desfeita.`)) return;
+    const confirmed = await confirmDialog({
+      title: "Excluir seletor?",
+      message: `Excluir o seletor "${selector}" do campo "${label}"? Esta ação não pode ser desfeita.`,
+      confirmLabel: "Excluir"
+    });
+    // O campo precisa continuar no mesmo lugar do mapeamento salvo de quando o modal abriu.
+    if (!confirmed || !row.isConnected || findProfile(baseUrl, profileId) !== profile) return;
 
     const typedSelector = row.querySelector(".selector-editor-selector").value.trim();
     const fields = current.filter((_, position) => position !== index);
@@ -586,11 +598,22 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, d
       }
       group.profiles = profiles;
       render();
-      restorePendingEdits(list.querySelector(".selector-editor-profile.is-open"), pending);
+      const reopened = list.querySelector(".selector-editor-profile.is-open");
+      restorePendingEdits(reopened, pending);
+      focusAfterSelectorRemoval(reopened, index);
       setStatus(`Seletor "${selector}" excluído do mapeamento "${updatedProfile.name || "Sem nome"}".`);
       unmarkRemovedSelectors(baseUrl, [selector, typedSelector], fields);
       if (onProfilesSaved) onProfilesSaved({ baseUrl, profiles, profileId });
     });
+  }
+
+  // A linha do botão Excluir sumiu: o foco vai ao Excluir da linha que ocupou o lugar,
+  // ao da anterior ou, sem linhas, ao Adicionar seletor (o redesenho não perde o foco).
+  function focusAfterSelectorRemoval(article, index) {
+    if (!article) return;
+    const buttons = [...article.querySelectorAll(".selector-editor-field .selector-editor-remove-field")];
+    const target = buttons[index] || buttons[index - 1] || article.querySelector(".selector-editor-add");
+    if (target) target.focus();
   }
 
   // Atualiza o texto de todos os botões de marcar abertos (o mesmo seletor pode aparecer em mais de um campo).

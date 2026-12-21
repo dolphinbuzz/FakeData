@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACTIONS } from "../src/scripts/messages.js";
 import { createChromeMock } from "./fixtures/chrome-mock.js";
 import { createPopupDOM, scannedFields } from "./fixtures/dom-factory.js";
+import { answerConfirm } from "./helpers/confirm-dialog.js";
 import { loadApp, nextTick } from "./helpers/app-loader.js";
 import { click, getLastSentMessage, getPageFieldsStatus } from "./helpers/interaction.js";
 
@@ -501,9 +502,8 @@ describe("popup app - persistência e atualização de perfil", () => {
     await nextTick();
     expect(appUtils.getStorageData()["fakedata-field-mappings"]["https://sistema.example.test"].pages[0].name).toBe("Novo nome");
 
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     click("#delete-mapping-button");
-    await nextTick();
+    await answerConfirm(true);
     expect(appUtils.getStorageData()["fakedata-field-mappings"]["https://sistema.example.test"].pages).toEqual([]);
     expect(getPageFieldsStatus()).toBe("Mapeamento excluído.");
   });

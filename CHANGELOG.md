@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Limpar durante o Preencher todos não apagava tudo: os campos seguintes eram preenchidos depois da limpeza e a etiqueta "Preenchido" voltava em todos; agora Limpar interrompe o preenchimento e o status diz quais campos não puderam ser limpos
 
 ### Changed
+- Excluir mapeamento (lixeira e rodapé do Editar seletores e menu ⋯ da subaba Campos) e Excluir seletor pedem confirmação num modal da própria extensão, no lugar do alerta do navegador: título curto, mensagem com o nome, Cancelar (com o foco) e Excluir em vermelho; Esc ou clique fora cancelam e o foco volta para onde estava. Segue o tema e a animação reduzida e cabe no popup, no painel lateral e na aba
 - Marcar e Localizar na página testada usam contorno amarelo (marca-texto) com anel escuro no lugar do vermelho, e o botão flutuante de preencher usa a cor de ação do tema escolhido
 - Mapear campos: **Mapear automaticamente** saiu do menu ⋯ e virou o botão **Mapear automaticamente** na barra de Campos, ao lado de Escanear, para ficar mais visível. Ao passar o mouse (ou focar com o teclado) aparece um balão explicando o que a função faz; Esc o fecha. Abaixo de 440 px o botão Campo fica só com o ícone e os botões quebram linha quando falta espaço
 - A página de privacidade não tem mais botão de tema: segue a aparência escolhida na extensão

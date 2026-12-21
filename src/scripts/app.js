@@ -14,6 +14,7 @@ import { initProfileControls } from "./ui/profile-controls.js";
 import { initNavigationControls } from "./ui/navigation-controls.js";
 import { initActionMenu, initFillOptionsPanel } from "./ui/action-menu.js";
 import { initShortcutsModal } from "./ui/shortcuts-modal.js";
+import { createConfirmDialog } from "./ui/confirm-dialog.js";
 import { initEndpointMappingPanel } from "./ui/endpoint-mapping-panel.js";
 import { downloadFile } from "./ui/download.js";
 import { createAppearanceController } from "./ui/appearance-controller.js";
@@ -105,8 +106,12 @@ const generatorPanel = initGeneratorPanel({
   copyText
 });
 
+// Modal de confirmação único (no lugar do window.confirm), usado por todas as exclusões.
+const confirmDialog = createConfirmDialog(document.querySelector("#confirm-modal"));
+
 const profileControls = initProfileControls({
   state,
+  confirmDialog,
   refs: {
     savedMappingsSelect: document.querySelector("#saved-mappings-select"),
     renameMappingButton: document.querySelector("#rename-mapping-button"),
@@ -116,7 +121,8 @@ const profileControls = initProfileControls({
     mappingNameInput: document.querySelector("#mapping-name-input"),
     mappingModalError: document.querySelector("#mapping-modal-error"),
     mappingModalConfirm: document.querySelector("#mapping-modal-confirm"),
-    mappingModalCancel: document.querySelector("#mapping-modal-cancel")
+    mappingModalCancel: document.querySelector("#mapping-modal-cancel"),
+    mappingOptionsButton: document.querySelector("#mapping-options-button")
   },
   renderPageFields: () => pageFieldsPanel.renderPageFields()
 });
@@ -153,6 +159,7 @@ const selectorPlayground = initSelectorPlayground({
 // carregado na subaba Campos em sincronia com o que foi editado.
 const selectorEditor = initSelectorEditor({
   state,
+  confirmDialog,
   sendToPage,
   copyMappingJson,
   downloadFile,

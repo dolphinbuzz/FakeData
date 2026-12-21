@@ -161,7 +161,7 @@ Ex: `https://exemplo.com/page::1700000000000::abc123`
 
 ### Renomear/Excluir
 - **Renomear**: Modal com nome atual → atualiza storage
-- **Excluir**: Confirmação → remove do array `pages`
+- **Excluir**: confirmação no modal da extensão (`ui/confirm-dialog.js`) → remove do array `pages`
 
 ## Arquivos Relacionados
 - `src/scripts/app.js` - Orquestração dos perfis (seleção, renomeação, exclusão)
