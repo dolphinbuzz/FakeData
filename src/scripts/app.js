@@ -20,6 +20,7 @@ import { downloadFile } from "./ui/download.js";
 import { createAppearanceController } from "./ui/appearance-controller.js";
 import { initAppearanceMenu } from "./ui/appearance-menu.js";
 import { initCustomThemeEditor } from "./ui/custom-theme-editor.js";
+import { initThemeTransfer } from "./ui/theme-transfer.js";
 import { initAutoMapControls } from "./ui/auto-map-controls.js";
 
 import { state } from "./state/app-store.js";
@@ -340,6 +341,9 @@ const customThemeEditor = initCustomThemeEditor({
   refs: {
     modal: document.querySelector("#custom-theme-modal"),
     baseSelect: document.querySelector("#custom-theme-base"),
+    nameInput: document.querySelector("#custom-theme-name"),
+    title: document.querySelector("#custom-theme-title"),
+    hint: document.querySelector("#custom-theme-hint"),
     preview: document.querySelector("#custom-theme-preview"),
     alertBox: document.querySelector("#custom-theme-alert"),
     alertText: document.querySelector("#custom-theme-alert-text"),
@@ -358,6 +362,21 @@ initAppearanceMenu({
     menu: document.querySelector("#appearance-menu"),
     themeOptions: document.querySelector("#appearance-theme-options"),
     editButton: document.querySelector("#edit-custom-theme-button")
+  }
+});
+// Exportar/importar tema (arquivo local, separado da exportação de mapeamentos).
+initThemeTransfer({
+  controller: appearanceController,
+  openImportPreview: customThemeEditor.openImport,
+  refs: {
+    exportButton: document.querySelector("#export-theme-button"),
+    importButton: document.querySelector("#import-theme-button"),
+    input: document.querySelector("#import-theme-input"),
+    status: document.querySelector("#appearance-status"),
+    statusText: document.querySelector("#appearance-status-text"),
+    statusClose: document.querySelector("#appearance-status-close"),
+    live: document.querySelector("#appearance-live"),
+    returnFocusTo: document.querySelector("#appearance-button")
   }
 });
 appearanceController.load();

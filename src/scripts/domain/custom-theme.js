@@ -9,6 +9,11 @@ export const CUSTOM_WARN_RATIO = 4.5;
 export const CUSTOM_BLOCK_RATIO = 3;
 const ACCENT_MIN_RATIO = 3;
 const DEFAULT_BASE = "dark";
+// Nome do tema: aparece no editor e vai no arquivo exportado (ADR 014, revisão de exportação).
+export const THEME_NAME_MAX_LENGTH = 40;
+// Controles C0/C1 e marcas de direção (bidi) podem embaralhar ou esconder o texto exibido.
+const isUnsafeNameChar = (code) => code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0x200e || code === 0x200f
+  || (code >= 0x202a && code <= 0x202e) || (code >= 0x2066 && code <= 0x2069);
 
 const formatRatio = (ratio) => `${(Math.floor(ratio * 100) / 100).toFixed(2).replace(".", ",")}:1`;
 
@@ -16,6 +21,16 @@ export function customFromTheme(themeId) {
   const base = getTheme(themeId) ? themeId : DEFAULT_BASE;
   const { tokens } = getTheme(base);
   return { base, background: tokens.background, text: tokens.text, accent: tokens.accent, mark: tokens.mark };
+}
+
+// Limpa um nome que pode ter vindo de arquivo de outra pessoa: só texto visível, espaços
+// juntados e no máximo THEME_NAME_MAX_LENGTH caracteres. Devolve "" se não sobrar nada.
+// Não escapa HTML: quem exibe usa textContent.
+export function sanitizeThemeName(value) {
+  if (typeof value !== "string") return "";
+  const visible = [...value].map((char) => (isUnsafeNameChar(char.codePointAt(0)) ? " " : char)).join("");
+  const clean = visible.replace(/\s+/g, " ").trim();
+  return [...clean].slice(0, THEME_NAME_MAX_LENGTH).join("").trim();
 }
 
 export function normalizeCustom(raw) {
@@ -26,7 +41,8 @@ export function normalizeCustom(raw) {
     if (!value) return null;
     colors[key] = value;
   }
-  return { base: getTheme(raw.base) ? raw.base : DEFAULT_BASE, ...colors };
+  const name = sanitizeThemeName(raw.name);
+  return { ...(name ? { name } : {}), base: getTheme(raw.base) ? raw.base : DEFAULT_BASE, ...colors };
 }
 
 const surfaceOf = (custom) => mixColors(custom.background, custom.text, 0.05);

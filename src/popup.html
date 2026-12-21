@@ -56,7 +56,13 @@
                   <button type="button" role="menuitemradio" aria-checked="false" data-motion-choice="reduce" qa-selector="appearance-option-motion-reduce">Reduzir</button>
                 </div>
               </div>
+              <div class="appearance-group" role="group" aria-label="Compartilhar tema">
+                <span class="appearance-group-label" aria-hidden="true">Compartilhar tema</span>
+                <button id="export-theme-button" qa-selector="appearance-button-export-theme" class="appearance-transfer" type="button" role="menuitem"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"></path></svg><span>Exportar tema</span></button>
+                <button id="import-theme-button" qa-selector="appearance-button-import-theme" class="appearance-transfer" type="button" role="menuitem" aria-haspopup="dialog" aria-controls="custom-theme-modal"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg><span>Importar tema</span></button>
+              </div>
             </div>
+            <input id="import-theme-input" qa-selector="appearance-input-import-theme" type="file" accept="application/json,.json" hidden>
           </div>
           <button id="maximize-button" qa-selector="header-button-open-tab" class="maximize-button" type="button" title="Abrir em uma nova aba" aria-label="Abrir extensão em uma nova aba">
             <svg class="maximize-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -71,6 +77,16 @@
           </button>
         </div>
       </header>
+      <!-- Aviso visível de exportar/importar tema; o anúncio para leitor de tela sai pela região
+           viva sempre presente logo abaixo (uma região que nasce oculta pode não ser lida). -->
+      <p id="appearance-live" qa-selector="appearance-text-live" class="visually-hidden" role="status" aria-live="polite"></p>
+      <div id="appearance-status" qa-selector="appearance-box-status" class="appearance-status" hidden>
+        <svg class="appearance-status-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="icon-ok" d="M5 12.5l4.5 4.5L19 7.5"></path><path class="icon-error" d="M12 4 2.5 20h19zM12 10v4M12 17v.5"></path></svg>
+        <p id="appearance-status-text" qa-selector="appearance-text-status"></p>
+        <button id="appearance-status-close" qa-selector="appearance-button-close-status" class="icon-button" type="button" aria-label="Fechar aviso">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+        </button>
+      </div>
 
       <nav class="app-tabs" qa-selector="app-tabs-list" role="tablist" aria-label="Funções da extensão">
         <button id="mapping-tab" qa-selector="app-tab-mapping" class="app-tab active" type="button" role="tab" aria-selected="true" aria-controls="mapping-panel">
@@ -490,6 +506,9 @@
         <p id="custom-theme-hint" class="shortcuts-hint">Escolha quatro cores. Cartões, bordas e texto secundário são calculados a partir delas e ajustados para continuar legíveis. O editor fica no tema de base; só a prévia muda.</p>
         <div class="custom-theme-layout">
           <div class="custom-theme-controls">
+            <label class="custom-theme-base" for="custom-theme-name">Nome do tema</label>
+            <input id="custom-theme-name" qa-selector="custom-theme-modal-input-name" class="custom-theme-name" type="text" maxlength="40" spellcheck="false" autocomplete="off" placeholder="Tema personalizado" aria-describedby="custom-theme-name-hint">
+            <small id="custom-theme-name-hint" class="custom-theme-note">Vai junto quando você exporta o tema.</small>
             <label class="custom-theme-base" for="custom-theme-base">Começar de</label>
             <select id="custom-theme-base" qa-selector="custom-theme-modal-select-base"></select>
             <div class="custom-color-row">
