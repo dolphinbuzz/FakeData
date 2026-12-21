@@ -50,17 +50,24 @@ header {
   margin-bottom: 48px;
 }
 
-
+/* Símbolo do FakeData (ADR 018), pintado pelos tokens do tema. */
 .brand-mark {
-  display: grid;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  border-radius: 10px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: calc(15px * var(--font-scale));
-  font-weight: 700;
+  display: block;
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
+.logo-body {
+  fill: var(--logo);
+}
+
+.logo-pip {
+  fill: var(--logo-on);
+}
+
+.logo-field {
+  fill: var(--logo-accent);
 }
 
 h1,
@@ -122,5 +129,14 @@ a:focus-visible {
 @media (forced-colors: active) {
   section {
     border-color: CanvasText;
+  }
+
+  .logo-body {
+    fill: CanvasText;
+  }
+
+  .logo-pip,
+  .logo-field {
+    fill: Canvas;
   }
 }

@@ -51,9 +51,22 @@ describe("custom-theme - deriveCustomTokens", () => {
     { base: "hc-dark", background: "#000000", text: "#ffffff", accent: "#0000ff", mark: "#ff0000" }
   ];
 
-  it("gera todos os 20 tokens", () => {
+  it("gera todos os 23 tokens", () => {
     const { tokens } = deriveCustomTokens(samples[0]);
     expect(Object.keys(tokens).sort()).toEqual([...THEME_TOKENS].sort());
+  });
+
+  it("mantém o símbolo em Urucum quando ele já se destaca do fundo", () => {
+    const { tokens } = deriveCustomTokens(samples[0]);
+    expect([tokens.logo, tokens["logo-on"], tokens["logo-accent"]]).toEqual(["#e5560b", "#ffffff", "#2a1209"]);
+  });
+
+  it("ajusta o símbolo num fundo de tom parecido, para ele não sumir no cabeçalho", () => {
+    const { tokens } = deriveCustomTokens({ base: "dark", background: "#e0602a", text: "#000000", accent: "#000000", mark: "#f2d531" });
+    expect(tokens.logo).not.toBe("#e5560b");
+    expect(contrastRatio(tokens.logo, "#e0602a")).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(tokens["logo-on"], tokens.logo)).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(tokens["logo-accent"], tokens.logo)).toBeGreaterThanOrEqual(3);
   });
 
   samples.forEach((custom) => {

@@ -302,17 +302,24 @@ footer {
   color: var(--text);
 }
 
+/* Símbolo do FakeData (ADR 018): SVG inline decorativo, pintado pelos tokens do tema. */
 .brand-mark {
-  display: grid;
-  width: 42px;
-  height: 42px;
-  place-items: center;
-  border-radius: 12px;
-  background: var(--accent);
-  box-shadow: none;
-  font-size: calc(13px * var(--font-scale));
-  font-weight: 800;
-  letter-spacing: -.04em;
+  display: block;
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+
+.logo-body {
+  fill: var(--logo);
+}
+
+.logo-pip {
+  fill: var(--logo-on);
+}
+
+.logo-field {
+  fill: var(--logo-accent);
 }
 
 h1,
@@ -2552,17 +2559,6 @@ footer {
   margin-bottom: 12px;
 }
 
-.brand-mark {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: calc(12px * var(--font-scale));
-  font-weight: 700;
-  letter-spacing: 0;
-}
-
 h1 {
   font-size: calc(15px * var(--font-scale));
   letter-spacing: 0;
@@ -4170,6 +4166,16 @@ h1 {
 /* Alto Contraste do Windows: o sistema escolhe as cores; etiquetas ganham borda porque o
    fundo delas some, e as amostras de tema mostram as cores reais. */
 @media (forced-colors: active) {
+  /* Símbolo em uma cor só, nas cores do sistema. */
+  .logo-body {
+    fill: CanvasText;
+  }
+
+  .logo-pip,
+  .logo-field {
+    fill: Canvas;
+  }
+
   .field-chip,
   .custom-color-ratio {
     border: 1px solid CanvasText;

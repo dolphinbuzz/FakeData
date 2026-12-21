@@ -37,8 +37,9 @@ describe("themes - catálogo", () => {
     expect(getTheme("inexistente")).toBeNull();
   });
 
-  it("todo tema define os 20 tokens com cor hexadecimal válida", () => {
-    expect(THEME_TOKENS).toHaveLength(20);
+  it("todo tema define os 23 tokens com cor hexadecimal válida", () => {
+    expect(THEME_TOKENS).toHaveLength(23);
+    expect(THEME_TOKENS).toEqual(expect.arrayContaining(["logo", "logo-on", "logo-accent"]));
     expect(THEME_TOKENS).toContain("mark-edge");
     expect(THEME_TOKENS).toContain("control-border");
     THEMES.forEach((theme) => {
@@ -53,8 +54,8 @@ describe("themes - catálogo", () => {
 });
 
 describe("themes - contraste dos pares da proposta", () => {
-  it("confere os 15 pares da tabela", () => {
-    expect(CONTRAST_CHECKS).toHaveLength(15);
+  it("confere os 18 pares da tabela", () => {
+    expect(CONTRAST_CHECKS).toHaveLength(18);
     expect(CONTRAST_CHECKS.filter(({ kind }) => kind === "text")).toHaveLength(10);
   });
 
@@ -95,6 +96,40 @@ describe("themes - contraste dos pares da proposta", () => {
     expect(contrastRatio("#4a74f7", "#20242b")).toBeLessThan(4.5);
     expect(contrastRatio(dark["accent-light"], dark.surface)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(dark["control-border"], dark.surface)).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("themes - cores do símbolo (ADR 018)", () => {
+  const URUCUM = { logo: "#e5560b", "logo-on": "#ffffff", "logo-accent": "#2a1209" };
+  const logoOf = ({ tokens }) => ({ logo: tokens.logo, "logo-on": tokens["logo-on"], "logo-accent": tokens["logo-accent"] });
+
+  it("usa a paleta Urucum nos cinco temas que não são de alto contraste", () => {
+    THEMES.filter((theme) => !theme.highContrast).forEach((theme) => {
+      expect(logoOf(theme), theme.id).toEqual(URUCUM);
+    });
+  });
+
+  it("nos de alto contraste usa a versão de uma cor, com as cores de texto e fundo do tema", () => {
+    expect(logoOf(getTheme("hc-light"))).toEqual({ logo: "#000000", "logo-on": "#ffffff", "logo-accent": "#ffffff" });
+    expect(logoOf(getTheme("hc-dark"))).toEqual({ logo: "#ffffff", "logo-on": "#000000", "logo-accent": "#000000" });
+  });
+
+  THEMES.forEach((theme) => {
+    it(`${theme.name}: símbolo com 3:1 contra o fundo do cabeçalho e entre as partes`, () => {
+      const { tokens } = theme;
+      expect(contrastRatio(tokens.logo, tokens.background)).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(tokens["logo-on"], tokens.logo)).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(tokens["logo-accent"], tokens.logo)).toBeGreaterThanOrEqual(3);
+    });
+  });
+
+  it("a tabela de contraste inclui os três pares do símbolo como não texto (3:1)", () => {
+    const logoChecks = CONTRAST_CHECKS.filter(({ fg }) => fg.startsWith("logo"));
+    expect(logoChecks.map(({ fg, bg, min, kind }) => [fg, bg, min, kind])).toEqual([
+      ["logo", "background", 3, "non-text"],
+      ["logo-on", "logo", 3, "non-text"],
+      ["logo-accent", "logo", 3, "non-text"]
+    ]);
   });
 });
 

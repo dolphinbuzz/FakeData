@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <!-- Versão de 16 px ajustada ao pixel: pontos de 2 px, campo de 3 e 5 px (ADR 018). -->
+  <path fill="#e5560b" d="M2 1h12v1h1v12h-1v1H2v-1H1V2h1z"/>
+  <rect fill="#ffffff" x="4" y="4" width="2" height="2"/>
+  <rect fill="#ffffff" x="4" y="7" width="2" height="2"/>
+  <rect fill="#ffffff" x="4" y="10" width="2" height="2"/>
+  <rect fill="#ffffff" x="10" y="4" width="2" height="2"/>
+  <rect fill="#ffffff" x="9" y="7" width="3" height="2"/>
+  <rect fill="#2a1209" x="7" y="10" width="5" height="2"/>
+</svg>
