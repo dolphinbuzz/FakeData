@@ -1,3 +1,5 @@
+<img src="src/icons/fakedata.svg" alt="" width="64" height="64">
+
 # FakeData
 
 Extensão para Chrome e Microsoft Edge que gera dados fictícios para testes de QA e ajuda a mapear e preencher formulários em aplicações web.

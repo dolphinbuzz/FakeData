@@ -2,7 +2,8 @@
    popup.css e privacy.css usam só var(--token). As mesmas cores estão em
    src/scripts/domain/themes.js; tests/themes.test.js confere que os dois lugares batem.
    O tema é marcado em <html data-theme> pelo theme-boot.js antes da pintura. O personalizado
-   (data-theme="custom") recebe as cores calculadas por style.setProperty no próprio elemento. */
+   (data-theme="custom") recebe as cores calculadas por style.setProperty no próprio elemento.
+   --logo, --logo-on e --logo-accent pintam o símbolo do cabeçalho (ADR 018). */
 
 /* Sem data-theme (antes do boot ou sem JavaScript) valem as cores do Escuro. */
 :root {
@@ -27,6 +28,9 @@
   --danger: #ff6b61;
   --danger-soft: #3a1f1e;
   --focus-ring: #7a9bff;
+  --logo: #e5560b;
+  --logo-on: #ffffff;
+  --logo-accent: #2a1209;
 }
 
 /* Sombras e véu dos modais: só preto translúcido, igual em todos os temas. */
@@ -58,6 +62,9 @@
   --danger: #c0352d;
   --danger-soft: #fbe6e4;
   --focus-ring: #2450e0;
+  --logo: #e5560b;
+  --logo-on: #ffffff;
+  --logo-accent: #2a1209;
 }
 
 /* Escuro */
@@ -83,6 +90,9 @@
   --danger: #ff6b61;
   --danger-soft: #3a1f1e;
   --focus-ring: #7a9bff;
+  --logo: #e5560b;
+  --logo-on: #ffffff;
+  --logo-accent: #2a1209;
 }
 
 /* Alto contraste claro */
@@ -108,6 +118,9 @@
   --danger: #9c0000;
   --danger-soft: #ffe8e6;
   --focus-ring: #0033b3;
+  --logo: #000000;
+  --logo-on: #ffffff;
+  --logo-accent: #ffffff;
 }
 
 /* Alto contraste escuro */
@@ -133,6 +146,9 @@
   --danger: #ff9a91;
   --danger-soft: #3d0b08;
   --focus-ring: #ffffff;
+  --logo: #ffffff;
+  --logo-on: #000000;
+  --logo-accent: #000000;
 }
 
 /* Sinais */
@@ -158,6 +174,9 @@
   --danger: #a83c00;
   --danger-soft: #fde8da;
   --focus-ring: #0b5cad;
+  --logo: #e5560b;
+  --logo-on: #ffffff;
+  --logo-accent: #2a1209;
 }
 
 /* Carbono */
@@ -183,6 +202,9 @@
   --danger: #ff8f87;
   --danger-soft: #40213a;
   --focus-ring: #ffffff;
+  --logo: #e5560b;
+  --logo-on: #ffffff;
+  --logo-accent: #2a1209;
 }
 
 /* Formulário contínuo */
@@ -208,6 +230,9 @@
   --danger: #b3261e;
   --danger-soft: #fbe4e1;
   --focus-ring: #2450e0;
+  --logo: #e5560b;
+  --logo-on: #ffffff;
+  --logo-accent: #2a1209;
 }
 
 /* Aliases dos tokens antigos, recalculados em cada escopo de tema (inclusive na prévia). */

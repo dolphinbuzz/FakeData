@@ -1,7 +1,7 @@
 // Tema personalizado: o usuário escolhe quatro cores (fundo, texto, ação e marca-texto) e os
 // demais tokens são calculados e empurrados até passar no contraste mínimo da tabela.
 import { contrastRatio, ensureContrast, mixColors, normalizeHex, readableOn, relativeLuminance } from "./contrast.js";
-import { getTheme } from "./themes.js";
+import { URUCUM, getTheme } from "./themes.js";
 
 export const CUSTOM_KEYS = Object.freeze(["background", "text", "accent", "mark"]);
 // Abaixo de 4,5:1 o editor avisa e oferece "Ajustar"; abaixo de 3:1 não deixa salvar.
@@ -31,6 +31,17 @@ export function normalizeCustom(raw) {
 
 const surfaceOf = (custom) => mixColors(custom.background, custom.text, 0.05);
 const isDark = (background) => relativeLuminance(background) < 0.18;
+
+// Símbolo do cabeçalho (ADR 018): parte do Urucum e só muda o tom quando o fundo escolhido o
+// apaga. O corpo precisa de 3:1 com o fundo; pontos e campo, de 3:1 com o corpo.
+function logoTokens(background) {
+  const logo = ensureContrast(URUCUM.logo, [background], 3);
+  return {
+    logo,
+    "logo-on": ensureContrast(URUCUM["logo-on"], [logo], 3),
+    "logo-accent": ensureContrast(URUCUM["logo-accent"], [logo], 3)
+  };
+}
 
 export function deriveCustomTokens(custom) {
   const base = getTheme(custom.base) || getTheme(DEFAULT_BASE);
@@ -62,7 +73,8 @@ export function deriveCustomTokens(custom) {
     "mark-edge": ensureContrast(custom.mark, [surface], 3),
     danger: ensureContrast(base.tokens.danger, [dangerSoft, surface], 4.5),
     "danger-soft": dangerSoft,
-    "focus-ring": ensureContrast(accent, [bg, surface], 3)
+    "focus-ring": ensureContrast(accent, [bg, surface], 3),
+    ...logoTokens(bg)
   };
   return { tokens, scheme: dark ? "dark" : "light" };
 }
