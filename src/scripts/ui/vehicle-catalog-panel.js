@@ -1,5 +1,6 @@
 import { addVehicleModel, buildVehicleCatalogView, normalizeVehicleCatalog, removeVehicleBrand, removeVehicleModel, renameVehicleBrand } from "../data/vehicle-catalog.js";
 import { escapeHtml } from "../domain/html-utils.js";
+import { qaSelectorAttr } from "../domain/qa-selector.js";
 
 export function initVehicleCatalogPanel({ state, refs, generate, openRenameBrandModal }) {
   const {
@@ -30,8 +31,8 @@ export function initVehicleCatalogPanel({ state, refs, generate, openRenameBrand
     // Modelos padrão são só leitura; os do usuário mantêm editar e excluir.
     if (model.origin !== "custom") return `<span class="vehicle-model">${name}</span>`;
     return `<span class="vehicle-model is-custom" title="Modelo personalizado">
-            ${name} <button type="button" aria-label="Editar ${name}" data-edit-model="${brand}" data-model="${name}">✎</button>
-            <button type="button" aria-label="Excluir ${name}" data-remove-model="${brand}" data-model="${name}">×</button>
+            ${name} <button type="button"${qaSelectorAttr("vehicle-catalog-model-edit", entry.marca, model.nome)} aria-label="Editar ${name}" data-edit-model="${brand}" data-model="${name}">✎</button>
+            <button type="button"${qaSelectorAttr("vehicle-catalog-model-remove", entry.marca, model.nome)} aria-label="Excluir ${name}" data-remove-model="${brand}" data-model="${name}">×</button>
           </span>`;
   }
 
@@ -41,12 +42,12 @@ export function initVehicleCatalogPanel({ state, refs, generate, openRenameBrand
     const count = entry.modelos.length;
     const actions = isCustom
       ? `<div class="vehicle-brand-actions">
-            <button type="button" class="copy-all-button" data-edit-brand="${brand}">Editar marca</button>
-            <button type="button" class="copy-all-button danger-button" data-remove-brand="${brand}">Excluir marca</button>
+            <button type="button" class="copy-all-button"${qaSelectorAttr("vehicle-catalog-brand-edit", entry.marca)} data-edit-brand="${brand}">Editar marca</button>
+            <button type="button" class="copy-all-button danger-button"${qaSelectorAttr("vehicle-catalog-brand-remove", entry.marca)} data-remove-brand="${brand}">Excluir marca</button>
           </div>`
       : "";
-    return `<details class="vehicle-brand-row" data-brand-key="${escapeHtml(entry.marca.toLocaleLowerCase())}"${isOpen ? " open" : ""}>
-          <summary>
+    return `<details class="vehicle-brand-row" qa-selector="vehicle-catalog-item-brand" data-brand-key="${escapeHtml(entry.marca.toLocaleLowerCase())}"${isOpen ? " open" : ""}>
+          <summary${qaSelectorAttr("vehicle-catalog-brand-summary", entry.marca)}>
             <span class="vehicle-brand-name">${brand}</span>
             <span class="vehicle-origin-badge${isCustom ? " is-custom" : ""}">${isCustom ? "Personalizada" : "Padrão"}</span>
             <span class="vehicle-model-count">${count} ${count === 1 ? "modelo" : "modelos"}</span>

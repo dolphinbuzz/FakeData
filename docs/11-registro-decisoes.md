@@ -147,3 +147,15 @@ que também traz os ADRs 009 e 010. Os módulos citados aqui são anteriores à 
 - Mapeamentos salvos abrem e preenchem como antes, já mostrando "Rua"
 - A seção "Endereço" de Pessoa, "Endereço IP", "Endereço MAC" e a inferência de tipo ao escanear não mudam
 **Alternatives Considered**: Renomear também a chave para `Rua` - rejeitado: quebraria o formato dos arquivos exportados (mudança incompatível para quem automatiza a leitura) e deixaria o histórico com duas chaves para o mesmo dado. Um campo "Endereço completo" (rua, número, bairro, cidade, UF numa linha) fica para um card separado.
+
+## ADR 017: Atributo `qa-selector` para automação de testes da interface
+**Status**: Accepted
+**Date**: 2026-12-21
+**Context**: Quem automatiza testes da própria extensão (Playwright, Cypress) dependia de ids, classes e textos. Classes mudam com o visual, textos mudam com a redação e as listas criadas pelos módulos de `ui/` não têm id. O card pediu um atributo dedicado, `qa-selector`, em inputs, botões e demais elementos de tela.
+**Decision**: Todo elemento interativo (`input`, `select`, `textarea`, `button`, `a[href]`, `summary`, roles `button`/`tab`/`menuitem`/`switch`/`checkbox`/`radio`/`option`/`combobox`) e os contêineres úteis para asserção (abas, painéis, menus, modais, listas, status) do `popup.html`, do `privacy.html` e do HTML gerado pelos módulos de `ui/` recebem `qa-selector`, em kebab-case inglês no formato `<area>-<elemento>-<ação/nome>`. Estáticos têm valor único. Em itens repetidos, o contêiner tem um valor base comum (`result-field-row`) e os controles levam `<base>-<chave>` quando há chave estável do domínio (chave do dado exportado, tipo de mapeamento, ação do atalho, id do mapeamento, marca/modelo), nunca índice nem texto traduzível. A chave passa por `toQaSlug` (`domain/qa-selector.js`, ASCII minúsculo e hífen) e por `escapeHtml` no HTML em string. O atributo é só para testes: CSS e lógica não o leem. Os botões flutuantes do content script ficam de fora.
+**Consequences**:
+- Seletores de teste estáveis, independentes de visual e redação; a convenção e as listas estão no doc 05
+- Testes falham se um elemento interativo novo ficar sem o atributo, se um valor estático se repetir ou sair do padrão
+- Cada componente novo precisa do atributo; renomear um valor quebra a automação de quem o usa (tratar como mudança incompatível nos testes externos)
+- O HTML fica um pouco maior (cerca de 180 atributos)
+**Alternatives Considered**: `data-qa`/`data-testid` - rejeitado: o card pede `qa-selector`, e `data-testid` já tem significado no `selector-engine.js` para a página testada. Usar só ids - não cobre itens repetidos nem é pensado para testes. Atributo nos botões flutuantes - rejeitado: ficam no DOM do site testado e poderiam colidir com o `qa-selector` do próprio site.

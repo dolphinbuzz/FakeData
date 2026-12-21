@@ -162,6 +162,33 @@ Fontes: listas oficiais de atalhos do Chrome (support.google.com/chrome/answer/1
 - Status messages: `#page-fields-status`, `#vehicle-catalog-status`
 - Empty states: `#empty-state` fica visível sempre que não houver campos mapeados — "Nenhum campo encontrado nesta página" (página HTTP(S)) ou "Nenhuma página acessível" (aba interna) — e é ocultado quando há campos; "Nenhum veículo cadastrado"
 
+## Seletores para automação (`qa-selector`)
+Atributo para os testes automatizados da própria extensão (Playwright, Cypress, Selenium). Decisão no ADR 017.
+
+- **Nome**: exatamente `qa-selector` (não `data-qa`). Só os testes leem o atributo: nenhum CSS e nenhuma lógica da aplicação busca elementos por ele (`tests/qa-selector-static.test.js` confere). Mudar o comportamento ou o visual nunca depende dele.
+- **Formato**: kebab-case em inglês, com ao menos três partes, `<area>-<elemento>-<ação/nome>`; regex `^[a-z0-9]+(-[a-z0-9]+){2,}$` (`QA_SELECTOR_PATTERN` em `src/scripts/domain/qa-selector.js`).
+  - Áreas: `header`, `app` (abas principais), `mapping` (página, mapeamento salvo, subabas), `fields` (subaba Campos), `playground` (Testar seletor), `selector-editor` (Editar seletores), `generator`, `result`, `history`, `name-modal` (modal de nome, também usado para renomear marca), `vehicle-catalog`, `shortcuts-modal`, `footer`, `privacy`.
+  - Elementos: `button`, `input`, `select`, `checkbox`, `link`, `tab`, `panel`, `menu`, `menuitem`, `summary`, `list`, `item`, `option`, `text` (status, mensagens, contagens), `chip`, `form`, `overlay`/`backdrop`/`dialog` (modais).
+  - Exemplos: `generator-button-generate`, `fields-button-fill-all`, `app-tab-mapping`, `mapping-tab-selector-editor`, `result-list-fields`, `shortcuts-modal-dialog`.
+- **O que recebe**: todo `input`, `select`, `textarea`, `button`, `a[href]`, `summary` e `[role=button|tab|menuitem|switch|checkbox|radio|option|combobox]`, mais os contêineres úteis para asserção (`tablist`, `tabpanel`, `menu`, `dialog`, `listbox`, `status`, `alert`, `aria-live`, fundos dos modais, listas e mensagens de status). `<option>` nativo fica de fora: escolha pelo valor do `select` (exceção: as entradas do histórico, abaixo). Os botões flutuantes que o content script injeta na página testada **não** recebem o atributo: eles moram no DOM do site testado, onde um `qa-selector` poderia colidir com o do próprio site; já têm classes próprias (`.fakedata-page-fill`).
+- **Elementos estáticos** (`popup.html`, `privacy.html`): valor único na página. Hoje são 120 no `popup.html` e 3 no `privacy.html`; a lista completa sai de `grep -o 'qa-selector="[^"]*"' src/popup.html`.
+- **Elementos repetidos** (criados pelos módulos de `ui/`):
+  - O contêiner de cada item tem um **valor base igual para todos os itens do tipo** (ex.: `result-field-row`), para contar e percorrer.
+  - Os controles e valores do item levam `<base>-<chave>` quando o item tem uma **chave estável do domínio**: chave do dado no resultado (a mesma das colunas exportadas, não o rótulo exibido), id do tipo de mapeamento, id da ação do atalho, id do mapeamento salvo, nome da marca e do modelo. Sem chave estável (linhas de campos mapeados, campos de um mapeamento salvo), o controle usa o mesmo valor em todas as linhas e o teste o encontra dentro da linha (`row.locator(...)`).
+  - **Nunca** índice de posição nem texto traduzível que muda.
+  - A chave passa por `toQaSlug` (sem acento, minúsculas, tudo o que não é letra ou dígito vira hífen) e, em HTML montado em string, por `escapeHtml` (`qaSelectorAttr`). Duas chaves que só diferem em acento ou pontuação (ex.: marcas "Citroën" e "Citroen") geram o mesmo valor.
+
+| Lista | Item (base) | Controles e valores |
+|-------|-------------|---------------------|
+| Campos mapeados (`fields-list-items`) | `fields-item-row` | `fields-item-input-label`, `fields-item-button-edit-label`, `fields-item-button-type`, `fields-item-input-type-search`, `fields-item-list-types`, `fields-item-option-type-<tipo>` (ex.: `fields-item-option-type-cpf`), `fields-item-text-no-types`, `fields-item-input-selector`, `fields-item-input-value`, `fields-item-checkbox-fixed`, `fields-item-button-fill`, `fields-item-button-mark`, `fields-item-button-locate`, `fields-item-button-capture`, `fields-item-chip-filled`/`-marked`/`-warning`/`-required` |
+| Resultado (`result-list-fields`) | `result-field-row`; grupos de Pessoa `result-group-section` | `result-field-label-<chave>`, `result-field-value-<chave>`, `result-field-copy-<chave>` (ex.: `result-field-copy-cpf`; a Rua é `result-field-value-endereco`, pela chave `Endereço`); `result-group-summary-<título>` (ex.: `result-group-summary-identificacao`) |
+| Histórico (`history-select-entries`) | `history-option-entry` (ordem: mais recente primeiro) | `history-option-placeholder` (item vazio) |
+| Editar seletores (`selector-editor-list-profiles`) | `selector-editor-item-site`, `selector-editor-item-profile`, `selector-editor-item-field` | `selector-editor-button-toggle-<id do mapeamento>`; no mapeamento aberto: `selector-editor-button-save`, `-button-copy-json`, `-button-add`, `-form-add`, `-input-add-name`, `-input-add-selector`, `-select-add-type`, `-text-add-error`, `-button-add-insert`, `-button-add-cancel`, `-input-name`, `-text-empty`, `-text-error`, `-text-feedback`, `-button-delete-profile`; por campo: `selector-editor-input-selector`, `-select-type`, `-button-mark`, `-button-remove-field` |
+| Catálogo de veículos (`vehicle-catalog-list-brands`) | `vehicle-catalog-item-brand` | `vehicle-catalog-brand-summary-<marca>`, `vehicle-catalog-brand-edit-<marca>`, `vehicle-catalog-brand-remove-<marca>`, `vehicle-catalog-model-edit-<marca>-<modelo>`, `vehicle-catalog-model-remove-<marca>-<modelo>` (ex.: `vehicle-catalog-model-remove-troller-t4`) |
+| Atalhos (`shortcuts-modal-list-items`) | `shortcuts-modal-item-row` | `shortcuts-modal-button-key-<ação>` (ex.: `shortcuts-modal-button-key-scan`) |
+
+- **Testes**: `tests/qa-selector-static.test.js` falha se um elemento estático ficar sem o atributo, se um valor se repetir ou sair do padrão; `tests/app-qa-selector.test.js` cobre as listas acima e, depois de usar a extensão inteira, exige que nenhum elemento interativo do documento fique sem o atributo; `tests/qa-selector.test.js` cobre o helper. Componente novo: adicione o atributo junto com o elemento.
+
 ## Arquivos Relacionados
 - `src/popup.html` - Estrutura completa
 - `src/styles/popup.css` - CSS custom properties, responsivo
