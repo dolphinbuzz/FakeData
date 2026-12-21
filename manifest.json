@@ -3,9 +3,21 @@
   "name": "FakeData",
   "version": "1.0.1",
   "description": "Gere dados falsos para testes de QA de forma rápida.",
+  "icons": {
+    "16": "src/icons/icon-16.png",
+    "32": "src/icons/icon-32.png",
+    "48": "src/icons/icon-48.png",
+    "128": "src/icons/icon-128.png"
+  },
   "action": {
     "default_title": "FakeData",
-    "default_popup": "src/popup.html"
+    "default_popup": "src/popup.html",
+    "default_icon": {
+      "16": "src/icons/icon-16.png",
+      "32": "src/icons/icon-32.png",
+      "48": "src/icons/icon-48.png",
+      "128": "src/icons/icon-128.png"
+    }
   },
   "side_panel": {
     "default_path": "src/popup.html?view=sidepanel"
@@ -24,7 +36,16 @@
     {
       "resources": [
         "src/scripts/selector-engine.js",
-        "src/scripts/messages.js"
+        "src/scripts/messages.js",
+        "src/scripts/domain/keyboard-shortcuts.js",
+        "src/scripts/domain/endpoint-capture.js",
+        "src/scripts/domain/appearance.js",
+        "src/scripts/domain/custom-theme.js",
+        "src/scripts/domain/themes.js",
+        "src/scripts/domain/contrast.js",
+        "src/scripts/domain/auto-map.js",
+        "src/scripts/domain/url-utils.js",
+        "src/scripts/domain/mapping-audit.js"
       ],
       "matches": [
         "<all_urls>"

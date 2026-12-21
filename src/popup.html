@@ -4,27 +4,66 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>FakeData</title>
+    <link rel="icon" type="image/png" sizes="16x16" href="icons/icon-16.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+    <link rel="stylesheet" href="styles/themes.css">
     <link rel="stylesheet" href="styles/popup.css">
     <script src="scripts/view-mode.js"></script>
+    <script src="scripts/theme-boot.js"></script>
   </head>
   <body>
     <main class="app">
       <header class="hero">
-        <div class="brand-mark" aria-hidden="true">FD</div>
+        <svg class="brand-mark" viewBox="3 3 26 26" aria-hidden="true" focusable="false">
+          <rect class="logo-body" x="3" y="3" width="26" height="26" rx="6.5"></rect>
+          <circle class="logo-pip" cx="10.5" cy="10" r="2.6"></circle>
+          <circle class="logo-pip" cx="10.5" cy="16" r="2.6"></circle>
+          <circle class="logo-pip" cx="10.5" cy="22" r="2.6"></circle>
+          <circle class="logo-pip" cx="21.5" cy="10" r="2.6"></circle>
+          <rect class="logo-pip" x="17" y="13.4" width="7.1" height="5.2" rx="2.6"></rect>
+          <rect class="logo-field" x="14.6" y="19.4" width="9.5" height="5.2" rx="2.6"></rect>
+        </svg>
         <div>
           <h1>FakeData</h1>
           <p>Dados falsos para seus testes</p>
         </div>
         <div class="hero-actions">
-          <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Ativar tema claro">
-            <svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
-          </button>
-          <button id="maximize-button" class="maximize-button" type="button" title="Abrir em uma nova aba" aria-label="Abrir extensão em uma nova aba">
+          <div class="menu-anchor appearance-anchor">
+            <button id="appearance-button" qa-selector="header-button-appearance" class="theme-toggle appearance-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="appearance-menu" aria-label="Aparência" title="Aparência">
+              <svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path class="theme-icon-half" d="M12 4a8 8 0 0 1 0 16z"></path></svg>
+            </button>
+            <div id="appearance-menu" qa-selector="header-menu-appearance" class="action-menu appearance-menu" role="menu" aria-label="Aparência" hidden>
+              <div class="appearance-group" role="group" aria-label="Tema">
+                <span class="appearance-group-label" aria-hidden="true">Tema</span>
+                <div id="appearance-theme-options" qa-selector="appearance-list-themes" class="appearance-theme-options"></div>
+                <button id="edit-custom-theme-button" qa-selector="appearance-button-edit-custom" class="appearance-edit" type="button" role="menuitem" aria-haspopup="dialog" aria-controls="custom-theme-modal"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg><span>Editar tema personalizado</span></button>
+              </div>
+              <div class="appearance-group" role="group" aria-label="Tamanho do texto">
+                <span class="appearance-group-label" aria-hidden="true">Tamanho do texto</span>
+                <div class="appearance-segmented">
+                  <button type="button" role="menuitemradio" aria-checked="true" data-text-size-choice="normal" qa-selector="appearance-option-text-normal">Normal</button>
+                  <button type="button" role="menuitemradio" aria-checked="false" data-text-size-choice="large" qa-selector="appearance-option-text-large">Grande</button>
+                  <button type="button" role="menuitemradio" aria-checked="false" data-text-size-choice="larger" qa-selector="appearance-option-text-larger">Maior</button>
+                </div>
+              </div>
+              <div class="appearance-group" role="group" aria-label="Leitura">
+                <button id="appearance-spacing" qa-selector="appearance-checkbox-spacing" class="appearance-check" type="button" role="menuitemcheckbox" aria-checked="false"><span class="appearance-checkbox" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span>Mais espaço entre linhas e botões</span></button>
+              </div>
+              <div class="appearance-group" role="group" aria-label="Animações">
+                <span class="appearance-group-label" aria-hidden="true">Animações</span>
+                <div class="appearance-segmented">
+                  <button type="button" role="menuitemradio" aria-checked="true" data-motion-choice="system" qa-selector="appearance-option-motion-system">Seguir o sistema</button>
+                  <button type="button" role="menuitemradio" aria-checked="false" data-motion-choice="reduce" qa-selector="appearance-option-motion-reduce">Reduzir</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <button id="maximize-button" qa-selector="header-button-open-tab" class="maximize-button" type="button" title="Abrir em uma nova aba" aria-label="Abrir extensão em uma nova aba">
             <svg class="maximize-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M9 4H4v5M15 4h5v5M20 15v5h-5M9 20H4v-5"></path>
             </svg>
           </button>
-          <button id="open-sidepanel-button" class="open-sidepanel-button" type="button" title="Abrir na lateral" aria-label="Abrir na lateral">
+          <button id="open-sidepanel-button" qa-selector="header-button-open-sidepanel" class="open-sidepanel-button" type="button" title="Abrir na lateral" aria-label="Abrir na lateral">
             <svg class="sidepanel-icon" viewBox="0 0 24 24" aria-hidden="true">
               <rect x="3" y="4" width="18" height="16" rx="2"></rect>
               <path d="M15 4v16M18 9v6"></path>
@@ -33,110 +72,124 @@
         </div>
       </header>
 
-      <nav class="app-tabs" role="tablist" aria-label="Funções da extensão">
-        <button id="mapping-tab" class="app-tab active" type="button" role="tab" aria-selected="true" aria-controls="mapping-panel">
+      <nav class="app-tabs" qa-selector="app-tabs-list" role="tablist" aria-label="Funções da extensão">
+        <button id="mapping-tab" qa-selector="app-tab-mapping" class="app-tab active" type="button" role="tab" aria-selected="true" aria-controls="mapping-panel">
           Mapear campos
         </button>
-        <button id="generator-tab" class="app-tab" type="button" role="tab" aria-selected="false" aria-controls="generator-panel" tabindex="-1">
+        <button id="generator-tab" qa-selector="app-tab-generator" class="app-tab" type="button" role="tab" aria-selected="false" aria-controls="generator-panel" tabindex="-1">
           Gerar dados
         </button>
       </nav>
 
-      <div id="mapping-panel" class="tab-panel active" role="tabpanel" aria-labelledby="mapping-tab">
+      <div id="mapping-panel" qa-selector="app-panel-mapping" class="tab-panel active" role="tabpanel" aria-labelledby="mapping-tab">
       <section id="page-fields-section" class="page-fields-section" aria-labelledby="page-fields-title">
         <h2 id="page-fields-title" class="visually-hidden">Mapear campos</h2>
         <div class="mapping-context">
           <label class="mapping-context-label" for="monitored-tab-select">Página</label>
-          <select id="monitored-tab-select" aria-label="Selecionar página monitorada">
+          <select id="monitored-tab-select" qa-selector="mapping-select-page" aria-label="Selecionar página monitorada">
             <option value="">Detectando páginas abertas...</option>
           </select>
           <label class="mapping-context-label" for="saved-mappings-select">Mapeamento</label>
           <div class="mapping-context-controls">
-            <select id="saved-mappings-select" aria-label="Selecionar mapeamento salvo">
+            <select id="saved-mappings-select" qa-selector="mapping-select-profile" aria-label="Selecionar mapeamento salvo">
               <option value="">Nenhum mapeamento selecionado</option>
             </select>
             <div class="menu-anchor">
-              <button id="mapping-options-button" class="icon-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="mapping-options-menu" aria-label="Opções do mapeamento" title="Renomear, exportar, importar ou excluir">
+              <button id="mapping-options-button" qa-selector="mapping-button-options" class="icon-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="mapping-options-menu" aria-label="Opções do mapeamento" title="Renomear, exportar, importar ou excluir">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg>
               </button>
-              <div id="mapping-options-menu" class="action-menu" role="menu" aria-label="Opções do mapeamento" hidden>
-                <button id="rename-mapping-button" class="action-menu-item" type="button" role="menuitem"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg><span>Renomear mapeamento</span></button>
-                <button id="export-profiles-button" class="action-menu-item" type="button" role="menuitem"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"></path></svg><span>Exportar mapeamentos</span></button>
-                <button id="import-profiles-button" class="action-menu-item" type="button" role="menuitem"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg><span>Importar mapeamentos</span></button>
-                <button id="delete-mapping-button" class="action-menu-item danger-item" type="button" role="menuitem"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg><span>Excluir mapeamento</span></button>
+              <div id="mapping-options-menu" qa-selector="mapping-menu-options" class="action-menu" role="menu" aria-label="Opções do mapeamento" hidden>
+                <button id="rename-mapping-button" qa-selector="mapping-menuitem-rename" class="action-menu-item" type="button" role="menuitem"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg><span>Renomear mapeamento</span></button>
+                <button id="export-profiles-button" qa-selector="mapping-menuitem-export" class="action-menu-item" type="button" role="menuitem"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"></path></svg><span>Exportar mapeamentos</span></button>
+                <button id="import-profiles-button" qa-selector="mapping-menuitem-import" class="action-menu-item" type="button" role="menuitem"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg><span>Importar mapeamentos</span></button>
+                <button id="delete-mapping-button" qa-selector="mapping-menuitem-delete" class="action-menu-item danger-item" type="button" role="menuitem"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg><span>Excluir mapeamento</span></button>
               </div>
             </div>
-            <input id="import-profiles-input" type="file" accept="application/json,.json" hidden>
+            <input id="import-profiles-input" qa-selector="mapping-input-import-file" type="file" accept="application/json,.json" hidden>
           </div>
         </div>
-        <div class="mapping-subtabs" role="tablist" aria-label="Modo de mapeamento">
-          <button id="automatic-mapping-tab" class="mapping-subtab active" type="button" role="tab" aria-selected="true" aria-controls="automatic-mapping-panel">Campos</button>
-          <button id="playground-mapping-tab" class="mapping-subtab" type="button" role="tab" aria-selected="false" aria-controls="playground-mapping-panel" tabindex="-1">Testar seletor</button>
-          <button id="selector-edition-mapping-tab" class="mapping-subtab" type="button" role="tab" aria-selected="false" aria-controls="selector-edition-mapping-panel" tabindex="-1">Editar seletores</button>
+        <div class="mapping-subtabs" qa-selector="mapping-tabs-list" role="tablist" aria-label="Modo de mapeamento">
+          <button id="automatic-mapping-tab" qa-selector="mapping-tab-fields" class="mapping-subtab active" type="button" role="tab" aria-selected="true" aria-controls="automatic-mapping-panel">Campos</button>
+          <button id="playground-mapping-tab" qa-selector="mapping-tab-playground" class="mapping-subtab" type="button" role="tab" aria-selected="false" aria-controls="playground-mapping-panel" tabindex="-1">Testar seletor</button>
+          <button id="selector-edition-mapping-tab" qa-selector="mapping-tab-selector-editor" class="mapping-subtab" type="button" role="tab" aria-selected="false" aria-controls="selector-edition-mapping-panel" tabindex="-1">Editar seletores</button>
+          <button id="endpoint-mapping-tab" qa-selector="mapping-tab-endpoints" class="mapping-subtab" type="button" role="tab" aria-selected="false" aria-controls="endpoint-mapping-panel" tabindex="-1">Endpoints</button>
         </div>
-        <div id="automatic-mapping-panel" class="mapping-subpanel" role="tabpanel" aria-labelledby="automatic-mapping-tab">
+        <div id="automatic-mapping-panel" qa-selector="mapping-panel-fields" class="mapping-subpanel" role="tabpanel" aria-labelledby="automatic-mapping-tab">
           <div class="mapping-toolbar">
-            <span id="page-fields-count" class="mapping-count" aria-live="polite">Nenhum campo</span>
+            <span id="page-fields-count" qa-selector="fields-text-count" class="mapping-count" aria-live="polite">Nenhum campo</span>
             <div class="mapping-toolbar-actions">
-              <button id="scan-fields-button" class="toolbar-button" type="button" data-shortcut-action="scan" data-shortcut-title="Ler os campos da página" data-shortcut-label="Escanear campos" title="Ler os campos da página (Alt+Shift+S)" aria-label="Escanear campos. Atalho: Alt+Shift+S">
+              <button id="scan-fields-button" qa-selector="fields-button-scan" class="toolbar-button" type="button" data-shortcut-action="scan" data-shortcut-title="Ler os campos da página" data-shortcut-label="Escanear campos" title="Ler os campos da página (Alt+Shift+S)" aria-label="Escanear campos. Atalho: Alt+Shift+S">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"></path></svg>
                 <span>Escanear</span>
               </button>
-              <button id="add-selector-button" class="toolbar-button" type="button" title="Adicionar um campo pelo seletor CSS">
+              <span class="tooltip-anchor auto-map-anchor">
+                <button id="auto-map-start-button" qa-selector="fields-button-auto-map" class="toolbar-button auto-map-start" type="button" aria-describedby="auto-map-tooltip">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3a9 9 0 1 0 9 9M16 3h5v5"></path></svg>
+                  <span>Mapear automaticamente</span>
+                </button>
+                <span id="auto-map-tooltip" qa-selector="fields-tooltip-auto-map" class="tooltip" role="tooltip">Salva automaticamente os campos e botões de cada tela enquanto você navega pelo site, um mapeamento por tela. Nada do que você digita é guardado. Pause ou finalize quando quiser.</span>
+              </span>
+              <button id="add-selector-button" qa-selector="fields-button-add-field" class="toolbar-button" type="button" title="Adicionar um campo pelo seletor CSS">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
                 <span>Campo</span>
               </button>
               <div class="menu-anchor">
-                <button id="more-actions-button" class="icon-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="more-actions-menu" aria-label="Mais ações" title="Mais ações">
+                <button id="more-actions-button" qa-selector="fields-button-more-actions" class="icon-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="more-actions-menu" aria-label="Mais ações" title="Mais ações">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg>
                 </button>
-                <div id="more-actions-menu" class="action-menu" role="menu" aria-label="Mais ações" hidden>
-                  <button id="mark-all-button" class="action-menu-item" type="button" role="menuitem" data-shortcut-action="mark" data-shortcut-title="Destacar todos os campos na página" data-shortcut-label="Marcar todos" title="Destacar todos os campos na página (Alt+Shift+M)" aria-label="Marcar todos. Atalho: Alt+Shift+M"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5-8 8H6v-5z"></path><path d="M4 21h9"></path></svg><span>Marcar todos</span><kbd data-shortcut-kbd>Alt+Shift+M</kbd></button>
-                  <button id="remap-all-button" class="action-menu-item" type="button" role="menuitem" title="Gerar de novo o seletor de todos os campos"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"></path></svg><span>Remapear todos</span></button>
-                  <button id="undo-fill-button" class="action-menu-item" type="button" role="menuitem" title="Desfazer o último preenchimento"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10a6 6 0 0 1 0 12h-3"></path></svg><span>Desfazer preenchimento</span></button>
-                  <button id="copy-audit-button" class="action-menu-item" type="button" role="menuitem" title="Copiar { nome do campo: seletor } de todo o mapeamento"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4c-3 0-3 2-3 4s-1 4-3 4c2 0 3 2 3 4s0 4 3 4M15 4c3 0 3 2 3 4s1 4 3 4c-2 0-3 2-3 4s0 4-3 4"></path></svg><span>Copiar JSON dos seletores</span></button>
-                  <button id="fill-options-button" class="action-menu-item" type="button" role="menuitem" aria-controls="fill-options-panel"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"></path></svg><span>Opções de preenchimento…</span></button>
-                  <button id="shortcuts-menu-button" class="action-menu-item" type="button" role="menuitem" aria-haspopup="dialog" aria-controls="shortcuts-modal"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="m11 12 9-9M17 6l3 3"></path></svg><span>Atalhos de teclado</span></button>
+                <div id="more-actions-menu" qa-selector="fields-menu-more-actions" class="action-menu" role="menu" aria-label="Mais ações" hidden>
+                  <button id="mark-all-button" qa-selector="fields-menuitem-mark-all" class="action-menu-item" type="button" role="menuitem" data-shortcut-action="mark" data-shortcut-title="Destacar todos os campos na página" data-shortcut-label="Marcar todos" title="Destacar todos os campos na página (Alt+Shift+H)" aria-label="Marcar todos. Atalho: Alt+Shift+H"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5-8 8H6v-5z"></path><path d="M4 21h9"></path></svg><span>Marcar todos</span><kbd data-shortcut-kbd>Alt+Shift+H</kbd></button>
+                  <button id="remap-all-button" qa-selector="fields-menuitem-remap-all" class="action-menu-item" type="button" role="menuitem" title="Gerar de novo o seletor de todos os campos"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"></path></svg><span>Remapear todos</span></button>
+                  <button id="undo-fill-button" qa-selector="fields-menuitem-undo-fill" class="action-menu-item" type="button" role="menuitem" title="Desfazer o último preenchimento"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10a6 6 0 0 1 0 12h-3"></path></svg><span>Desfazer preenchimento</span></button>
+                  <button id="copy-audit-button" qa-selector="fields-menuitem-copy-json" class="action-menu-item" type="button" role="menuitem" title="Copiar { nome do campo: seletor } de todo o mapeamento"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4c-3 0-3 2-3 4s-1 4-3 4c2 0 3 2 3 4s0 4 3 4M15 4c3 0 3 2 3 4s1 4 3 4c-2 0-3 2-3 4s0 4-3 4"></path></svg><span>Copiar JSON dos seletores</span></button>
+                  <button id="fill-options-button" qa-selector="fields-menuitem-fill-options" class="action-menu-item" type="button" role="menuitem" aria-controls="fill-options-panel"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"></path></svg><span>Opções de preenchimento…</span></button>
+                  <button id="shortcuts-menu-button" qa-selector="fields-menuitem-shortcuts" class="action-menu-item" type="button" role="menuitem" aria-haspopup="dialog" aria-controls="shortcuts-modal"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="m11 12 9-9M17 6l3 3"></path></svg><span>Atalhos de teclado</span></button>
                 </div>
               </div>
             </div>
           </div>
-          <section id="fill-options-panel" class="fill-options-panel" aria-labelledby="fill-options-title" hidden>
+          <section id="auto-map-bar" qa-selector="fields-bar-auto-map" class="auto-map-bar" aria-label="Mapeamento automático" hidden>
+            <span class="auto-map-dot" aria-hidden="true"></span>
+            <span id="auto-map-text" qa-selector="fields-text-auto-map-status" class="auto-map-text" role="status" aria-live="polite">Mapeamento automático ativo</span>
+            <button id="auto-map-pause-button" qa-selector="fields-button-auto-map-pause" class="toolbar-button" type="button" aria-pressed="false">Pausar</button>
+            <button id="auto-map-finish-button" qa-selector="fields-button-auto-map-finish" class="toolbar-button" type="button">Finalizar</button>
+          </section>
+          <section id="fill-options-panel" qa-selector="fields-panel-fill-options" class="fill-options-panel" aria-labelledby="fill-options-title" hidden>
             <div class="fill-options-heading">
               <h3 id="fill-options-title">Opções de preenchimento</h3>
-              <button id="close-fill-options-button" class="icon-button" type="button" aria-label="Fechar opções de preenchimento">
+              <button id="close-fill-options-button" qa-selector="fields-button-close-fill-options" class="icon-button" type="button" aria-label="Fechar opções de preenchimento">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
               </button>
             </div>
             <div class="fill-options-row">
               <label class="fill-delay-label" title="Pausa entre um campo e outro, para formulários que carregam opções depois de cada preenchimento">
                 <span>Intervalo entre campos (ms)</span>
-                <input id="fill-delay" type="number" min="0" max="2000" step="50" value="0" aria-label="Intervalo entre preenchimentos em milissegundos">
+                <input id="fill-delay" qa-selector="fields-input-fill-delay" type="number" min="0" max="2000" step="50" value="0" aria-label="Intervalo entre preenchimentos em milissegundos">
               </label>
               <label class="floating-controls-toggle" data-shortcut-action="floating" data-shortcut-title="Mostrar ou ocultar botões flutuantes" title="Mostrar ou ocultar botões flutuantes (Alt+Shift+F)">
-                <input id="floating-controls-toggle" type="checkbox" checked data-shortcut-action="floating" data-shortcut-label="Mostrar ou ocultar botões flutuantes" aria-label="Mostrar ou ocultar botões flutuantes. Atalho: Alt+Shift+F">
+                <input id="floating-controls-toggle" qa-selector="fields-checkbox-floating-controls" type="checkbox" checked data-shortcut-action="floating" data-shortcut-label="Mostrar ou ocultar botões flutuantes" aria-label="Mostrar ou ocultar botões flutuantes. Atalho: Alt+Shift+F">
                 <span>Botões flutuantes na página</span>
               </label>
             </div>
           </section>
-          <p id="page-fields-status" class="page-fields-status">Abra uma página com um formulário para começar.</p>
-          <div id="empty-state" class="empty-state" hidden>
+          <p id="page-fields-status" qa-selector="fields-text-status" class="page-fields-status">Abra uma página com um formulário para começar.</p>
+          <div id="empty-state" qa-selector="fields-panel-empty-state" class="empty-state" hidden>
             <svg class="empty-state__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"></rect><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"></path></svg>
             <h3 class="empty-state__title" id="empty-state-title">Nenhum campo encontrado</h3>
             <p class="empty-state__subtitle" id="empty-state-subtitle">Abra uma página com um formulário e clique em "Escanear" para começar.</p>
-            <button id="empty-state-scan" class="empty-state__cta" type="button">Escanear campos</button>
+            <button id="empty-state-scan" qa-selector="fields-button-empty-state-scan" class="empty-state__cta" type="button">Escanear campos</button>
           </div>
-          <div id="page-fields" class="page-fields"></div>
+          <div id="page-fields" qa-selector="fields-list-items" class="page-fields"></div>
           <div class="mapping-action-bar">
-            <button id="clear-all-button" class="bar-button ghost" type="button" data-shortcut-action="clear" data-shortcut-title="Apagar os valores preenchidos na página" data-shortcut-label="Limpar preenchimentos" title="Apagar os valores preenchidos na página (Alt+Shift+C)" aria-label="Limpar preenchimentos. Atalho: Alt+Shift+C">
+            <button id="clear-all-button" qa-selector="fields-button-clear-all" class="bar-button ghost" type="button" data-shortcut-action="clear" data-shortcut-title="Apagar os valores preenchidos na página" data-shortcut-label="Limpar preenchimentos" title="Apagar os valores preenchidos na página (Alt+Shift+C)" aria-label="Limpar preenchimentos. Atalho: Alt+Shift+C">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"></path></svg>
               <span>Limpar</span>
             </button>
-            <button id="save-mappings-button" class="bar-button" type="button" data-shortcut-action="save" data-shortcut-title="Salvar o mapeamento" data-shortcut-label="Salvar mapeamento" title="Salvar o mapeamento (Alt+Shift+L)" aria-label="Salvar mapeamento. Atalho: Alt+Shift+L">
+            <button id="save-mappings-button" qa-selector="fields-button-save" class="bar-button" type="button" data-shortcut-action="save" data-shortcut-title="Salvar o mapeamento" data-shortcut-label="Salvar mapeamento" title="Salvar o mapeamento (Alt+Shift+L)" aria-label="Salvar mapeamento. Atalho: Alt+Shift+L">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"></path></svg>
               <span>Salvar</span>
             </button>
-            <button id="fill-all-button" class="bar-button primary" type="button" data-shortcut-action="fill" data-shortcut-title="Preencher todos os campos" data-shortcut-label="Preencher todos" title="Preencher todos os campos (Alt+Shift+P)" aria-label="Preencher todos. Atalho: Alt+Shift+P">
+            <button id="fill-all-button" qa-selector="fields-button-fill-all" class="bar-button primary" type="button" data-shortcut-action="fill" data-shortcut-title="Preencher todos os campos" data-shortcut-label="Preencher todos" title="Preencher todos os campos (Alt+Shift+P)" aria-label="Preencher todos. Atalho: Alt+Shift+P">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>
               <span>Preencher todos</span>
             </button>
@@ -146,45 +199,83 @@
               <span class="dot" aria-hidden="true"></span>
               <span>Chrome &amp; Edge</span>
               <span class="dot" aria-hidden="true"></span>
-              <a href="privacy.html" target="_blank">Privacidade</a>
+              <a href="privacy.html" qa-selector="fields-link-privacy" target="_blank">Privacidade</a>
             </p>
           </div>
         </div>
-        <div id="playground-mapping-panel" class="mapping-subpanel" role="tabpanel" aria-labelledby="playground-mapping-tab" hidden>
+        <div id="playground-mapping-panel" qa-selector="mapping-panel-playground" class="mapping-subpanel" role="tabpanel" aria-labelledby="playground-mapping-tab" hidden>
         <div class="selector-playground">
           <label class="saved-mappings-label" for="selector-playground-input">Verificar seletor CSS</label>
           <div class="selector-playground-controls">
-            <input id="selector-playground-input" type="text" placeholder="Ex.: form input[name='cpf']" aria-label="Seletor CSS para verificar">
-            <button id="selector-playground-target" class="toolbar-button" type="button" title="Clicar num elemento da página para usar o seletor dele" aria-label="Capturar seletor na página">
+            <input id="selector-playground-input" qa-selector="playground-input-selector" type="text" placeholder="Ex.: form input[name='cpf']" aria-label="Seletor CSS para verificar">
+            <button id="selector-playground-target" qa-selector="playground-button-capture" class="toolbar-button" type="button" title="Clicar num elemento da página para usar o seletor dele" aria-label="Capturar seletor na página">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l6 16 2.5-6.5L20 10z"></path></svg>
               <span>Capturar</span>
             </button>
-            <span id="selector-playground-count" class="selector-playground-count" aria-live="polite">—</span>
+            <span id="selector-playground-count" qa-selector="playground-text-count" class="selector-playground-count" aria-live="polite">—</span>
           </div>
-          <button id="selector-playground-mark" class="copy-all-button selector-playground-mark" type="button" disabled>Marcar encontrados</button>
+          <button id="selector-playground-mark" qa-selector="playground-button-mark" class="copy-all-button selector-playground-mark" type="button" disabled>Marcar encontrados</button>
         </div>
         </div>
-        <div id="selector-edition-mapping-panel" class="mapping-subpanel" role="tabpanel" aria-labelledby="selector-edition-mapping-tab" hidden>
-          <p id="selector-editor-status" class="page-fields-status" aria-live="polite">Carregando seletores salvos…</p>
-          <div id="selector-editor-list" class="selector-editor-list"></div>
+        <div id="selector-edition-mapping-panel" qa-selector="mapping-panel-selector-editor" class="mapping-subpanel" role="tabpanel" aria-labelledby="selector-edition-mapping-tab" hidden>
+          <p id="selector-editor-status" qa-selector="selector-editor-text-status" class="page-fields-status" aria-live="polite">Carregando seletores salvos…</p>
+          <div class="selector-editor-export">
+            <button id="selector-editor-export-all" qa-selector="selector-editor-button-export-all" class="copy-all-button selector-editor-export-button" type="button" aria-describedby="selector-editor-export-hint" disabled>
+              <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg>
+              <span>Exportar todos os seletores</span>
+            </button>
+            <p id="selector-editor-export-hint" qa-selector="selector-editor-text-export-hint" class="selector-editor-hint selector-editor-export-hint">Abra uma página do site para exportar os seletores dele.</p>
+          </div>
+          <div id="selector-editor-list" qa-selector="selector-editor-list-profiles" class="selector-editor-list" tabindex="-1"></div>
+        </div>
+        <div id="endpoint-mapping-panel" qa-selector="endpoints-panel-main" class="mapping-subpanel endpoint-panel" role="tabpanel" aria-labelledby="endpoint-mapping-tab" hidden>
+          <div class="mapping-toolbar endpoint-toolbar">
+            <span id="endpoint-count" qa-selector="endpoints-text-count" class="mapping-count" aria-live="polite">Nenhuma requisição</span>
+            <div class="mapping-toolbar-actions endpoint-toolbar-actions">
+              <button id="endpoint-toggle-button" qa-selector="endpoints-button-toggle" class="toolbar-button endpoint-toggle" type="button" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"></circle><circle cx="12" cy="12" r="2.5"></circle></svg>
+                <span>Iniciar mapeamento</span>
+              </button>
+              <button id="endpoint-export-postman-button" qa-selector="endpoints-button-export-postman" class="copy-all-button" type="button" title="Baixa um ZIP com a collection e o ambiente do Postman" disabled>Exportar Postman</button>
+              <button id="endpoint-export-bruno-button" qa-selector="endpoints-button-export-bruno" class="copy-all-button" type="button" title="Baixa um ZIP com a pasta da collection do Bruno, já com o ambiente" disabled>Exportar Bruno</button>
+              <button id="endpoint-discard-button" qa-selector="endpoints-button-discard" class="copy-all-button history-delete-button" type="button" disabled>Descartar</button>
+            </div>
+          </div>
+          <p id="endpoint-status" qa-selector="endpoints-text-status" class="page-fields-status" role="status" aria-live="polite">Clique em Iniciar mapeamento e navegue na página. A extensão anota as requisições XHR/fetch da página monitorada.</p>
+          <details class="endpoint-options" qa-selector="endpoints-details-options">
+            <summary class="options-label" qa-selector="endpoints-summary-options">Filtros e credenciais</summary>
+            <div class="endpoint-options-body">
+              <label class="checkbox-option"><input id="endpoint-ignore-static" qa-selector="endpoints-checkbox-ignore-static" type="checkbox" checked><span>Ignorar arquivos estáticos (JS, CSS, imagens, fontes)</span></label>
+              <label class="checkbox-option"><input id="endpoint-ignore-analytics" qa-selector="endpoints-checkbox-ignore-analytics" type="checkbox" checked><span>Ignorar serviços de métricas e anúncios</span></label>
+              <label class="checkbox-option"><input id="endpoint-same-origin" qa-selector="endpoints-checkbox-same-origin" type="checkbox"><span>Só o domínio da página</span></label>
+              <fieldset class="endpoint-credentials">
+                <legend class="options-label">Tokens, cookies e senhas</legend>
+                <label class="checkbox-option"><input type="radio" qa-selector="endpoints-radio-credentials-mask" name="endpoint-credential-mode" value="mask" checked><span>Mascarar como variáveis ({{authToken}})</span></label>
+                <label class="checkbox-option"><input type="radio" qa-selector="endpoints-radio-credentials-remove" name="endpoint-credential-mode" value="remove"><span>Remover da collection</span></label>
+              </fieldset>
+              <p class="options-hint">Os valores reais nunca são guardados: já na captura, credenciais viram variáveis vazias.</p>
+            </div>
+          </details>
+          <div id="endpoint-list" qa-selector="endpoints-list-requests" class="endpoint-list"></div>
+          <p class="endpoint-note">Clique numa requisição para conferir e editar o cURL. Ao exportar, a captura e as edições são apagadas da extensão. Fechar o navegador também apaga tudo.</p>
         </div>
         </div>
       </section>
       </div>
 
-      <div id="generator-panel" class="tab-panel" role="tabpanel" aria-labelledby="generator-tab" hidden>
+      <div id="generator-panel" qa-selector="app-panel-generator" class="tab-panel" role="tabpanel" aria-labelledby="generator-tab" hidden>
       <section class="generator-panel" aria-labelledby="generator-title">
         <h2 id="generator-title" class="visually-hidden">Gerar dados</h2>
-        <div class="type-grid" role="group" aria-label="Tipo de dado">
-          <button class="type-button active" type="button" data-type="person">
+        <div class="type-grid" qa-selector="generator-group-types" role="group" aria-label="Tipo de dado">
+          <button class="type-button active" type="button" data-type="person" qa-selector="generator-button-type-person">
             <svg class="type-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>
             <span>Pessoa</span>
           </button>
-          <button class="type-button" type="button" data-type="vehicle">
+          <button class="type-button" type="button" data-type="vehicle" qa-selector="generator-button-type-vehicle">
             <svg class="type-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16v3M19 16v3M3 16h18v-4l-2-6H5l-2 6z"></path><circle cx="7.5" cy="13" r="1"></circle><circle cx="16.5" cy="13" r="1"></circle></svg>
             <span>Veículo</span>
           </button>
-          <button class="type-button" type="button" data-type="company">
+          <button class="type-button" type="button" data-type="company" qa-selector="generator-button-type-company">
             <svg class="type-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4h11v17M15 9h5v12M2 21h20M8 8h3M8 12h3M8 16h3"></path></svg>
             <span>Empresa</span>
           </button>
@@ -193,33 +284,33 @@
         <div class="generator-run-options">
           <label class="generator-run-option uf-control" for="uf-select">
             <span>UF</span>
-            <select id="uf-select">
+            <select id="uf-select" qa-selector="generator-select-uf">
               <option value="ALL">Todas as UFs</option>
             </select>
           </label>
           <label class="generator-run-option" for="batch-size">
             <span>Quantidade</span>
-            <input id="batch-size" type="number" min="1" max="100" step="1" value="1" inputmode="numeric" title="De 1 a 100 registros">
+            <input id="batch-size" qa-selector="generator-input-batch-size" type="number" min="1" max="100" step="1" value="1" inputmode="numeric" title="De 1 a 100 registros">
           </label>
           <label class="generator-run-option" for="seed-value">
             <span>Seed <small>(opcional)</small></span>
-            <input id="seed-value" type="text" placeholder="qa-2026" autocomplete="off" title="Com a mesma seed, os mesmos dados são gerados de novo">
+            <input id="seed-value" qa-selector="generator-input-seed" type="text" placeholder="qa-2026" autocomplete="off" title="Com a mesma seed, os mesmos dados são gerados de novo">
           </label>
         </div>
-        <button id="open-vehicle-catalog-button" class="copy-all-button vehicle-catalog-trigger" type="button" hidden>
+        <button id="open-vehicle-catalog-button" qa-selector="generator-button-vehicle-catalog" class="copy-all-button vehicle-catalog-trigger" type="button" hidden>
           Cadastrar Marca x Modelo
         </button>
 
         <div id="person-options" class="format-options">
           <details class="format-options-collapsible">
-            <summary class="options-label">Opções de CPF</summary>
+            <summary class="options-label" qa-selector="generator-summary-person-options">Opções de CPF</summary>
             <div class="format-options-body">
               <label class="checkbox-option">
-                <input id="cpf-formatted" type="checkbox" checked>
+                <input id="cpf-formatted" qa-selector="generator-checkbox-cpf-formatted" type="checkbox" checked>
                 <span>Com pontuação</span>
               </label>
               <label class="options-label" for="age-range">Faixa etária</label>
-              <select id="age-range" class="option-select">
+              <select id="age-range" qa-selector="generator-select-age-range" class="option-select">
                 <option value="all">Todas as idades</option>
                 <option value="18-24">18 a 24 anos</option>
                 <option value="25-34">25 a 34 anos</option>
@@ -228,23 +319,23 @@
                 <option value="60-80">60 a 80 anos</option>
               </select>
               <label class="options-label" for="gender-select">Sexo</label>
-              <select id="gender-select" class="option-select">
+              <select id="gender-select" qa-selector="generator-select-gender" class="option-select">
                 <option value="">Aleatório</option>
                 <option value="Feminino">Feminino</option>
                 <option value="Masculino">Masculino</option>
               </select>
               <label class="options-label" for="city-input">Cidade específica</label>
-              <input id="city-input" class="option-select" type="text" list="city-datalist" placeholder="Opcional (ex.: Campinas)" autocomplete="off">
+              <input id="city-input" qa-selector="generator-input-city" class="option-select" type="text" list="city-datalist" placeholder="Opcional (ex.: Campinas)" autocomplete="off">
               <datalist id="city-datalist"></datalist>
               <label class="options-label" for="cep-input">CEP</label>
               <div class="cep-controls">
-                <input id="cep-input" class="option-select" type="text" inputmode="numeric" placeholder="01310-930" autocomplete="postal-code">
-                <button id="lookup-cep-button" class="copy-all-button" type="button">Consultar CEP</button>
+                <input id="cep-input" qa-selector="generator-input-cep" class="option-select" type="text" inputmode="numeric" placeholder="01310-930" autocomplete="postal-code">
+                <button id="lookup-cep-button" qa-selector="generator-button-lookup-cep" class="copy-all-button" type="button">Consultar CEP</button>
               </div>
               <label class="options-label" for="custom-mask">Máscara customizada</label>
-              <input id="custom-mask" class="option-select" type="text" value="###.###.###-##" autocomplete="off">
+              <input id="custom-mask" qa-selector="generator-input-custom-mask" class="option-select" type="text" value="###.###.###-##" autocomplete="off">
               <label class="options-label" for="pix-type">Tipo de chave Pix</label>
-              <select id="pix-type" class="option-select">
+              <select id="pix-type" qa-selector="generator-select-pix-type" class="option-select">
                 <option value="aleatoria">Aleatória</option>
                 <option value="cpf">CPF</option>
                 <option value="cnpj">CNPJ</option>
@@ -254,22 +345,22 @@
               <span class="options-label">Regras da senha</span>
               <label class="checkbox-option option-number">
                 <span>Tamanho</span>
-                <input id="password-length" type="number" min="4" max="64" value="12" inputmode="numeric">
+                <input id="password-length" qa-selector="generator-input-password-length" type="number" min="4" max="64" value="12" inputmode="numeric">
               </label>
               <label class="checkbox-option">
-                <input id="password-upper" type="checkbox" checked>
+                <input id="password-upper" qa-selector="generator-checkbox-password-upper" type="checkbox" checked>
                 <span>Maiúsculas</span>
               </label>
               <label class="checkbox-option">
-                <input id="password-lower" type="checkbox" checked>
+                <input id="password-lower" qa-selector="generator-checkbox-password-lower" type="checkbox" checked>
                 <span>Minúsculas</span>
               </label>
               <label class="checkbox-option">
-                <input id="password-digits" type="checkbox" checked>
+                <input id="password-digits" qa-selector="generator-checkbox-password-digits" type="checkbox" checked>
                 <span>Números</span>
               </label>
               <label class="checkbox-option">
-                <input id="password-symbols" type="checkbox" checked>
+                <input id="password-symbols" qa-selector="generator-checkbox-password-symbols" type="checkbox" checked>
                 <span>Símbolos</span>
               </label>
               <p class="options-hint">Cartão de crédito e demais dados são fictícios e destinam-se apenas a ambientes de teste.</p>
@@ -279,49 +370,54 @@
 
         <div id="company-options" class="format-options is-hidden">
           <details class="format-options-collapsible">
-            <summary class="options-label">Opções de CNPJ</summary>
+            <summary class="options-label" qa-selector="generator-summary-company-options">Opções de CNPJ</summary>
             <div class="format-options-body">
               <label class="checkbox-option">
-                <input id="cnpj-alphanumeric" type="checkbox">
+                <input id="cnpj-alphanumeric" qa-selector="generator-checkbox-cnpj-alphanumeric" type="checkbox">
                 <span>Alfanumérico</span>
               </label>
               <label class="checkbox-option">
-                <input id="cnpj-formatted" type="checkbox" checked>
+                <input id="cnpj-formatted" qa-selector="generator-checkbox-cnpj-formatted" type="checkbox" checked>
                 <span>Com pontuação</span>
               </label>
             </div>
           </details>
         </div>
 
-        <button id="generate-button" class="generate-button" type="button">
+        <button id="generate-button" qa-selector="generator-button-generate" class="generate-button" type="button">
           <svg class="generate-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3"></path></svg>
           <span>Gerar <span id="generate-label">Pessoa</span></span>
         </button>
       </section>
 
-      <section id="result-section" class="result-section is-hidden" aria-live="polite">
+      <section id="result-section" qa-selector="result-section-main" class="result-section is-hidden" aria-live="polite">
         <div class="result-heading">
-          <h2 id="result-title">Pessoa gerada</h2>
+          <h2 id="result-title" qa-selector="result-text-title">Pessoa gerada</h2>
           <div class="result-actions">
-            <button id="copy-json-button" class="copy-all-button" type="button">Copiar JSON</button>
+            <button id="copy-json-button" qa-selector="result-button-copy-json" class="copy-all-button" type="button">Copiar JSON</button>
             <div class="menu-anchor">
-              <button id="download-menu-button" class="copy-all-button download-menu-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="download-menu">Baixar <span aria-hidden="true">▾</span></button>
-              <div id="download-menu" class="action-menu" role="menu" aria-label="Baixar registros" hidden>
-                <button id="export-json-button" class="action-menu-item" type="button" role="menuitem">JSON</button>
-                <button id="export-csv-button" class="action-menu-item" type="button" role="menuitem">CSV</button>
-                <button id="export-sql-button" class="action-menu-item" type="button" role="menuitem">SQL</button>
-                <button id="export-xml-button" class="action-menu-item" type="button" role="menuitem">XML</button>
+              <button id="download-menu-button" qa-selector="result-button-download" class="copy-all-button download-menu-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="download-menu">Baixar <span aria-hidden="true">▾</span></button>
+              <div id="download-menu" qa-selector="result-menu-download" class="action-menu" role="menu" aria-label="Baixar registros" hidden>
+                <button id="export-json-button" qa-selector="result-menuitem-export-json" class="action-menu-item" type="button" role="menuitem">JSON</button>
+                <button id="export-csv-button" qa-selector="result-menuitem-export-csv" class="action-menu-item" type="button" role="menuitem">CSV</button>
+                <button id="export-sql-button" qa-selector="result-menuitem-export-sql" class="action-menu-item" type="button" role="menuitem">SQL</button>
+                <button id="export-xml-button" qa-selector="result-menuitem-export-xml" class="action-menu-item" type="button" role="menuitem">XML</button>
               </div>
             </div>
           </div>
         </div>
         <div class="history-controls">
-          <select id="generation-history" class="option-select" aria-label="Histórico de gerações"></select>
-          <button id="restore-history-button" class="copy-all-button" type="button">Restaurar</button>
-          <button id="delete-history-button" class="copy-all-button history-delete-button" type="button" title="Excluir do histórico a geração selecionada"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg><span>Excluir</span></button>
+          <select id="generation-history" qa-selector="history-select-entries" class="option-select" aria-label="Histórico de gerações"></select>
+          <button id="restore-history-button" qa-selector="history-button-restore" class="copy-all-button" type="button">Restaurar</button>
+          <button id="delete-history-button" qa-selector="history-button-delete" class="copy-all-button history-delete-button" type="button" title="Excluir do histórico a geração selecionada"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg><span>Excluir</span></button>
         </div>
-        <p id="batch-status" class="batch-status" role="status" aria-live="polite"></p>
-        <div id="result-fields" class="result-fields"></div>
+        <p id="batch-status" qa-selector="result-text-status" class="batch-status" role="status" aria-live="polite"></p>
+        <div class="result-search">
+          <svg class="result-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path></svg>
+          <input id="result-search" qa-selector="result-input-search" class="result-search-input" type="search" placeholder="Buscar dado" aria-label="Buscar dado no resultado" aria-controls="result-fields" autocomplete="off" spellcheck="false">
+        </div>
+        <p id="result-search-empty" qa-selector="result-text-search-empty" class="result-search-empty" role="status" hidden></p>
+        <div id="result-fields" qa-selector="result-list-fields" class="result-fields"></div>
       </section>
       </div>
 
@@ -330,54 +426,134 @@
         <span class="dot" aria-hidden="true"></span>
         <span>Chrome &amp; Edge</span>
         <span class="dot" aria-hidden="true"></span>
-        <a href="privacy.html" target="_blank">Privacidade</a>
+        <a href="privacy.html" qa-selector="footer-link-privacy" target="_blank">Privacidade</a>
       </footer>
     </main>
-    <div id="mapping-modal" class="mapping-modal" hidden>
-      <div class="mapping-modal-backdrop" data-modal-close></div>
-      <section class="mapping-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="mapping-modal-title">
-        <h2 id="mapping-modal-title">Nome do mapeamento</h2>
+    <div id="mapping-modal" qa-selector="name-modal-overlay" class="mapping-modal" hidden>
+      <div class="mapping-modal-backdrop" data-modal-close qa-selector="name-modal-backdrop"></div>
+      <section class="mapping-modal-dialog" qa-selector="name-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="mapping-modal-title">
+        <h2 id="mapping-modal-title" qa-selector="name-modal-text-title">Nome do mapeamento</h2>
         <label for="mapping-name-input">Nome</label>
-        <input id="mapping-name-input" type="text" autocomplete="off" maxlength="80">
-        <p id="mapping-modal-error" class="mapping-modal-error" role="alert"></p>
+        <input id="mapping-name-input" qa-selector="name-modal-input-name" type="text" autocomplete="off" maxlength="80">
+        <p id="mapping-modal-error" qa-selector="name-modal-text-error" class="mapping-modal-error" role="alert"></p>
         <div class="mapping-modal-actions">
-          <button id="mapping-modal-cancel" class="copy-all-button" type="button">Cancelar</button>
-          <button id="mapping-modal-confirm" class="generate-button compact-button" type="button">Salvar</button>
+          <button id="mapping-modal-cancel" qa-selector="name-modal-button-cancel" class="copy-all-button" type="button">Cancelar</button>
+          <button id="mapping-modal-confirm" qa-selector="name-modal-button-confirm" class="generate-button compact-button" type="button">Salvar</button>
         </div>
       </section>
     </div>
-    <div id="vehicle-catalog-modal" class="mapping-modal vehicle-catalog-modal" hidden>
-      <div class="mapping-modal-backdrop" data-vehicle-modal-close></div>
-      <section class="mapping-modal-dialog vehicle-catalog-dialog" role="dialog" aria-modal="true" aria-labelledby="vehicle-catalog-modal-title">
+    <div id="vehicle-catalog-modal" qa-selector="vehicle-catalog-modal-overlay" class="mapping-modal vehicle-catalog-modal" hidden>
+      <div class="mapping-modal-backdrop" data-vehicle-modal-close qa-selector="vehicle-catalog-modal-backdrop"></div>
+      <section class="mapping-modal-dialog vehicle-catalog-dialog" qa-selector="vehicle-catalog-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="vehicle-catalog-modal-title">
         <div class="vehicle-catalog-modal-heading">
           <h2 id="vehicle-catalog-modal-title">Cadastrar Marca x Modelo</h2>
-          <button id="close-vehicle-catalog-button" class="icon-button" type="button" aria-label="Fechar catálogo">
+          <button id="close-vehicle-catalog-button" qa-selector="vehicle-catalog-button-close" class="icon-button" type="button" aria-label="Fechar catálogo">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
           </button>
         </div>
         <div class="vehicle-catalog-form">
-          <input id="vehicle-brand-input" type="text" maxlength="60" placeholder="Marca">
-          <input id="vehicle-model-input" type="text" maxlength="60" placeholder="Modelo">
-          <button id="vehicle-add-button" class="copy-all-button" type="button">Adicionar</button>
+          <input id="vehicle-brand-input" qa-selector="vehicle-catalog-input-brand" type="text" maxlength="60" placeholder="Marca">
+          <input id="vehicle-model-input" qa-selector="vehicle-catalog-input-model" type="text" maxlength="60" placeholder="Modelo">
+          <button id="vehicle-add-button" qa-selector="vehicle-catalog-button-add" class="copy-all-button" type="button">Adicionar</button>
         </div>
-        <p id="vehicle-catalog-status" class="page-fields-status" aria-live="polite"></p>
-        <div id="vehicle-catalog-list" class="vehicle-catalog-list"></div>
+        <p id="vehicle-catalog-status" qa-selector="vehicle-catalog-text-status" class="page-fields-status" aria-live="polite"></p>
+        <p class="vehicle-catalog-note">Marcas padrão são só leitura. A geração sorteia entre as marcas e os modelos padrão e os que você cadastrar.</p>
+        <div id="vehicle-catalog-list" qa-selector="vehicle-catalog-list-brands" class="vehicle-catalog-list"></div>
       </section>
     </div>
-    <div id="shortcuts-modal" class="mapping-modal shortcuts-modal" hidden>
-      <div class="mapping-modal-backdrop" data-shortcuts-modal-close></div>
-      <section class="mapping-modal-dialog shortcuts-dialog" role="dialog" aria-modal="true" aria-labelledby="shortcuts-modal-title" aria-describedby="shortcuts-modal-hint">
+    <div id="shortcuts-modal" qa-selector="shortcuts-modal-overlay" class="mapping-modal shortcuts-modal" hidden>
+      <div class="mapping-modal-backdrop" data-shortcuts-modal-close qa-selector="shortcuts-modal-backdrop"></div>
+      <section class="mapping-modal-dialog shortcuts-dialog" qa-selector="shortcuts-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="shortcuts-modal-title" aria-describedby="shortcuts-modal-hint">
         <div class="vehicle-catalog-modal-heading shortcuts-modal-heading">
           <h2 id="shortcuts-modal-title">Atalhos de teclado</h2>
-          <button id="close-shortcuts-button" class="icon-button" type="button" aria-label="Fechar atalhos de teclado">
+          <button id="close-shortcuts-button" qa-selector="shortcuts-modal-button-close" class="icon-button" type="button" aria-label="Fechar atalhos de teclado">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
           </button>
         </div>
-        <p id="shortcuts-modal-hint" class="shortcuts-hint">Clique no atalho e pressione a nova combinação. Use ao menos Alt, Ctrl ou Shift; Esc cancela. Os atalhos funcionam com a extensão aberta.</p>
-        <ul id="shortcuts-list" class="shortcuts-list"></ul>
-        <p id="shortcuts-status" class="shortcuts-status" role="status" aria-live="polite"></p>
+        <p id="shortcuts-modal-hint" class="shortcuts-hint">Clique no atalho e pressione a nova combinação. Use ao menos Alt, Ctrl ou Shift; Esc cancela. Os atalhos funcionam aqui e na página testada, com o FakeData aberto no painel lateral ou numa aba.</p>
+        <ul id="shortcuts-list" qa-selector="shortcuts-modal-list-items" class="shortcuts-list"></ul>
+        <p id="shortcuts-status" qa-selector="shortcuts-modal-text-status" class="shortcuts-status" role="status" aria-live="polite"></p>
         <div class="mapping-modal-actions">
-          <button id="restore-shortcuts-button" class="copy-all-button" type="button">Restaurar padrões</button>
+          <button id="restore-shortcuts-button" qa-selector="shortcuts-modal-button-restore" class="copy-all-button" type="button">Restaurar padrões</button>
+        </div>
+      </section>
+    </div>
+    <div id="custom-theme-modal" class="mapping-modal custom-theme-modal" hidden>
+      <div class="mapping-modal-backdrop" data-custom-theme-close></div>
+      <section class="mapping-modal-dialog custom-theme-dialog" qa-selector="custom-theme-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="custom-theme-title" aria-describedby="custom-theme-hint">
+        <div class="vehicle-catalog-modal-heading">
+          <h2 id="custom-theme-title">Tema personalizado</h2>
+          <button id="close-custom-theme-button" qa-selector="custom-theme-modal-button-close" class="icon-button" type="button" aria-label="Fechar sem salvar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+          </button>
+        </div>
+        <p id="custom-theme-hint" class="shortcuts-hint">Escolha quatro cores. Cartões, bordas e texto secundário são calculados a partir delas e ajustados para continuar legíveis. O editor fica no tema de base; só a prévia muda.</p>
+        <div class="custom-theme-layout">
+          <div class="custom-theme-controls">
+            <label class="custom-theme-base" for="custom-theme-base">Começar de</label>
+            <select id="custom-theme-base" qa-selector="custom-theme-modal-select-base"></select>
+            <div class="custom-color-row">
+              <label for="custom-color-background" class="custom-color-name">Fundo<small>Janela, cartões e campos</small></label>
+              <div class="custom-color-inputs"><input id="custom-color-background" qa-selector="custom-theme-modal-color-background" type="color" data-color-key="background"><input id="custom-hex-background" qa-selector="custom-theme-modal-input-hex-background" class="custom-color-hex" type="text" data-color-key="background" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Fundo: código hexadecimal"></div>
+              <span class="custom-color-ratio" data-ratio-for="background"></span>
+            </div>
+            <div class="custom-color-row">
+              <label for="custom-color-text" class="custom-color-name">Texto<small>O texto secundário é calculado a partir dele</small></label>
+              <div class="custom-color-inputs"><input id="custom-color-text" qa-selector="custom-theme-modal-color-text" type="color" data-color-key="text"><input id="custom-hex-text" qa-selector="custom-theme-modal-input-hex-text" class="custom-color-hex" type="text" data-color-key="text" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Texto: código hexadecimal"></div>
+              <span class="custom-color-ratio" data-ratio-for="text"></span>
+            </div>
+            <div class="custom-color-row">
+              <label for="custom-color-accent" class="custom-color-name">Ação<small>Preencher todos, aba ativa e foco</small></label>
+              <div class="custom-color-inputs"><input id="custom-color-accent" qa-selector="custom-theme-modal-color-accent" type="color" data-color-key="accent"><input id="custom-hex-accent" qa-selector="custom-theme-modal-input-hex-accent" class="custom-color-hex" type="text" data-color-key="accent" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Ação: código hexadecimal"></div>
+              <span class="custom-color-ratio" data-ratio-for="accent"></span>
+            </div>
+            <div class="custom-color-row">
+              <label for="custom-color-mark" class="custom-color-name">Marca-texto<small>Campo marcado, aqui e na página</small></label>
+              <div class="custom-color-inputs"><input id="custom-color-mark" qa-selector="custom-theme-modal-color-mark" type="color" data-color-key="mark"><input id="custom-hex-mark" qa-selector="custom-theme-modal-input-hex-mark" class="custom-color-hex" type="text" data-color-key="mark" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Marca-texto: código hexadecimal"></div>
+              <span class="custom-color-ratio" data-ratio-for="mark"></span>
+            </div>
+            <div id="custom-theme-alert" qa-selector="custom-theme-modal-alert-contrast" class="custom-theme-alert" role="status" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19z"></path><path d="M12 10v4M12 17v.5"></path></svg>
+              <div>
+                <p id="custom-theme-alert-text"></p>
+                <button id="custom-theme-fix" qa-selector="custom-theme-modal-button-fix" class="copy-all-button" type="button"></button>
+              </div>
+            </div>
+            <p class="custom-theme-note">As cores de erro e de “Preenchido” vêm do tema de base e são ajustadas para ficar legíveis no seu fundo.</p>
+          </div>
+          <div class="custom-theme-preview-wrap">
+            <span id="custom-theme-preview-label" class="custom-theme-base">Prévia</span>
+            <div id="custom-theme-preview" class="custom-theme-preview" data-theme="custom" inert role="img" aria-labelledby="custom-theme-preview-label">
+              <div class="preview-tabs"><span class="preview-tab is-active">Mapear campos</span><span class="preview-tab">Gerar dados</span></div>
+              <div class="preview-card is-marked">
+                <div class="preview-card-head"><b>CPF</b><span>texto</span></div>
+                <div class="preview-chips"><span class="field-chip chip-marked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5-8 8H6v-5z"></path><path d="M4 21h9"></path></svg>Marcado na página</span><span class="field-chip chip-warning"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19z"></path><path d="M12 10v4M12 17v.5"></path></svg>Seletor frágil</span></div>
+                <span class="preview-input">#cpf</span>
+                <span class="preview-muted">Gerado ao preencher</span>
+              </div>
+              <div class="preview-card is-filled">
+                <div class="preview-card-head"><b>Nome completo</b><span>texto</span></div>
+                <div class="preview-chips"><span class="field-chip chip-filled"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Preenchido</span></div>
+                <span class="preview-input">Davi Gomes Martins</span>
+              </div>
+              <div class="preview-bar"><span class="preview-button is-ghost">Limpar</span><span class="preview-button">Salvar</span><span class="preview-button is-primary">Preencher todos</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="mapping-modal-actions custom-theme-actions">
+          <button id="custom-theme-reset" qa-selector="custom-theme-modal-button-reset" class="copy-all-button" type="button">Restaurar padrão</button>
+          <button id="custom-theme-save" qa-selector="custom-theme-modal-button-save" class="generate-button compact-button" type="button">Salvar tema</button>
+        </div>
+      </section>
+    </div>
+    <div id="confirm-modal" qa-selector="confirm-modal-overlay" class="mapping-modal confirm-modal" hidden>
+      <div class="mapping-modal-backdrop" data-confirm-modal-close qa-selector="confirm-modal-backdrop"></div>
+      <section class="mapping-modal-dialog confirm-dialog" qa-selector="confirm-modal-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-modal-title" aria-describedby="confirm-modal-message">
+        <h2 id="confirm-modal-title" qa-selector="confirm-modal-text-title"></h2>
+        <p id="confirm-modal-message" qa-selector="confirm-modal-text-message" class="confirm-modal-message"></p>
+        <div class="mapping-modal-actions confirm-modal-actions">
+          <button id="confirm-modal-cancel" qa-selector="confirm-modal-button-cancel" class="copy-all-button" type="button">Cancelar</button>
+          <button id="confirm-modal-confirm" qa-selector="confirm-modal-button-confirm" class="generate-button compact-button confirm-modal-confirm is-danger" type="button">Excluir</button>
         </div>
       </section>
     </div>

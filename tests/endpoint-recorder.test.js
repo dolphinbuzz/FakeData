@@ -1,0 +1,201 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createContentPageDOM } from "./fixtures/dom-factory.js";
+
+const SOURCE = "fakedata-endpoint-recorder";
+
+// XHR falso: o jsdom tentaria ir à rede com o XMLHttpRequest real.
+class FakeXhr {
+  constructor() {
+    this.listeners = {};
+    this.sentHeaders = [];
+    this.responseType = "";
+    this.status = 0;
+    this.responseText = "";
+    this.responseHeaders = {};
+  }
+  open(method, url) {
+    this.openedWith = [method, url];
+  }
+  setRequestHeader(name, value) {
+    this.sentHeaders.push([name, value]);
+  }
+  send(body) {
+    this.sentBody = body;
+  }
+  addEventListener(type, listener) {
+    this.listeners[type] = listener;
+  }
+  getResponseHeader(name) {
+    return this.responseHeaders[name.toLowerCase()] || null;
+  }
+  respond(status, text, contentType = "application/json") {
+    this.status = status;
+    this.responseText = text;
+    this.response = this.responseType === "json" ? JSON.parse(text) : text;
+    this.responseHeaders["content-type"] = contentType;
+    this.listeners.loadend();
+  }
+}
+
+let posted;
+
+async function loadRecorder() {
+  vi.resetModules();
+  await import("../src/scripts/endpoint-recorder.js");
+}
+
+function flush() {
+  return new Promise((resolveFlush) => setTimeout(resolveFlush, 0));
+}
+
+beforeEach(() => {
+  createContentPageDOM({ url: "https://app.example.test/pagina" });
+  posted = [];
+  window.XMLHttpRequest = FakeXhr;
+  window.postMessage = vi.fn((data, targetOrigin) => posted.push({ data, targetOrigin }));
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("endpoint-recorder (mundo MAIN)", () => {
+  it("captura fetch com headers, corpo e caminho do token sem enviar o valor", async () => {
+    const pageFetch = vi.fn(async () => new Response(JSON.stringify({ data: { accessToken: "segredo-de-verdade-123" } }), {
+      status: 201,
+      headers: { "content-type": "application/json" }
+    }));
+    window.fetch = pageFetch;
+    await loadRecorder();
+
+    const response = await window.fetch("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer abc" },
+      body: '{"email":"qa@teste.com"}'
+    });
+    await flush();
+
+    expect(response.status).toBe(201);
+    expect(pageFetch).toHaveBeenCalledWith("/api/login", expect.objectContaining({ method: "POST" }));
+    expect(posted).toHaveLength(1);
+    expect(posted[0].targetOrigin).toBe("https://app.example.test");
+    expect(posted[0].data.source).toBe(SOURCE);
+    expect(posted[0].data.request).toMatchObject({
+      type: "fetch",
+      method: "POST",
+      url: "https://app.example.test/api/login",
+      headers: [["content-type", "application/json"], ["authorization", "Bearer abc"]],
+      body: '{"email":"qa@teste.com"}',
+      status: 201,
+      responseContentType: "application/json",
+      tokenPaths: ["data.accessToken"]
+    });
+    expect(JSON.stringify(posted[0].data)).not.toContain("segredo-de-verdade-123");
+  });
+
+  it("lê método, headers e corpo de um Request e registra falha de rede com status 0", async () => {
+    window.fetch = vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    await loadRecorder();
+
+    const request = new Request("https://api.outra.test/itens", { method: "PUT", headers: { "X-Trace": "1" }, body: "a=1" });
+    await expect(window.fetch(request)).rejects.toThrow("Failed to fetch");
+    await flush();
+
+    expect(posted[0].data.request).toMatchObject({
+      method: "PUT",
+      url: "https://api.outra.test/itens",
+      body: "a=1",
+      status: 0,
+      tokenPaths: []
+    });
+    expect(posted[0].data.request.headers).toContainEqual(["x-trace", "1"]);
+  });
+
+  it("serializa URLSearchParams, FormData com arquivo e corpo binário", async () => {
+    window.fetch = vi.fn(async () => new Response("ok", { status: 200, headers: { "content-type": "text/plain" } }));
+    await loadRecorder();
+
+    await window.fetch("/form", { method: "POST", body: new URLSearchParams({ a: "1", b: "2" }) });
+    const form = new window.FormData();
+    form.append("nome", "Ana");
+    form.append("foto", new window.File(["x"], "rosto.png"));
+    await window.fetch("/upload", { method: "POST", body: form });
+    await window.fetch("/bin", { method: "POST", body: new Uint8Array([1, 2, 3]) });
+    await flush();
+
+    expect(posted[0].data.request.body).toBe("a=1&b=2");
+    expect(posted[0].data.request.headers).toContainEqual(["content-type", "application/x-www-form-urlencoded;charset=UTF-8"]);
+    expect(posted[1].data.request.formData).toEqual([
+      { key: "nome", value: "Ana", type: "text" },
+      { key: "foto", value: "rosto.png", type: "file" }
+    ]);
+    expect(posted[2].data.request.body).toBe("[binário: 3 bytes]");
+  });
+
+  it("corta corpos grandes antes de enviar ao content script", async () => {
+    window.fetch = vi.fn(async () => new Response(null, { status: 204 }));
+    await loadRecorder();
+    await window.fetch("/grande", { method: "POST", body: "x".repeat(70000) });
+    await flush();
+    expect(posted[0].data.request.body).toHaveLength(16384);
+    expect(posted[0].data.request.bodyTruncated).toBe(true);
+  });
+
+  it("captura XHR com headers definidos pela página e token em resposta texto", async () => {
+    await loadRecorder();
+    const xhr = new window.XMLHttpRequest();
+    xhr.open("post", "/api/session");
+    xhr.setRequestHeader("Content-Type", "application/json");
+    xhr.send('{"senha":"1"}');
+    expect(xhr.sentBody).toBe('{"senha":"1"}');
+    xhr.respond(200, JSON.stringify({ token: "abcdefghijk" }));
+
+    expect(posted[0].data.request).toMatchObject({
+      type: "xhr",
+      method: "post",
+      url: "https://app.example.test/api/session",
+      headers: [["Content-Type", "application/json"]],
+      body: '{"senha":"1"}',
+      status: 200,
+      tokenPaths: ["token"]
+    });
+  });
+
+  it("lê token de XHR com responseType json e ignora resposta que não é JSON", async () => {
+    await loadRecorder();
+    const json = new window.XMLHttpRequest();
+    json.responseType = "json";
+    json.open("GET", "https://api.example.test/me");
+    json.send();
+    json.respond(200, JSON.stringify({ auth: { jwt: "123456789" } }));
+
+    const html = new window.XMLHttpRequest();
+    html.open("GET", "/pagina");
+    html.send();
+    html.respond(200, "<p>token</p>", "text/html");
+
+    expect(posted[0].data.request.tokenPaths).toEqual(["auth.jwt"]);
+    expect(posted[1].data.request.tokenPaths).toEqual([]);
+  });
+
+  it("não instala duas vezes na mesma página", async () => {
+    const pageFetch = vi.fn(async () => new Response("", { status: 200 }));
+    window.fetch = pageFetch;
+    await loadRecorder();
+    await loadRecorder();
+    await window.fetch("/uma");
+    await flush();
+    expect(posted).toHaveLength(1);
+  });
+
+  it("a mensagem usa o mesmo identificador que o content script coletor espera", () => {
+    const recorder = readFileSync(resolve("src/scripts/endpoint-recorder.js"), "utf8");
+    const collector = readFileSync(resolve("src/scripts/endpoint-collector.js"), "utf8");
+    expect(recorder).toContain(`"${SOURCE}"`);
+    expect(collector).toContain(`"${SOURCE}"`);
+  });
+});

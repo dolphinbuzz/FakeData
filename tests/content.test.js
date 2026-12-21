@@ -210,7 +210,7 @@ describe("content script", () => {
       .toEqual({ filled: true });
     expect(document.querySelector("#cpf").value).toBe("12345678909");
     expect(await sendContentMessage({ action: ACTIONS.MARK_FIELD, selector: "(//input)[1]" })).toEqual({ marked: true });
-    expect(document.querySelector("#email").style.outline).toContain("#ef4444");
+    expect(document.querySelector("#email").style.outline).toContain("#f2d531");
     expect(await sendContentMessage({ action: ACTIONS.UNMARK_FIELD, selector: "(//input)[1]" })).toEqual({ unmarked: true });
     const cleared = await sendContentMessage({ action: ACTIONS.CLEAR_PAGE_FIELDS, selectors: ["//input[@name='cpf']"] });
     expect(cleared.failed).toEqual([]);
@@ -222,7 +222,7 @@ describe("content script", () => {
 
   it("marca, desmarca e destaca um campo", async () => {
     expect(await sendContentMessage({ action: ACTIONS.MARK_FIELD, selector: "#email" })).toEqual({ marked: true });
-    expect(document.querySelector("#email").style.outline).toContain("#ef4444");
+    expect(document.querySelector("#email").style.outline).toContain("#f2d531");
     expect(await sendContentMessage({ action: ACTIONS.UNMARK_FIELD, selector: "#email" })).toEqual({ unmarked: true });
     expect(await sendContentMessage({ action: ACTIONS.HIGHLIGHT_FIELD, selector: "#email" })).toEqual({ highlighted: true });
     expect(document.querySelector("#email").scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "center" });
@@ -243,7 +243,7 @@ describe("content script", () => {
     it("usa !important para vencer páginas com outline: none !important", async () => {
       // demo.automationtesting.in tem `.form-control { outline: none !important }`.
       expect(await highlightEmail()).toEqual({ highlighted: true });
-      expect(email().style.getPropertyValue("outline")).toContain("#ef4444");
+      expect(email().style.getPropertyValue("outline")).toContain("#f2d531");
       expect(email().style.getPropertyPriority("outline")).toBe("important");
     });
 
@@ -253,7 +253,7 @@ describe("content script", () => {
       await highlightEmail();
       // 700 ms depois do segundo clique o primeiro tempo já teria acabado: continua destacado.
       vi.advanceTimersByTime(1000);
-      expect(email().style.getPropertyValue("outline")).toContain("#ef4444");
+      expect(email().style.getPropertyValue("outline")).toContain("#f2d531");
       vi.advanceTimersByTime(500);
       expect(email().style.getPropertyValue("outline")).toBe("");
       expect(email().style.getPropertyPriority("outline")).toBe("");
@@ -272,8 +272,8 @@ describe("content script", () => {
       await highlightEmail();
       await sendContentMessage({ action: ACTIONS.MARK_FIELD, selector: "#email" });
       vi.advanceTimersByTime(1500);
-      expect(email().style.getPropertyValue("outline")).toContain("#ef4444");
-      // Ao desmarcar, volta ao estilo de antes de tudo, não ao vermelho do destaque.
+      expect(email().style.getPropertyValue("outline")).toContain("#f2d531");
+      // Ao desmarcar, volta ao estilo de antes de tudo, não ao amarelo do destaque.
       await sendContentMessage({ action: ACTIONS.UNMARK_FIELD, selector: "#email" });
       expect(email().style.getPropertyValue("outline")).toBe("");
     });
@@ -466,6 +466,45 @@ describe("content script", () => {
     setTimeoutSpy.mockRestore();
   });
 
+  // Bug: Limpar durante o Preencher todos deixava os campos seguintes serem preenchidos
+  // depois da limpeza (e a etiqueta Preenchido voltava no popup).
+  it("Limpar interrompe um Preencher todos em andamento", async () => {
+    const preenchimento = sendContentMessage({
+      action: ACTIONS.FILL_ALL,
+      delay: 30,
+      fields: [
+        { selector: "#email", value: "a@example.test" },
+        { selector: "#cpf", value: "12345678900" },
+        { selector: "#uf", value: "SP" }
+      ]
+    });
+    await new Promise((resolveTick) => setTimeout(resolveTick, 10));
+    expect(document.querySelector("#email").value).toBe("a@example.test");
+
+    const limpeza = await sendContentMessage({ action: ACTIONS.CLEAR_PAGE_FIELDS, selectors: ["#email", "#cpf", "#uf"] });
+    expect(limpeza).toEqual({ cleared: 3, total: 3, failed: [] });
+
+    expect(await preenchimento).toEqual({ filled: 0, total: 3, failed: [], cancelled: true });
+    expect(document.querySelector("#email").value).toBe("");
+    expect(document.querySelector("#cpf").value).toBe("");
+    expect(document.querySelector("#uf").value).toBe("");
+    // O preenchimento interrompido não deixa nada para desfazer.
+    expect(await sendContentMessage({ action: ACTIONS.UNDO_FILL })).toMatchObject({ restored: 0 });
+  });
+
+  it("apaga o campo que terminou de ser preenchido depois do Limpar", async () => {
+    const uf = document.querySelector("#uf");
+    // Select sem opções: o preenchimento fica esperando as opções carregarem.
+    uf.innerHTML = "";
+    const preenchimento = sendContentMessage({ action: ACTIONS.FILL_ALL, fields: [{ selector: "#uf", value: "SP" }] });
+    await new Promise((resolveTick) => setTimeout(resolveTick, 20));
+    await sendContentMessage({ action: ACTIONS.CLEAR_PAGE_FIELDS, selectors: ["#uf"] });
+    uf.innerHTML = '<option value="">Selecione</option><option value="SP">SP</option>';
+
+    expect(await preenchimento).toMatchObject({ cancelled: true });
+    expect(uf.value).toBe("");
+  });
+
   it("atualiza o título do botão de campo quando o preenchimento falha", async () => {
     await sendContentMessage({
       action: ACTIONS.UPDATE_PAGE_FIELD_CONTROLS,
@@ -573,7 +612,7 @@ describe("content script", () => {
     `);
 
     expect((await sendContentMessage({ action: ACTIONS.MARK_FIELD, selector: "#sel2-a" })).marked).toBe(true);
-    expect(document.querySelector("#select2-sel2-a-container").style.outline).toContain("#ef4444");
+    expect(document.querySelector("#select2-sel2-a-container").style.outline).toContain("#f2d531");
     expect((await sendContentMessage({ action: ACTIONS.MARK_FIELD, selector: "#sel2-b" })).marked).toBe(true);
     expect((await sendContentMessage({ action: ACTIONS.UNMARK_FIELD, selector: "#sel2-b" })).unmarked).toBe(true);
   });
@@ -584,7 +623,7 @@ describe("content script", () => {
     `);
 
     expect((await sendContentMessage({ action: ACTIONS.MARK_FIELD, selector: "#oculto" })).marked).toBe(true);
-    expect(document.querySelector("#grupo").style.outline).toContain("#ef4444");
+    expect(document.querySelector("#grupo").style.outline).toContain("#f2d531");
     expect((await sendContentMessage({ action: ACTIONS.UNMARK_FIELD, selector: "#oculto" })).unmarked).toBe(true);
   });
 
@@ -780,7 +819,7 @@ describe("content script", () => {
       fields: [{ key: "email-field", selector: "#email", label: "E-mail" }]
     });
     expect((await sendContentMessage({ action: ACTIONS.MARK_FIELD, selector: "#email" })).marked).toBe(true);
-    expect(document.querySelector("#email").style.outline).toContain("#ef4444");
+    expect(document.querySelector("#email").style.outline).toContain("#f2d531");
 
     expect(await sendContentMessage({ action: ACTIONS.CLEAR_PAGE_FIELDS, selectors: ["#email"] }))
       .toEqual({ cleared: 1, total: 1, failed: [] });

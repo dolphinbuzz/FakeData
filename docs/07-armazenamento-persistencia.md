@@ -25,6 +25,14 @@ Estrutura hierárquica por Base URL:
 }
 ```
 
+Perfis do mapeamento automático têm também `autoMap: { route, path, state, createdAt, updatedAt }`, id `auto::<route>::<estado>` e campos com `kind` (`"field"` ou `"button"`); botões têm `dataType: "button"`. O campo é opcional: perfis antigos não mudam (ADR 016).
+
+#### `fakedata-auto-map`
+```json
+{ "active": true, "paused": false, "origin": "https://exemplo.com.br", "startedAt": 1797882488441, "finishedAt": 1797882999000 }
+```
+Sessão do mapeamento automático, lida pelo content script de cada página da origem e pela visão aberta (ambos acompanham `storage.onChanged`). Fica em `local`, e não em `session`, porque content scripts não leem `chrome.storage.session` sem mudar o nível de acesso. Ao finalizar, `active` vai a `false` (a chave fica).
+
 #### `fakedata-vehicle-catalog`
 ```json
 [
@@ -41,11 +49,12 @@ true  // boolean: mostra/oculta botões flutuantes
 #### `fakedata-shortcuts`
 ```json
 { "scan": "Alt+Shift+S", "fill": "Alt+Shift+P", "floating": "Alt+Shift+F",
-  "save": "Alt+Shift+L", "mark": "Alt+Shift+M", "clear": "Alt+Shift+C" }
+  "save": "Alt+Shift+L", "mark": "Alt+Shift+H", "clear": "Alt+Shift+C", "version": 2 }
 ```
 Atalhos escolhidos no modal Atalhos de teclado. Ausente ou inválido: valem os padrões
 (`mergeWithDefaults` em `domain/keyboard-shortcuts.js`); um valor inválido cai no padrão da
-ação e atalhos repetidos fazem tudo voltar aos padrões.
+ação e atalhos repetidos fazem tudo voltar aos padrões. Dados sem `version` (gravados até a
+1.0.1) com `mark: "Alt+Shift+M"`, o padrão antigo, passam a `Alt+Shift+H`.
 
 ### Operações CRUD
 
@@ -87,11 +96,20 @@ chrome.storage.local.get({ "fakedata-floating-controls": true }, (r) => {
 chrome.storage.local.set({ "fakedata-floating-controls": visible });
 ```
 
+## Chrome Storage (chrome.storage.session) — mapeamento de endpoints
+Só em memória: o navegador apaga ao fechar. Nada do mapeamento vai para `chrome.storage.local` (ADR 015).
+- `fakedata-endpoint-mapping`: `{ active, tabId, origin, startedAt, tabClosed? }`
+- `fakedata-endpoint-request:<id>`: uma requisição já validada e mascarada (`method`, `url`, `headers`, `body`/`formData`, `bodyMode`, `bodyTruncated`, `status`, `durationMs`, `tokenPaths`, `sensitive` com nome/variável — nunca o valor —, `capturedAt`)
+- `fakedata-endpoint-count`: requisições gravadas na sessão (teto de 500)
+- Acesso `TRUSTED_AND_UNTRUSTED_CONTEXTS` só enquanto o mapeamento está ativo (o content script coletor grava); volta a `TRUSTED_CONTEXTS` ao finalizar
+- Exportar ou Descartar remove as três famílias de chaves e desregistra os scripts de captura
+
 ## LocalStorage (Preferências UI)
 
 | Chave | Tipo | Default | Descrição |
 |-------|------|---------|-----------|
-| `fakedata-theme` | `"light"\|"dark"` | `"dark"` | Tema visual |
+| `fakedata-appearance` | objeto (JSON) | ausente | Cópia da aparência só para a primeira pintura (`theme-boot.js`); a fonte é `chrome.storage.local.appearance` = `{ theme, custom, textSize, spacing, motion }` (padrão: `theme: "system"`, ADR 014) |
+| `fakedata-theme` | `"light"\|"dark"` | ausente | Escolha do antigo botão sol/lua; migrada para `appearance.theme` e apagada |
 | `fakedata-uf` | string | `"ALL"` | UF selecionada |
 | `fakedata-floating-controls` | `"true"\|"false"` | `"true"` | Sync com storage |
 
@@ -157,7 +175,7 @@ chrome.storage.local.set({ key: value }, () => { ... });
 ```
 
 ## Segurança
-- Zero dados enviados para servidores
+- Zero dados enviados para servidores (a única chamada externa é a BrasilAPI; o mapeamento de endpoints é local)
 - Tudo local no navegador
 - Permissões mínimas: `storage`, `activeTab`, `scripting`, `sidePanel`
 - CSP: `script-src 'self'; object-src 'self'`

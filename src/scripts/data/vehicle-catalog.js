@@ -50,6 +50,34 @@ export function normalizeVehicleCatalog(value) {
   return brands;
 }
 
+// Visão de leitura do modal "Cadastrar Marca x Modelo": junta o catálogo padrão e o do
+// usuário por marca (sem diferenciar maiúsculas), em ordem alfabética pt-BR.
+// Uma marca que existe no padrão é "default" (só leitura) e mantém a grafia padrão; os
+// modelos salvos pelo usuário são "custom" (editáveis), mesmo quando repetem um modelo
+// padrão, para que o usuário sempre consiga tirá-los do catálogo salvo.
+// Só serve para exibição; a geração usa mergeVehicleCatalogs, com a mesma junção por marca.
+export function buildVehicleCatalogView(customCatalog) {
+  const byKey = new Map();
+  normalizeVehicleCatalog(DEFAULT_VEHICLE_CATALOG).forEach((entry) => {
+    byKey.set(entry.marca.toLocaleLowerCase(), {
+      marca: entry.marca,
+      origin: "default",
+      modelos: entry.modelos.map((nome) => ({ nome, origin: "default" }))
+    });
+  });
+  normalizeVehicleCatalog(customCatalog).forEach((entry) => {
+    const brandKey = entry.marca.toLocaleLowerCase();
+    const target = byKey.get(brandKey) || { marca: entry.marca, origin: "custom", modelos: [] };
+    entry.modelos.forEach((nome) => {
+      const index = target.modelos.findIndex((model) => model.nome.toLocaleLowerCase() === nome.toLocaleLowerCase());
+      if (index >= 0) target.modelos[index] = { nome, origin: "custom" };
+      else target.modelos.push({ nome, origin: "custom" });
+    });
+    byKey.set(brandKey, target);
+  });
+  return [...byKey.values()].sort((a, b) => a.marca.localeCompare(b.marca, "pt-BR"));
+}
+
 export function validateVehicleEntry(marca, modelo) {
   const brand = String(marca || "").trim();
   const model = String(modelo || "").trim();
@@ -130,10 +158,30 @@ export function pickModelYear(marca, modelo, pick) {
   return years.length ? pick(years) : undefined;
 }
 
+// Catálogo usado na geração: o padrão da extensão mais o do usuário, juntos por marca
+// (sem diferenciar maiúsculas, a mesma chave de normalizeVehicleCatalog). Marcas e modelos
+// padrão mantêm a grafia e a ordem padrão; marcas novas entram no fim, na ordem salva.
+// A ordem é estável para que withSeed continue determinístico para o mesmo catálogo.
+export function mergeVehicleCatalogs(customCatalog) {
+  const brands = normalizeVehicleCatalog(DEFAULT_VEHICLE_CATALOG)
+    .map((entry) => ({ marca: entry.marca, modelos: [...entry.modelos] }));
+  normalizeVehicleCatalog(customCatalog).forEach((entry) => {
+    const brandKey = entry.marca.toLocaleLowerCase();
+    let target = brands.find((item) => item.marca.toLocaleLowerCase() === brandKey);
+    if (!target) {
+      target = { marca: entry.marca, modelos: [] };
+      brands.push(target);
+    }
+    entry.modelos.forEach((modelo) => {
+      const modelKey = modelo.toLocaleLowerCase();
+      if (!target.modelos.some((item) => item.toLocaleLowerCase() === modelKey)) target.modelos.push(modelo);
+    });
+  });
+  return brands.filter((entry) => entry.modelos.length);
+}
+
 export function pickVehicle(catalog, pick) {
-  const source = normalizeVehicleCatalog(catalog).filter((entry) => entry.modelos.length);
-  const fallback = normalizeVehicleCatalog(DEFAULT_VEHICLE_CATALOG);
-  const brands = source.length ? source : fallback;
+  const brands = mergeVehicleCatalogs(catalog);
   const brand = pick(brands);
   const modelo = pick(brand.modelos);
   return { marca: brand.marca, modelo, ano: pickModelYear(brand.marca, modelo, pick) };

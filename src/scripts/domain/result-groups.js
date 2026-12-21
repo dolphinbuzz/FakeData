@@ -35,11 +35,13 @@ export function groupResultLabels(type, labels) {
   return result;
 }
 
-// Nome mostrado na tela para chaves que ficaram em inglês. A chave continua a mesma porque é
-// ela que vira coluna no JSON/CSV/SQL/XML exportado e fica salva no histórico.
+// Nome mostrado na tela quando difere da chave. A chave continua a mesma porque é ela que
+// vira coluna no JSON/CSV/SQL/XML exportado e fica salva no histórico (ADR 013).
+// "Endereço" guarda só o logradouro, por isso aparece como "Rua".
 const DISPLAY_LABELS = {
   "API key": "Chave de API",
-  "User agent": "User-Agent"
+  "User agent": "User-Agent",
+  "Endereço": "Rua"
 };
 
 export function displayResultLabel(label) {

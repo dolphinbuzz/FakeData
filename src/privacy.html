@@ -4,28 +4,38 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Política de Privacidade - FakeData</title>
+    <link rel="icon" type="image/png" sizes="16x16" href="icons/icon-16.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+    <link rel="stylesheet" href="styles/themes.css">
     <link rel="stylesheet" href="styles/privacy.css">
+    <script src="scripts/theme-boot.js"></script>
   </head>
   <body>
     <main class="privacy-page">
       <header>
-        <div class="brand-mark" aria-hidden="true">FD</div>
+        <svg class="brand-mark" viewBox="3 3 26 26" aria-hidden="true" focusable="false">
+          <rect class="logo-body" x="3" y="3" width="26" height="26" rx="6.5"></rect>
+          <circle class="logo-pip" cx="10.5" cy="10" r="2.6"></circle>
+          <circle class="logo-pip" cx="10.5" cy="16" r="2.6"></circle>
+          <circle class="logo-pip" cx="10.5" cy="22" r="2.6"></circle>
+          <circle class="logo-pip" cx="21.5" cy="10" r="2.6"></circle>
+          <rect class="logo-pip" x="17" y="13.4" width="7.1" height="5.2" rx="2.6"></rect>
+          <rect class="logo-field" x="14.6" y="19.4" width="9.5" height="5.2" rx="2.6"></rect>
+        </svg>
         <div>
           <p class="eyebrow">FakeData</p>
           <h1>Política de Privacidade</h1>
-          <p class="updated">Última atualização: 27 de agosto de 2026</p>
+          <p class="updated">Última atualização: 21 de dezembro de 2026</p>
         </div>
-        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Ativar tema claro">
-          <svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
-        </button>
       </header>
-      <section><h2>Resumo</h2><p>O FakeData é uma extensão para Chrome e Microsoft Edge que gera dados fictícios para testes de QA. A extensão foi projetada para funcionar localmente e não coleta, armazena ou compartilha dados pessoais.</p></section>
+      <section><h2>Resumo</h2><p>O FakeData é uma extensão para Chrome e Microsoft Edge que gera dados fictícios para testes de QA. A extensão foi projetada para funcionar localmente e não coleta, armazena ou compartilha dados pessoais. A única comunicação externa é a consulta de endereços na BrasilAPI, descrita abaixo.</p></section>
       <section><h2>Dados processados</h2><p>Os dados gerados, como nomes, documentos, e-mails, telefones e informações de empresas ou veículos, são criados aleatoriamente no navegador. Eles não representam pessoas ou organizações reais e não são enviados para servidores externos.</p></section>
-      <section><h2>Permissões</h2><p>A permissão <strong>sidePanel</strong> é usada exclusivamente para exibir o gerador na lateral do navegador. A extensão não acessa o conteúdo das páginas, o histórico de navegação, cookies, arquivos ou informações de autenticação.</p></section>
-      <section><h2>Mapeamento de formulários</h2><p>Quando solicitado pelo usuário, o FakeData identifica campos de texto, listas de seleção e áreas de texto da página ativa para sugerir tipos de dados e preencher formulários. Apenas metadados dos campos são lidos. Os seletores, os nomes dos campos e os tipos podem ser salvos localmente por URL; valores existentes nos campos não são coletados nem armazenados.</p></section>
-      <section><h2>Serviços de terceiros</h2><p>A extensão não usa ferramentas de análise de uso, anúncios, rastreadores, APIs externas ou serviços de terceiros. Os domínios de e-mail exibidos são apenas valores fictícios para testes.</p></section>
-      <section><h2>Alterações e contato</h2><p>Esta política poderá ser atualizada para refletir mudanças na extensão ou na legislação aplicável. Dúvidas podem ser encaminhadas pelo <a href="https://github.com/dolphinbuzz/FakeData" target="_blank" rel="noopener noreferrer">repositório do projeto no GitHub</a>.</p></section>
+      <section><h2>Permissões</h2><p>A permissão <strong>sidePanel</strong> é usada exclusivamente para exibir o gerador na lateral do navegador. A permissão <strong>scripting</strong> injeta, só durante o mapeamento de endpoints, o script que observa as requisições da página. A extensão não acessa o histórico de navegação, os cookies do navegador nem arquivos; cabeçalhos de autenticação vistos no mapeamento de endpoints são mascarados antes de qualquer gravação.</p></section>
+      <section><h2>Mapeamento de formulários</h2><p>Quando solicitado pelo usuário, o FakeData identifica campos de texto, listas de seleção e áreas de texto da página ativa para sugerir tipos de dados e preencher formulários. Apenas metadados dos campos são lidos. Os seletores, os nomes dos campos e os tipos podem ser salvos localmente por URL; valores existentes nos campos não são coletados nem armazenados. A aparência escolhida (tema, cores, tamanho do texto) também fica salva só no navegador.</p><p>O <strong>mapeamento automático</strong> só funciona quando o usuário o inicia e vale apenas para o site em que foi iniciado. Enquanto ativo e não pausado, a extensão observa as mudanças na estrutura das páginas desse site e salva localmente os seletores e metadados dos campos e botões visíveis e o caminho da URL (com IDs trocados por <code>:id</code> e sem a query string). Nada do que é digitado é lido ou salvo, nem senhas. Um indicador fica visível na página durante todo o mapeamento, com botões para pausar e finalizar. Nada disso é enviado para fora do navegador.</p></section>
+      <section><h2>Mapeamento de endpoints</h2><p>Só quando o usuário clica em Iniciar mapeamento, a extensão observa as requisições XHR/fetch que a própria página faz na origem escolhida, até finalizar, exportar, descartar ou fechar a aba. São anotados método, URL, cabeçalhos definidos pela página, corpo da requisição (até 16 KB), status, tempo de resposta e apenas o nome dos campos de token da resposta, nunca o conteúdo dela. Antes de gravar, os valores de Authorization, Cookie, Set-Cookie, X-API-Key, outros cabeçalhos de autenticação e campos de senha ou token são trocados por variáveis como {{authToken}}; o valor real não é guardado.</p><p>A captura fica só na memória do navegador (apagada ao fechar o navegador), nunca no armazenamento local, e é apagada ao exportar ou descartar. As edições de cURL feitas antes de exportar ficam na mesma memória, com credenciais digitadas trocadas por variáveis, e são apagadas junto com a captura. Nada é enviado para servidores: a collection sai apenas como arquivo baixado (Postman ou Bruno) ou como cURL copiado. Corpos de requisição podem conter dados que a página enviou; confira o arquivo antes de compartilhá-lo.</p></section>
+      <section><h2>Serviços de terceiros</h2><p>A extensão usa um único serviço externo, a <a href="https://brasilapi.com.br" qa-selector="privacy-link-brasilapi" target="_blank" rel="noopener noreferrer">BrasilAPI</a>, para obter endereços reais. Ao clicar em Gerar (Pessoa ou Empresa) ou em Preencher todos com campos de endereço mapeados, ela envia um CEP sorteado de uma lista de CEPs públicos embutida na extensão (ou o CEP digitado pelo usuário); num lote, no máximo 5 CEPs são consultados. Ao escolher uma UF, envia só a sigla da UF para sugerir cidades. Nenhum dado gerado, dado de formulário, URL visitada ou identificador do usuário é enviado; a BrasilAPI recebe apenas o CEP ou a UF, além do endereço IP e do cabeçalho padrão de qualquer requisição. As respostas ficam só em memória enquanto a extensão está aberta. Com seed preenchida não há consultas, e se a BrasilAPI falhar são usados os dados da própria lista.</p><p>A extensão não usa ferramentas de análise de uso, anúncios, rastreadores ou outros serviços de terceiros. Os domínios de e-mail exibidos são apenas valores fictícios para testes.</p></section>
+      <section><h2>Alterações e contato</h2><p>Esta política poderá ser atualizada para refletir mudanças na extensão ou na legislação aplicável. Dúvidas podem ser encaminhadas pelo <a href="https://github.com/dolphinbuzz/FakeData" qa-selector="privacy-link-repository" target="_blank" rel="noopener noreferrer">repositório do projeto no GitHub</a>.</p></section>
     </main>
-    <script src="scripts/privacy.js" defer></script>
+    <script type="module" src="scripts/privacy.js"></script>
   </body>
 </html>

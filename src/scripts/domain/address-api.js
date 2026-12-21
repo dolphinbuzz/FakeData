@@ -112,6 +112,8 @@ async function fetchJsonWithRetry(url, { fetchImpl, timeoutMs, retries }) {
       if (error instanceof AddressApiError && ["INVALID_CEP", "CEP_NOT_FOUND", "INVALID_RESPONSE"].includes(error.code)) {
         throw error;
       }
+      // 429: a API pediu para diminuir o ritmo; repetir na hora só piora.
+      if (error instanceof AddressApiError && error.status === 429) break;
     }
   }
   if (lastError instanceof AddressApiError) {
@@ -163,6 +165,17 @@ export async function fetchAddressByCep(cep, options = {}) {
   }
   cepCache.set(normalizedCep, address);
   return { ...address };
+}
+
+// Endereço já consultado nesta sessão (cache só em memória), sem chamar a API.
+export function getCachedAddress(cep) {
+  let normalizedCep;
+  try {
+    normalizedCep = normalizeCep(cep);
+  } catch (_error) {
+    return null;
+  }
+  return cepCache.has(normalizedCep) ? { ...cepCache.get(normalizedCep) } : null;
 }
 
 export function clearAddressApiCache() {

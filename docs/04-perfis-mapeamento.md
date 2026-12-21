@@ -82,7 +82,8 @@ chrome.storage.local.set({ "fakedata-floating-controls": visible });
 
 | Chave | Tipo | Default | Descrição |
 |-------|------|---------|-----------|
-| `fakedata-theme` | `"light"\|"dark"` | `"dark"` | Tema visual |
+| `fakedata-appearance` | objeto (JSON) | ausente | Cópia da aparência só para a primeira pintura (`theme-boot.js`); a fonte é `chrome.storage.local.appearance` = `{ theme, custom, textSize, spacing, motion }` (padrão: `theme: "system"`, ADR 014) |
+| `fakedata-theme` | `"light"\|"dark"` | ausente | Escolha do antigo botão sol/lua; migrada para `appearance.theme` e apagada |
 | `fakedata-uf` | string | `"ALL"` | UF selecionada |
 | `fakedata-floating-controls` | `"true"\|"false"` | `"true"` | Sync com storage |
 
@@ -160,7 +161,7 @@ Ex: `https://exemplo.com/page::1700000000000::abc123`
 
 ### Renomear/Excluir
 - **Renomear**: Modal com nome atual → atualiza storage
-- **Excluir**: Confirmação → remove do array `pages`
+- **Excluir**: confirmação no modal da extensão (`ui/confirm-dialog.js`) → remove do array `pages`
 
 ## Arquivos Relacionados
 - `src/scripts/app.js` - Orquestração dos perfis (seleção, renomeação, exclusão)

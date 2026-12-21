@@ -10,7 +10,7 @@ Sistema de descoberta, inferência e mapeamento de campos de formulário em pág
 - **Revisar campos**: Tipo inferido, seletor CSS, label, status
 - **Ações por campo** (todas com texto): Marcar, Localizar, Capturar, Preencher; etiquetas de estado *Marcado na página* e *Seletor frágil*
 - **Barra fixa no rodapé**: Limpar (limpa também a página), Salvar, Preencher todos
-- **Menu ⋯ (Mais ações)**: Marcar todos, Remapear todos, Desfazer preenchimento, Copiar JSON dos seletores, Opções de preenchimento…
+- **Menu ⋯ (Mais ações)**: Marcar todos, Remapear todos, Desfazer preenchimento, Copiar JSON dos seletores, Opções de preenchimento…, Atalhos de teclado. O **Mapear automaticamente** fica na barra, ao lado de Escanear (ver abaixo)
 
 ### Testar seletor (antes "Playground")
 - **Verificar seletor CSS**: Conta matches em tempo real
@@ -22,10 +22,72 @@ Sistema de descoberta, inferência e mapeamento de campos de formulário em pág
 - **Lista**: todos os mapeamentos salvos, de todos os sites, agrupados por site
 - **Editar**: ao clicar num mapeamento, cada campo mostra o seletor CSS e, ao lado, o tipo de dado
 - **Salvar**: habilita só com alteração (nome, seletor ou tipo); valida a sintaxe CSS; seletor editado passa a ter `selectorRule: "manual"`
-- **Excluir mapeamento**: no rodapé do cartão aberto, exclui o mapeamento após confirmação
+- **Excluir mapeamento**: no rodapé do cartão aberto, exclui o mapeamento após confirmação no modal da extensão ("Excluir mapeamento?", com Cancelar e Excluir; Esc ou clique fora cancelam)
+- **Lixeira na linha**: à direita de cada mapeamento da lista, mesmo recolhido, exclui sem abrir o cartão. Usa o mesmo modal de confirmação (`Excluir o mapeamento "<nome>"?`) e a mesma exclusão do rodapé: some da lista, do select Mapeamento e da subaba Campos. Não abre nem fecha cartões; um cartão aberto de outro mapeamento continua com as edições não salvas. O foco vai para o próximo mapeamento (ou o anterior; sem nenhum, para a lista). Nomes longos terminam em reticências
 - **Copiar JSON**: `{ locatorName: seletor }` de todo o perfil salvo
 - **Adicionar seletor**: à direita de Copiar JSON; abre um formulário com Nome do campo, Seletor (CSS ou XPath começando com `/` ou `(`) e Tipo de dado. Inserir habilita com os três preenchidos, valida a sintaxe, recusa seletor já existente no mapeamento e grava o campo no fim do mesmo mapeamento (`selectorRule: "manual"`). Não exige que o elemento exista na página aberta: use Marcar na nova linha para conferir
+- **Excluir seletor**: botão Excluir (lixeira) à direita do rótulo de cada linha; após confirmar no modal ("Excluir seletor?", `Excluir o seletor "#cpf" do campo "CPF"?`), apaga só aquele campo do mapeamento salvo. O mapeamento continua aberto (mesmo vazio, com Adicionar seletor disponível), as edições não salvas das outras linhas continuam na tela e, se o campo estava marcado na página, ele é desmarcado
 - **Marcar/Desmarcar**: destaca o elemento na página monitorada, como na subaba Campos
+- **Exportar todos os seletores**: no topo da subaba, baixa um ZIP com os mapeamentos salvos do site da página monitorada (formato abaixo)
+
+### Exportar todos os seletores
+
+Leva de uma vez, para a automação de testes, os seletores de todas as páginas navegadas de uma aplicação. Lógica pura em `domain/selector-export.js` (`buildSelectorExport`), ZIP sem dependências em `domain/zip.js` (o mesmo `createZip` dos exports do Postman e do Bruno, reexportado por `endpoint-export.js`), download por `ui/download.js`. Nada sai da máquina.
+
+- **Escopo**: o site da página monitorada, ou seja, o grupo `fakedata-field-mappings[getBaseUrl(página)]`, com todos os mapeamentos dele: os salvos à mão e os do mapeamento automático (um por estado de tela, ADR 016). Mapeamentos de outros sites listados no editor não entram. Como o grupo usa `getBaseUrl`, subdomínios entram juntos (`demo.automationtesting.in` fica em `https://automationtesting.in`).
+- **Botão**: desativado, com a dica ao lado (e no `title`) explicando, quando não há página HTTP(S) monitorada ou quando o site não tem mapeamento salvo. Ativo, a dica diz quantos mapeamentos vão no ZIP.
+- **O que vai**: o que está salvo no storage, relido no clique (inclui o que o mapeamento automático gravou com a subaba aberta). **Edições não salvas não entram**: se o mapeamento aberto tem alteração pendente, o ZIP sai mesmo assim e o status avisa para clicar em Salvar alterações e exportar de novo; a edição continua na tela.
+- **Status**: `N página(s) de <site> exportada(s) em <arquivo>.`; falha ao ler o storage ou ao gerar/baixar o ZIP mostra uma mensagem de erro, sem quebrar a tela.
+- **Nome do ZIP**: `fakedata-seletores-<host do site>-<AAAA-MM-DD>.zip`, com a data **local** (não `toISOString`) e a porta trocada por hífen (`localhost-8080`).
+- **Nome de cada arquivo**: `<caminho>__<nome do mapeamento>.json` (ex.: `register-html__cadastro.json`). O caminho é o `autoMap.path` nos automáticos (com `:id` e rota de hash) ou o `pathname` da URL salva; a raiz vira `root` e nome vazio vira `mapeamento`. Cada parte é ASCII minúsculo (acentos removidos), com tudo que não é letra ou dígito virando hífen (nada de `/ \ : * ? " < > |`) e no máximo 50 caracteres. Repetidos ganham `-2`, `-3`… (`index.json` é reservado).
+
+Arquivo de cada mapeamento (campos na mesma ordem do mapeamento):
+
+```json
+{
+  "selectors": {
+    "register-first-name-text": "input[ng-model='FirstName']",
+    "register-countries-select": "#countries"
+  },
+  "meta": {
+    "format": "fakedata-selectors",
+    "formatVersion": 1,
+    "mapping": "Cadastro",
+    "mappingId": "https://demo.automationtesting.in/Register.html::1766340000000::k3j9x2",
+    "site": "https://automationtesting.in",
+    "pageUrl": "https://demo.automationtesting.in/Register.html",
+    "path": "/Register.html",
+    "autoMap": false,
+    "fields": {
+      "register-first-name-text": { "label": "First Name", "type": "name" },
+      "register-countries-select": { "label": "Countries", "type": "auto" }
+    },
+    "skippedFields": 0,
+    "exportedAt": "2026-12-21T20:40:05.000Z",
+    "extensionVersion": "1.0.1"
+  }
+}
+```
+
+- `selectors` é exatamente o objeto do **Copiar JSON** (`automationSelectors` em `domain/mapping-audit.js`, a mesma função por trás de `auditJson`): `{ locatorName: seletor }`, só com campos que têm seletor e locator. Na automação, use `require("./register-html__cadastro.json").selectors`.
+- `meta.fields` tem as mesmas chaves de `selectors`, com rótulo e tipo de dado; `skippedFields` conta os campos sem seletor ou sem locator, que ficaram de fora. Nos automáticos, `autoMap: true` e `autoMapState` (número do estado de tela). `exportedAt` é ISO 8601 em UTC.
+
+`index.json`, sempre o primeiro arquivo do ZIP:
+
+```json
+{
+  "format": "fakedata-selectors",
+  "formatVersion": 1,
+  "site": "https://automationtesting.in",
+  "exportedAt": "2026-12-21T20:40:05.000Z",
+  "extensionVersion": "1.0.1",
+  "pageCount": 2,
+  "pages": [
+    { "file": "register-html__cadastro.json", "mapping": "Cadastro", "pageUrl": "https://demo.automationtesting.in/Register.html", "path": "/Register.html", "autoMap": false, "selectorCount": 2 },
+    { "file": "webtable-html__automatico-webtable-html-estado-1.json", "mapping": "Automático /WebTable.html · estado 1", "pageUrl": "https://demo.automationtesting.in/WebTable.html", "path": "/WebTable.html", "autoMap": true, "selectorCount": 12 }
+  ]
+}
+```
 
 ## Inferência de Tipo (33 tipos + `auto`)
 
@@ -33,11 +95,13 @@ Sistema de descoberta, inferência e mapeamento de campos de formulário em pág
 |-----------|-------|------------|
 | Identificação | `name`, `cpf`, `cnpj`, `rg` | name, placeholder, autocomplete, pattern |
 | Contato | `email`, `phone` | type=email/tel, autocomplete, label |
-| Endereço | `cep`, `address`, `number`, `neighborhood`, `city`, `state` | autocomplete, label, select options (UF) |
+| Endereço | `cep`, `address` (exibido como **Rua**: só o logradouro), `number`, `neighborhood`, `city`, `state` | autocomplete, label, select options (UF); campos chamados endereco, address, logradouro, rua etc. continuam inferidos como `address` |
 | Pessoal | `birthDate`, `gender`, `mother`, `father`, `profession`, `income` | label, type=date/month, select options |
 | Veículo | `brand`, `model`, `color`, `year`, `plate`, `chassi`, `renavam` | label, placeholder |
 | Empresa | `company`, `stateRegistration`, `openingDate`, `segment`, `website` | autocomplete=organization, label |
 | UI | `checkbox`, `radio`, `text`, `number` | type attribute |
+
+No menu de tipos (Mapear campos > Campos e Editar seletores), `address` aparece como "Rua"; a busca do menu também o encontra por "endereço" e "logradouro" (`TYPE_SEARCH_SYNONYMS` em `data/mapping-types.js`). Os perfis salvos guardam o identificador `address`, não o rótulo, por isso mapeamentos antigos abrem e preenchem como antes, já mostrando "Rua".
 
 Todos os campos gerados nas categorias Pessoa, Veículo e Empresa possuem um tipo correspondente para preenchimento. Para Veículo e Empresa, isso inclui Cor, Inscrição Estadual, Data de abertura e Segmento.
 
@@ -77,7 +141,61 @@ Formato: `rota-contexto-tipo` (ex: `cadastro-email-email`)
 - Debounce 250ms → notifica `PAGE_CONTENT_CHANGED`
 - **Cleanup**: `installNavigationObserver()` retorna função que desconecta observer, remove listeners, restaura `history.pushState`/`replaceState` originais, limpa timer
 
+## Mapeamento automático durante a navegação (ADR 016)
+
+Com a função ativa, o usuário navega normalmente pelo site e a extensão salva sozinha os elementos de cada tela (campos e botões). Cada estado vira um **mapeamento normal** no grupo do site (`fakedata-field-mappings[baseUrl].pages`), que aparece no select Mapeamento, em Campos e em Editar seletores.
+
+- **Iniciar**: botão **Mapear automaticamente** na barra de Campos, ao lado de Escanear (um balão explica a função ao passar o mouse ou focar com o teclado), com a página do site aberta. Vale só para a **origem** (protocolo + host + porta) da página monitorada naquele momento.
+- **Indicador**: na extensão, uma barra abaixo da barra de ferramentas ("Mapeando *host* automaticamente", com **Pausar/Retomar** e **Finalizar**); na página, uma pílula discreta no canto inferior esquerdo ("FakeData mapeando · estado N · M elementos") com os mesmos botões. Pausar ou finalizar por um lado reflete no outro (via `storage.onChanged`).
+- **Finalizar**: tira o registro do content script e mostra quantos estados e caminhos foram gravados durante a sessão.
+
+### O que é capturado
+- Campos: os mesmos do Escanear (inputs, selects, textareas, selects customizados) visíveis e habilitados.
+- Botões: `button`, `input[type=submit|button|reset]` e `[role=button]` visíveis, inclusive desabilitados (costumam ser habilitados depois do preenchimento). `[role=button]` em elemento não nativo só entra com seletor estável, para cabeçalhos de grade não virarem cadeias `nth-of-type`. Botões ficam com `kind: "button"` e tipo **Botão (só seletor)** (`dataType: "button"`): aparecem na lista, mas **nunca** são preenchidos, limpos, clicados nem recebem botão flutuante (o content script recusa preencher botões).
+- Controles da própria extensão (`[data-fakedata-control]`) são ignorados.
+- **Nada digitado é salvo**: cada elemento passa por uma lista de permissão (`sanitizeAutoMapElement`: seletor, rótulo, tipo inferido, tag, `inputType`, obrigatório, regra/status/sugestão do seletor, `locatorName`). No modo automático, o seletor também não usa o atributo `value` de campos de texto (alguns frameworks espelham o valor digitado nesse atributo) nem `aria-labelledby` com ID gerado; `value` continua valendo em checkbox, radio e botões, onde identifica a opção.
+
+### Caminho normalizado (URL dinâmica)
+`normalizeRoute(url)` em `domain/auto-map.js`:
+- Segmentos que são IDs viram `:id`: número puro, UUID, hexadecimal com 12+ caracteres e dígito (ObjectId), token com 20+ letras e dígitos (ULID etc.). Nomes legíveis (`etapa-2`, `v2`, `Register.html`) ficam.
+- Query string e âncora comum são ignoradas; barra final também.
+- Rota de SPA por hash (`#/...`, `#!/...`) entra no caminho, normalizada do mesmo jeito: `/#/usuarios/:id`.
+- Chave do caminho: `origin + caminho` (ex.: `https://app.com/clientes/:id/editar`).
+
+### Estados no mesmo caminho
+Captura com espera de **800 ms** sem mudanças no DOM (`MutationObserver` em `childList`, `subtree` e nos atributos `style`, `class`, `hidden`, `open`, `aria-hidden`, `aria-expanded`, `disabled`; também `popstate`/`hashchange`). A mesma tela (mesmo caminho + mesmos seletores) não é reprocessada. Para cada captura (`applyAutoMapSnapshot`):
+1. Escolhe o estado do caminho que já tem mais elementos da tela atual.
+2. Nada novo → nada é gravado (voltar a uma tela já vista não cria estado).
+3. **Mudança pequena** → os elementos novos entram nesse estado: menos de **3** elementos novos **ou** **80%** ou mais da tela já conhecida.
+4. Senão → **novo estado** com tudo o que está visível (mapeamento autossuficiente para preencher aquela tela).
+
+### Limites (com aviso no indicador)
+- **100** elementos por estado (os excedentes ficam de fora).
+- **5** estados por caminho (a nova tela não é salva).
+- **20** caminhos com mapeamento automático por site.
+- Falha ao gravar (ex.: cota do `chrome.storage.local`) → aviso no indicador; a próxima mudança tenta de novo.
+
+### Formato salvo (compatível com perfis antigos)
+```json
+{
+  "id": "auto::https://app.com/clientes/:id/editar::2",
+  "name": "Automático /clientes/:id/editar · estado 2",
+  "pageUrl": "https://app.com/clientes/42/editar",
+  "fields": [{ "key": "auto::#cpf", "selector": "#cpf", "label": "CPF", "dataType": "cpf", "kind": "field", "fixed": false, "fixedValue": "" }],
+  "audit": [],
+  "autoMap": { "route": "https://app.com/clientes/:id/editar", "path": "/clientes/:id/editar", "state": 2, "createdAt": 0, "updatedAt": 0 }
+}
+```
+- Perfis sem `autoMap` continuam casando com a página pela URL normalizada; perfis com `autoMap` casam por qualquer URL do mesmo caminho normalizado (`profileMatchesPage`). Não há migração: o campo é opcional e exportar/importar o preserva.
+- Os estados podem ser renomeados, editados e excluídos como qualquer mapeamento. Um novo estado recebe o número seguinte ao maior existente.
+- Se o grupo do site ainda estiver no formato antigo (lista), o content script não grava e pede para abrir o FakeData uma vez no site (a migração roda na abertura).
+
+### Sobrevivência à navegação
+Ao iniciar, a extensão grava a sessão em `chrome.storage.local` (`fakedata-auto-map`: `{ active, paused, origin, startedAt }`) e registra `content.js` com `chrome.scripting.registerContentScripts` (id `fakedata-auto-map`, `matches: ["<protocolo>://<host>/*"]`, `document_idle`, só frame principal, `persistAcrossSessions: false`). A cada carregamento de página da origem, o content script é injetado, lê a sessão e continua, mesmo com o popup fechado. Navegação SPA não recarrega o content script: o `MutationObserver` segue ativo e a nova rota entra pelo caminho normalizado. Ao abrir a extensão com sessão ativa, o registro é refeito (não sobrevive ao reinício do navegador); com sessão finalizada, um registro que tenha sobrado é removido.
+
 ## Arquivos Relacionados
-- `src/scripts/selector-engine.js` - Scan, inferType, selectorFor, captureNextClick, installNavigationObserver (retorna cleanup), normalize, visible, isDynamicId, hasAngularAttributes
+- `src/scripts/selector-engine.js` - Scan, scanAutoMapElements, inferType, selectorFor, captureNextClick, installNavigationObserver (retorna cleanup), normalize, visible, isDynamicId, hasAngularAttributes
 - `src/scripts/content.js` - captureNextClick handler, fieldFromTarget, messageListener, installationProbe, dispose
-- `src/scripts/messages.js` - ACTIONS (SCAN_FIELDS, CAPTURE_NEXT_CLICK, PAGE_CONTENT_CHANGED, etc.)
+- `src/scripts/messages.js` - ACTIONS (SCAN_FIELDS, CAPTURE_NEXT_CLICK, PAGE_CONTENT_CHANGED, AUTO_MAP_SYNC, etc.)
+- `src/scripts/domain/auto-map.js` - Mapeamento automático: normalizeRoute, sanitizeAutoMapElement, applyAutoMapSnapshot, profileMatchesPage, limites
+- `src/scripts/ui/auto-map-controls.js` - Iniciar/pausar/finalizar, sessão e registro do content script

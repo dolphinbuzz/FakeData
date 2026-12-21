@@ -9,7 +9,8 @@ export const MAPPING_TYPES = [
   ["phone", "Telefone"],
   ["rg", "RG"],
   ["cep", "CEP"],
-  ["address", "Endereço"],
+  // O valor é só o logradouro; o identificador "address" continua o mesmo nos perfis salvos.
+  ["address", "Rua"],
   ["number", "Número"],
   ["neighborhood", "Bairro"],
   ["city", "Cidade"],
@@ -94,7 +95,9 @@ export const MAPPING_TYPES = [
   ["partners", "Sócios"],
   ["legalRepresentative", "Responsável legal"],
   ["invalidCnpj", "CNPJ inválido"],
-  ["text", "Texto"]
+  ["text", "Texto"],
+  // Botões do mapeamento automático: guardam só o seletor, nunca são preenchidos.
+  ["button", "Botão (só seletor)"]
 ].sort(([, firstLabel], [, secondLabel]) => collator.compare(firstLabel, secondLabel));
 
 function normalizeSearchTerm(value) {
@@ -104,11 +107,17 @@ function normalizeSearchTerm(value) {
     .toLocaleLowerCase("pt-BR");
 }
 
+// Outros nomes pelos quais o tipo também é encontrado na busca do menu.
+const TYPE_SEARCH_SYNONYMS = {
+  address: ["Endereço", "Logradouro"]
+};
+
 export function filterMappingTypes(query) {
   const searchTerm = normalizeSearchTerm(query).trim();
   if (!searchTerm) return MAPPING_TYPES;
 
-  return MAPPING_TYPES.filter(([value, label]) =>
-    normalizeSearchTerm(`${label} ${value}`).includes(searchTerm)
-  );
+  return MAPPING_TYPES.filter(([value, label]) => {
+    const synonyms = TYPE_SEARCH_SYNONYMS[value] || [];
+    return normalizeSearchTerm(`${label} ${value} ${synonyms.join(" ")}`).includes(searchTerm);
+  });
 }

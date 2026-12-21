@@ -7,6 +7,12 @@ import { ACTIONS } from "../messages.js";
 import { escapeHtml } from "../domain/html-utils.js";
 import { mergeScannedFields } from "../domain/field-merge.js";
 import { normalizePageUrl, getBaseUrl } from "../domain/url-utils.js";
+import { profileMatchesPage } from "../domain/auto-map.js";
+import { isSelectorOnlyField } from "../domain/field-value.js";
+
+// Ícones das etiquetas: o estado nunca é dito só pela cor (marca-texto e triângulo de alerta).
+const MARK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5-8 8H6v-5z"></path><path d="M4 21h9"></path></svg>';
+const WARNING_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19z"></path><path d="M12 10v4M12 17v.5"></path></svg>';
 
 /**
  * Cria o painel de campos e registra seus listeners.
@@ -57,6 +63,8 @@ export function initPageFieldsPanel({
   } = refs;
 
   const typeMenu = createTypeMenu({ container: pageFieldsElement });
+  // Número do último "Preencher todos"; "Limpar" também avança para invalidar respostas atrasadas.
+  let fillAllRequest = 0;
   const { exportProfilesFile, importProfilesFile } = createProfilesTransfer({
     state,
     readProfiles,
@@ -94,7 +102,10 @@ export function initPageFieldsPanel({
       return;
     }
 
-    const selectors = state.pageFields.map((field) => field.selector);
+    // Botões guardam só o seletor: não há o que limpar neles.
+    const selectors = state.pageFields.filter((field) => !isSelectorOnlyField(field)).map((field) => field.selector);
+    // Um "Preencher todos" ainda em andamento não pode marcar campos depois da limpeza.
+    fillAllRequest += 1;
     sendToPage({ action: ACTIONS.CLEAR_PAGE_FIELDS, selectors }, (response, error) => {
       if (error || !response || response.error) {
         setStatus("Não foi possível limpar os campos desta página.");
@@ -119,7 +130,13 @@ export function initPageFieldsPanel({
       if (!pageFieldsStatus) return;
       const cleared = typeof response.cleared === "number" ? response.cleared : state.pageFields.length - failed.length;
       if (failed.length) {
-        pageFieldsStatus.textContent = `${cleared} campo(s) limpado(s); ${failed.length} não foi(ram) limpo(s).`;
+        const names = failed.slice(0, 3).map((item) => {
+          const selector = item && typeof item.selector === "string" ? item.selector : "";
+          const field = state.pageFields.find((candidate) => candidate.selector === selector);
+          return (field && field.label) || selector || "campo sem seletor";
+        }).join(", ");
+        const others = failed.length > 3 ? ` e mais ${failed.length - 3}` : "";
+        pageFieldsStatus.textContent = `${cleared} campo(s) limpado(s); ${failed.length} não foi(ram) limpo(s): ${names}${others}.`;
         return;
       }
       pageFieldsStatus.textContent = `${cleared} campo(s) limpado(s).`;
@@ -154,7 +171,7 @@ export function initPageFieldsPanel({
           return;
         }
         readProfiles(state.activeBaseUrl, (profiles) => {
-          const matchingProfiles = profiles.filter((profile) => normalizePageUrl(profile.pageUrl) === state.activePageUrl);
+          const matchingProfiles = profiles.filter((profile) => profileMatchesPage(profile, tab.url));
           if (!state.selectedProfileId || !matchingProfiles.some((profile) => profile.id === state.selectedProfileId)) {
             state.selectedProfileId = matchingProfiles.length === 1 ? matchingProfiles[0].id : "";
           }
@@ -201,51 +218,51 @@ export function initPageFieldsPanel({
       // Mapeamentos antigos podem ter selectorStatus "template" (funcionalidade removida): caem em "Seletor frágil".
       const warningLabel = "Seletor frágil";
       return `
-        <div class="page-field${marked ? " is-marked" : ""}${field.filled ? " is-filled" : ""}" data-index="${index}">
+        <div class="page-field${marked ? " is-marked" : ""}${field.filled ? " is-filled" : ""}${hasWarning ? " is-fragile" : ""}" data-index="${index}" qa-selector="fields-item-row">
           <div class="page-field-heading">
             <span class="page-field-label" title="${escapeHtml(field.label)}">${escapeHtml(field.label)}</span>
-            <input class="page-field-label-editor" type="text" aria-label="Nome do campo mapeado" value="${escapeHtml(field.label)}" hidden>
-            <button type="button" class="page-field-edit-label" title="Editar nome do campo" aria-label="Editar nome do campo">
+            <input class="page-field-label-editor" qa-selector="fields-item-input-label" type="text" aria-label="Nome do campo mapeado" value="${escapeHtml(field.label)}" hidden>
+            <button type="button" class="page-field-edit-label" qa-selector="fields-item-button-edit-label" title="Editar nome do campo" aria-label="Editar nome do campo">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"></path></svg>
             </button>
             <span class="muted page-field-kind">${escapeHtml(field.inputType || field.tagName)}</span>
           </div>
           <div class="page-field-chips">
-            <span class="field-chip chip-filled" ${field.filled ? "" : "hidden"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Preenchido</span>
-            <span class="field-chip chip-marked" ${marked ? "" : "hidden"}>Marcado na página</span>
-            ${hasWarning ? `<span class="field-chip chip-warning field-warning" title="${escapeHtml(warningText)}" aria-label="${escapeHtml(`${warningLabel}: ${warningText}`)}">${warningLabel}</span>` : ""}
-            ${field.required ? `<span class="field-chip chip-required field-required" title="Campo obrigatório">obrigatório</span>` : ""}
+            <span class="field-chip chip-filled" qa-selector="fields-item-chip-filled" ${field.filled ? "" : "hidden"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Preenchido</span>
+            <span class="field-chip chip-marked" qa-selector="fields-item-chip-marked" ${marked ? "" : "hidden"}>${MARK_ICON}Marcado na página</span>
+            ${hasWarning ? `<span class="field-chip chip-warning field-warning" qa-selector="fields-item-chip-warning" title="${escapeHtml(warningText)}" aria-label="${escapeHtml(`${warningLabel}: ${warningText}`)}">${WARNING_ICON}${warningLabel}</span>` : ""}
+            ${field.required ? `<span class="field-chip chip-required field-required" qa-selector="fields-item-chip-required" title="Campo obrigatório">obrigatório</span>` : ""}
           </div>
           <div class="page-field-type-control">
-            <button type="button" class="page-field-type" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="page-field-type-options-${index}" aria-label="Tipo para ${escapeHtml(field.label)}" value="${escapeHtml(field.dataType)}">
+            <button type="button" class="page-field-type" qa-selector="fields-item-button-type" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="page-field-type-options-${index}" aria-label="Tipo para ${escapeHtml(field.label)}" value="${escapeHtml(field.dataType)}">
               <span class="page-field-type-value">${escapeHtml(typeLabel)}</span>
               <span class="page-field-type-arrow" aria-hidden="true">▾</span>
             </button>
             <div class="page-field-type-menu" hidden>
-              <input class="page-field-type-search" type="search" aria-label="Buscar tipo para ${escapeHtml(field.label)}" placeholder="Buscar tipo..." autocomplete="off">
-              <div id="page-field-type-options-${index}" class="page-field-type-options" role="listbox" aria-label="Tipos para ${escapeHtml(field.label)}">${options}</div>
-              <p class="page-field-type-no-results" role="status" hidden>Nenhum tipo corresponde à busca</p>
+              <input class="page-field-type-search" qa-selector="fields-item-input-type-search" type="search" aria-label="Buscar tipo para ${escapeHtml(field.label)}" placeholder="Buscar tipo..." autocomplete="off">
+              <div id="page-field-type-options-${index}" class="page-field-type-options" qa-selector="fields-item-list-types" role="listbox" aria-label="Tipos para ${escapeHtml(field.label)}">${options}</div>
+              <p class="page-field-type-no-results" qa-selector="fields-item-text-no-types" role="status" hidden>Nenhum tipo corresponde à busca</p>
             </div>
           </div>
-          <input class="page-field-selector" type="text" aria-label="Seletor para ${escapeHtml(field.label)}" value="${escapeHtml(field.selector)}" spellcheck="false">
+          <input class="page-field-selector" qa-selector="fields-item-input-selector" type="text" aria-label="Seletor para ${escapeHtml(field.label)}" value="${escapeHtml(field.selector)}" spellcheck="false">
           <div class="page-field-value-row">
-            <input class="page-field-fixed-value" type="text" aria-label="Valor para ${escapeHtml(field.label)}" placeholder="Gerado ao preencher" value="${escapeHtml((field.fixed ? field.fixedValue : field.value) || "")}" ${field.fixed ? "" : "disabled"}>
-            <label class="page-field-fixed" title="Usar sempre este valor em vez de gerar um novo"><input class="page-field-fixed-toggle" type="checkbox" ${field.fixed ? "checked" : ""}> Fixar</label>
-            <button type="button" data-action="fill" class="page-field-fill" title="Preencher este campo na página com o dado gerado ou o valor fixado" aria-label="Preencher ${escapeHtml(field.label)}">
+            <input class="page-field-fixed-value" qa-selector="fields-item-input-value" type="text" aria-label="Valor para ${escapeHtml(field.label)}" placeholder="Gerado ao preencher" value="${escapeHtml((field.fixed ? field.fixedValue : field.value) || "")}" ${field.fixed ? "" : "disabled"}>
+            <label class="page-field-fixed" title="Usar sempre este valor em vez de gerar um novo"><input class="page-field-fixed-toggle" qa-selector="fields-item-checkbox-fixed" type="checkbox" ${field.fixed ? "checked" : ""}> Fixar</label>
+            <button type="button" data-action="fill" class="page-field-fill" qa-selector="fields-item-button-fill" title="Preencher este campo na página com o dado gerado ou o valor fixado" aria-label="Preencher ${escapeHtml(field.label)}">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>
               <span>Preencher</span>
             </button>
           </div>
           <div class="page-field-actions">
-            <button type="button" data-action="highlight" title="Destacar o campo na página">
+            <button type="button" data-action="highlight" qa-selector="fields-item-button-mark" title="Destacar o campo na página">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l4-1 10-10-3-3L6 15zM14 7l3 3"></path></svg>
               <span>${marked ? "Desmarcar" : "Marcar"}</span>
             </button>
-            <button type="button" data-action="locate" title="Rolar a página até o campo" aria-label="Localizar ${escapeHtml(field.label)}">
+            <button type="button" data-action="locate" qa-selector="fields-item-button-locate" title="Rolar a página até o campo" aria-label="Localizar ${escapeHtml(field.label)}">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"></circle><path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path></svg>
               <span>Localizar</span>
             </button>
-            <button type="button" data-action="target" title="Clicar num elemento da página para usar o seletor dele" aria-label="Capturar seletor do próximo clique">
+            <button type="button" data-action="target" qa-selector="fields-item-button-capture" title="Clicar num elemento da página para usar o seletor dele" aria-label="Capturar seletor do próximo clique">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8-6 2-2 6z"></path></svg>
               <span>Capturar</span>
             </button>
@@ -498,7 +515,7 @@ export function initPageFieldsPanel({
     if (!state.activeTab) return;
     sendToPage({
       action: ACTIONS.UPDATE_PAGE_FIELD_CONTROLS,
-      fields: state.pageFields.map((field) => ({
+      fields: state.pageFields.filter((field) => !isSelectorOnlyField(field)).map((field) => ({
         key: field.key,
         selector: field.selector,
         label: field.label
@@ -618,6 +635,10 @@ export function initPageFieldsPanel({
   function fillPageField(index) {
     const field = state.pageFields[index];
     if (!field) return;
+    if (isSelectorOnlyField(field)) {
+      setStatus("Botões guardam só o seletor e não são preenchidos.");
+      return;
+    }
     const value = generateFieldValue(field);
     sendToPage({ action: ACTIONS.FILL_FIELD, selector: field.selector, value }, (response, error) => {
       if (!error && response && response.filled) {
@@ -645,18 +666,38 @@ export function initPageFieldsPanel({
       setStatus("Nenhum campo mapeado.");
       return;
     }
+    // Botões (mapeamento automático) guardam só o seletor e ficam fora do preenchimento.
+    const fillable = state.pageFields.filter((field) => !isSelectorOnlyField(field));
+    if (!fillable.length) {
+      setStatus("Nenhum campo preenchível: botões guardam só o seletor.");
+      return;
+    }
     // P1: só campos fixados participam da escolha do veículo; os demais entram
     // com `value` vazio para não influenciar a coerência marca/modelo.
-    const values = generateAllFieldValues(state.pageFields);
-    const fields = state.pageFields.map((field, index) => ({
+    const generated = generateAllFieldValues(fillable);
+    // Com campos de endereço, os valores dependem da BrasilAPI e chegam por Promise.
+    if (generated && typeof generated.then === "function") {
+      if (pageFieldsStatus) pageFieldsStatus.textContent = "Buscando endereço real na BrasilAPI...";
+      generated.then((values) => sendFillAll(values, fillable));
+      return;
+    }
+    sendFillAll(generated, fillable);
+  }
+
+  function sendFillAll(values, fillable) {
+    const fields = fillable.map((field, index) => ({
       selector: field.selector,
       value: values[index]
     }));
+    const request = ++fillAllRequest;
     sendToPage({ action: ACTIONS.FILL_ALL, fields, delay: parseFillDelay() }, (response, error) => {
+      // "Limpar" (ou outro "Preencher todos") veio depois deste pedido: a resposta
+      // atrasada não pode trazer de volta a etiqueta "Preenchido" nem o status.
+      if (request !== fillAllRequest || (response && response.cancelled)) return;
       if (!error && response) {
         const failedSelectors = new Set((Array.isArray(response.failed) ? response.failed : [])
           .map((item) => item && item.selector));
-        state.pageFields.forEach((field, index) => {
+        fillable.forEach((field, index) => {
           field.value = String(fields[index].value);
           if (field.fixed) field.fixedValue = String(fields[index].value);
           updatePageFieldValueInput(field);

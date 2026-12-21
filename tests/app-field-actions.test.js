@@ -195,7 +195,7 @@ describe("popup app - ações da lista de campos", () => {
     click("#clear-all-button");
     await nextTick();
 
-    expect(getPageFieldsStatus()).toBe("1 campo(s) limpado(s); 1 não foi(ram) limpo(s).");
+    expect(getPageFieldsStatus()).toBe("1 campo(s) limpado(s); 1 não foi(ram) limpo(s): CPF.");
     expect(document.querySelector(".page-field[data-index='0'] .page-field-fixed-value").value).toBe("");
     expect(document.querySelector(".page-field[data-index='1'] .page-field-fixed-value").value).toBe("123");
   });
@@ -329,6 +329,54 @@ describe("popup app - etiqueta Preenchido", () => {
     click("#fill-all-button");
     click("#undo-fill-button");
     expect(rows().some(isFilled)).toBe(false);
+  });
+
+  // Bug: Limpar durante o Preencher todos; a resposta atrasada do preenchimento
+  // trazia de volta a etiqueta e o status, embora a página estivesse limpa.
+  it("a resposta atrasada do Preencher todos não devolve a etiqueta depois do Limpar", async () => {
+    let answerFillAll;
+    const original = chromeMock.tabs.sendMessage.getMockImplementation();
+    chromeMock.tabs.sendMessage.mockImplementation((tabId, message, callback) => {
+      if (message.action === ACTIONS.FILL_ALL) {
+        answerFillAll = () => callback({ filled: message.fields.length, total: message.fields.length, failed: [] });
+      } else if (message.action === ACTIONS.CLEAR_PAGE_FIELDS) {
+        callback({ cleared: message.selectors.length, total: message.selectors.length, failed: [] });
+      } else original(tabId, message, callback);
+    });
+
+    click("#fill-all-button");
+    click("#clear-all-button");
+    answerFillAll();
+    await nextTick();
+
+    expect(rows().some(isFilled)).toBe(false);
+    expect(getPageFieldsStatus()).toBe("2 campo(s) limpado(s).");
+
+    // Uma releitura dos campos também não pode trazer a etiqueta de volta.
+    chromeMock.tabs.onActivated.addListener.mock.calls[0][0]();
+    await nextTick();
+    expect(rows().some(isFilled)).toBe(false);
+  });
+
+  it("Preencher todos interrompido pelo Limpar não marca campos", () => {
+    respondTo({
+      [ACTIONS.FILL_ALL]: (message) => ({ filled: 0, total: message.fields.length, failed: [], cancelled: true })
+    });
+    click("#fill-all-button");
+    expect(rows().some(isFilled)).toBe(false);
+  });
+
+  it("informa quais campos não puderam ser limpos e mantém a etiqueta só neles", () => {
+    respondTo({
+      [ACTIONS.FILL_ALL]: (message) => ({ filled: message.fields.length, total: message.fields.length, failed: [] }),
+      [ACTIONS.CLEAR_PAGE_FIELDS]: () => ({ cleared: 1, total: 2, failed: [{ selector: "#cpf", error: "Elemento não encontrado: #cpf" }] })
+    });
+    click("#fill-all-button");
+    click("#clear-all-button");
+
+    expect(getPageFieldsStatus()).toBe("1 campo(s) limpado(s); 1 não foi(ram) limpo(s): CPF.");
+    expect(isFilled(rows()[0])).toBe(false);
+    expect(isFilled(rows()[1])).toBe(true);
   });
 
   // Card reaberto: a etiqueta sumia quando a extensão relia os campos sozinha.

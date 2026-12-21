@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACTIONS } from "../src/scripts/messages.js";
+import { mergeVehicleCatalogs } from "../src/scripts/data/vehicle-catalog.js";
+import { REAL_CEPS } from "../src/scripts/data/real-ceps.js";
 import { createChromeMock } from "./fixtures/chrome-mock.js";
 import { createPopupDOM, scannedFields } from "./fixtures/dom-factory.js";
 import { loadApp, nextTick } from "./helpers/app-loader.js";
@@ -53,13 +55,13 @@ describe("popup app - mapeamento de campos", () => {
     firstSearch.dispatchEvent(new Event("input", { bubbles: true }));
 
     expect([...rows[0].querySelectorAll(".page-field-type-option")].map((option) => option.value))
-      .toEqual(["address", "ip", "mac"]);
+      .toEqual(["ip", "mac", "address"]);
     expect(firstType.value).toBe(originalType);
     expect(rows[1].querySelectorAll(".page-field-type-option")).toHaveLength(secondOptions.length);
 
     rows[0].querySelector('.page-field-type-option[value="address"]').click();
     expect(getMappedFields()[0].type).toBe("address");
-    expect(firstType.querySelector(".page-field-type-value").textContent).toBe("Endereço");
+    expect(firstType.querySelector(".page-field-type-value").textContent).toBe("Rua");
     expect(firstMenu.hidden).toBe(true);
 
     firstType.focus();
@@ -152,14 +154,21 @@ describe("popup app - mapeamento de campos", () => {
     createPopupDOM();
     appUtils = await loadApp(chromeMock);
 
+    // Sorteia a Ford no catálogo combinado (padrão + personalizado) e o último modelo dela.
+    const fordIndex = mergeVehicleCatalogs([{ marca: "Ford", modelos: ["Ka"] }]).findIndex((entry) => entry.marca === "Ford");
+    const brandCount = mergeVehicleCatalogs([]).length;
+    // Um valor fixo no meio da faixa da Ford também cai no último modelo dela (Ka).
+    vi.spyOn(Math, "random").mockReturnValue((fordIndex + 0.5) / brandCount);
     click("[data-type='vehicle']");
+    vi.restoreAllMocks();
 
     expect(document.querySelector("#vehicle-catalog-list").textContent).toContain("Ford");
     expect(document.querySelector("#vehicle-catalog-list").textContent).toContain("Ka");
     expect(document.querySelector("#vehicle-catalog-list").textContent).toContain("Ranger");
     const values = getResultFieldValues();
     expect(values).toContain("Ford");
-    expect(["Ka", "Ranger"]).toContain(values[1]);
+    // O modelo personalizado (Ka) entra junto do modelo padrão da Ford (Ranger).
+    expect(values[1]).toBe("Ka");
   });
 
   it("sinaliza campos obrigatórios detectados no escaneamento", () => {
@@ -329,6 +338,44 @@ describe("popup app - preenchimento", () => {
     expect(fillAllMessage.fields[1].value).toMatch(/^\d{3}\.\d{3}\.\d{3}-\d{2}$|^\d{11}$/);
     expect(fillAllMessage.fields[1].value).not.toBe("99999999999");
     expect(getPageFieldsStatus()).toBe("2 de 2 campo(s) preenchido(s).");
+  });
+
+  it("mapeamento salvo com o tipo address continua abrindo como Rua e preenchendo o logradouro", async () => {
+    appUtils.cleanup();
+    // Formato gravado antes da troca do rótulo: o perfil guarda só o identificador do tipo.
+    chromeMock = createChromeMock({
+      scanFields: scannedFields,
+      profiles: [{
+        id: "profile-rua",
+        name: "Cadastro com endereço",
+        pageUrl: "https://sistema.example.test/cadastro",
+        fields: [{ ...scannedFields[0], dataType: "address", fixed: false, fixedValue: "" }]
+      }]
+    });
+    const originalFetch = globalThis.fetch;
+    // Sem rede: o preenchimento usa a lista local de CEPs.
+    globalThis.fetch = vi.fn().mockRejectedValue(new Error("offline"));
+    try {
+      createPopupDOM();
+      appUtils = await loadApp(chromeMock);
+      expect(document.querySelector("#saved-mappings-select").value).toBe("profile-rua");
+
+      const row = document.querySelector(".page-field");
+      expect(row.querySelector(".page-field-type-value").textContent).toBe("Rua");
+      expect(getMappedFields()[0].type).toBe("address");
+
+      appUtils.clearSentMessages();
+      click("#fill-all-button");
+      for (let i = 0; i < 5; i += 1) await nextTick();
+
+      const fillAllMessage = getLastSentMessage(chromeMock, ACTIONS.FILL_ALL);
+      const addressField = fillAllMessage.fields.find((field) => field.selector === scannedFields[0].selector);
+      // Rua da lista local ou, para CEP geral sem logradouro, uma rua genérica ("Rua …"/"Avenida …").
+      const localStreets = REAL_CEPS.map((cep) => cep.street).filter(Boolean);
+      expect(localStreets.includes(addressField.value) || /^(Rua|Avenida) /.test(addressField.value)).toBe(true);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   it("não oferece preenchimento condicional na interface", () => {
@@ -592,7 +639,7 @@ describe("popup app - atalhos de teclado", () => {
     pressShortcut("s");
     pressShortcut("p");
     pressShortcut("l");
-    pressShortcut("m");
+    pressShortcut("h");
     pressShortcut("f");
     await nextTick();
 
@@ -611,7 +658,7 @@ describe("popup app - atalhos de teclado", () => {
     expect(document.querySelector("#fill-all-button").title).toContain("Alt+Shift+P");
     expect(document.querySelector("#floating-controls-toggle").getAttribute("aria-label")).toContain("Alt+Shift+F");
     expect(document.querySelector("#save-mappings-button").title).toContain("Alt+Shift+L");
-    expect(document.querySelector("#mark-all-button").title).toContain("Alt+Shift+M");
+    expect(document.querySelector("#mark-all-button").title).toContain("Alt+Shift+H");
   });
 
   it("não executa atalhos enquanto o foco está em campo editável", async () => {

@@ -5,6 +5,11 @@ import { loadApp, nextTick } from "./helpers/app-loader.js";
 import { click, type, getLastSentMessage } from "./helpers/interaction.js";
 import { ACTIONS } from "../src/scripts/messages.js";
 import { isValidCssSelector, isValidSelector, isXPathSelector } from "../src/scripts/ui/selector-editor.js";
+import { auditJson } from "../src/scripts/domain/mapping-audit.js";
+import { formatLocalDate } from "../src/scripts/domain/selector-export.js";
+import { readZipArchive } from "./helpers/zip-reader.js";
+import { toQaSlug } from "../src/scripts/domain/qa-selector.js";
+import { answerConfirm, confirmTexts } from "./helpers/confirm-dialog.js";
 
 const SITE = "https://sistema.example.test";
 const OTHER_SITE = "https://outro.example.test";
@@ -57,7 +62,7 @@ describe("popup app - Editar seletores", () => {
   it("fica ao lado de Testar seletor e alterna os painéis das subabas", async () => {
     await setup();
     const tabs = [...document.querySelectorAll(".mapping-subtabs .mapping-subtab")].map((tab) => tab.textContent.trim());
-    expect(tabs).toEqual(["Campos", "Testar seletor", "Editar seletores"]);
+    expect(tabs).toEqual(["Campos", "Testar seletor", "Editar seletores", "Endpoints"]);
 
     await openSelectorEdition();
     expect(document.querySelector("#selector-edition-mapping-panel").hidden).toBe(false);
@@ -312,15 +317,14 @@ describe("popup app - Editar seletores", () => {
     await openSelectorEdition();
     click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
 
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
     click(".selector-editor-discard");
     await nextTick();
-    expect(confirmSpy).toHaveBeenCalledWith('Excluir o mapeamento "Cadastro de cliente"? Esta ação não pode ser desfeita.');
+    expect(confirmTexts().message).toBe('Excluir o mapeamento "Cadastro de cliente"? Esta ação não pode ser desfeita.');
+    await answerConfirm(false);
     expect(storedProfile(SITE, "perfil-cadastro")).toBeDefined();
 
-    confirmSpy.mockReturnValue(true);
     click(".selector-editor-discard");
-    await nextTick();
+    await answerConfirm(true);
     expect(appUtils.getStorageData()["fakedata-field-mappings"][SITE].pages).toEqual([]);
     expect(storedProfile(OTHER_SITE, "perfil-outro")).toEqual(otherProfile);
     expect(profileArticle("perfil-cadastro")).toBeNull();
@@ -737,6 +741,178 @@ describe("popup app - Selector Edition: Adicionar seletor", () => {
   });
 });
 
+describe("popup app - Selector Edition: Excluir seletor", () => {
+  const sameSiteProfile = {
+    id: "perfil-contato",
+    name: "Contato",
+    pageUrl: `${SITE}/cadastro`,
+    fields: [{ ...scannedFields[1], dataType: "cpf" }]
+  };
+  const removeButton = (index) => document.querySelector(`.selector-editor-field[data-index="${index}"] .selector-editor-remove-field`);
+  const rowSelectors = (id = "perfil-cadastro") => [...profileArticle(id).querySelectorAll(".selector-editor-selector")]
+    .map((input) => input.value);
+
+  async function openProfile(id = "perfil-cadastro") {
+    await openSelectorEdition();
+    click(`.selector-editor-profile[data-profile-id="${id}"] .selector-editor-toggle`);
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("mostra Excluir com lixeira em cada linha de seletor, no vermelho de excluir", async () => {
+    await setup();
+    await openProfile();
+    const buttons = [...profileArticle("perfil-cadastro").querySelectorAll(".selector-editor-field .selector-editor-remove-field")];
+    expect(buttons).toHaveLength(2);
+    buttons.forEach((button) => {
+      expect(button.classList.contains("danger-link")).toBe(true);
+      expect(button.querySelector("svg")).not.toBeNull();
+      expect(button.querySelector("span").textContent).toBe("Excluir");
+      expect(button.getAttribute("type")).toBe("button");
+    });
+    expect(buttons[1].title).toBe("Excluir seletor");
+    expect(buttons[1].getAttribute("aria-label")).toBe("Excluir o seletor do campo CPF");
+  });
+
+  it("pede confirmação citando campo e seletor; cancelar não exclui nada", async () => {
+    await setup();
+    await openProfile();
+    removeButton(1).click();
+    await nextTick();
+
+    expect(confirmTexts().message).toBe('Excluir o seletor "#cpf" do campo "CPF"? Esta ação não pode ser desfeita.');
+    await answerConfirm(false);
+    expect(storedProfile(SITE, "perfil-cadastro")).toEqual(profile);
+    expect(rowSelectors()).toEqual(["#email", "#cpf"]);
+  });
+
+  it("ao confirmar, apaga só aquele seletor do mapeamento certo e atualiza lista, contagem e Copiar JSON", async () => {
+    await setup({ profiles: [profile, sameSiteProfile], extraSites: { [OTHER_SITE]: { pages: [otherProfile] } } });
+    await openProfile();
+    removeButton(1).click();
+    await answerConfirm(true);
+
+    const saved = storedProfile(SITE, "perfil-cadastro");
+    expect(saved.name).toBe("Cadastro de cliente");
+    expect(saved.fields).toEqual([profile.fields[0]]);
+    expect(saved.audit.map((item) => item.seletorGerado)).toEqual(["#email"]);
+    // O outro mapeamento do mesmo site (com o mesmo #cpf) e o de outro site não mudam.
+    expect(storedProfile(SITE, "perfil-contato")).toEqual(sameSiteProfile);
+    expect(storedProfile(OTHER_SITE, "perfil-outro")).toEqual(otherProfile);
+
+    // O mapeamento continua aberto, sem a linha excluída.
+    expect(profileArticle("perfil-cadastro").classList.contains("is-open")).toBe(true);
+    expect(rowSelectors()).toEqual(["#email"]);
+    expect(profileArticle("perfil-cadastro").querySelector(".selector-editor-meta").textContent).toContain("1 campo(s)");
+    expect(document.querySelector("#selector-editor-status").textContent)
+      .toBe('Seletor "#cpf" excluído do mapeamento "Cadastro de cliente".');
+
+    click(".selector-editor-copy-json");
+    await nextTick();
+    expect(JSON.parse(navigator.clipboard.writeText.mock.calls.at(-1)[0])).toEqual({ "cadastro-e-mail-email": "#email" });
+  });
+
+  it("atualiza a subaba Campos quando o mapeamento está carregado lá", async () => {
+    await setup();
+    const select = document.querySelector("#saved-mappings-select");
+    select.value = "perfil-cadastro";
+    select.dispatchEvent(new Event("change"));
+    await openProfile();
+    removeButton(0).click();
+    await answerConfirm(true);
+
+    expect([...document.querySelectorAll(".page-field-selector")].map((input) => input.value)).toEqual(["#cpf"]);
+    expect(select.value).toBe("perfil-cadastro");
+  });
+
+  it("desmarca na página o campo excluído que estava marcado", async () => {
+    await setup();
+    const select = document.querySelector("#saved-mappings-select");
+    select.value = "perfil-cadastro";
+    select.dispatchEvent(new Event("change"));
+    await openProfile();
+    click('.selector-editor-field[data-index="1"] .selector-editor-mark');
+    await nextTick();
+    expect(getLastSentMessage(chromeMock, ACTIONS.MARK_FIELD)).toMatchObject({ selector: "#cpf" });
+
+    removeButton(1).click();
+    await answerConfirm(true);
+    expect(getLastSentMessage(chromeMock, ACTIONS.UNMARK_FIELD)).toMatchObject({ selector: "#cpf" });
+
+    // Nada fica marcado: o botão Marcar/Desmarcar tudo da subaba Campos volta ao estado inicial.
+    click("#automatic-mapping-tab");
+    const autoButtons = [...document.querySelectorAll('.page-field [data-action="highlight"]')].map((b) => b.textContent.trim());
+    expect(autoButtons).toEqual(["Marcar"]);
+  });
+
+  it("não manda desmarcar quando o campo excluído não estava marcado", async () => {
+    await setup();
+    await openProfile();
+    removeButton(1).click();
+    await answerConfirm(true);
+    expect(getLastSentMessage(chromeMock, ACTIONS.UNMARK_FIELD)).toBeUndefined();
+  });
+
+  it("mantém na tela as edições não salvas das outras linhas", async () => {
+    await setup();
+    await openProfile();
+    type('.selector-editor-field[data-index="1"] .selector-editor-selector', "#cpf-novo");
+    type('.selector-editor-field[data-index="1"] .selector-editor-type', "text");
+    type(".selector-editor-name-input", "Nome em edição");
+    removeButton(0).click();
+    await answerConfirm(true);
+
+    // No storage sai só o e-mail; o CPF e o nome continuam como estavam salvos.
+    const saved = storedProfile(SITE, "perfil-cadastro");
+    expect(saved.name).toBe("Cadastro de cliente");
+    expect(saved.fields).toEqual([profile.fields[1]]);
+    // A edição pendente do CPF (que agora é a linha 0) continua na tela, com Salvar habilitado.
+    const row = '.selector-editor-field[data-index="0"]';
+    expect(document.querySelector(`${row} .selector-editor-field-label`).textContent).toBe("CPF");
+    expect(document.querySelector(`${row} .selector-editor-selector`).value).toBe("#cpf-novo");
+    expect(document.querySelector(`${row} .selector-editor-type`).value).toBe("text");
+    expect(document.querySelector(".selector-editor-name-input").value).toBe("Nome em edição");
+    expect(document.querySelector(".selector-editor-save").disabled).toBe(false);
+  });
+
+  it("cita o seletor salvo na confirmação, mesmo com edição pendente na própria linha", async () => {
+    await setup();
+    await openProfile();
+    type('.selector-editor-field[data-index="1"] .selector-editor-selector', "#cpf-digitado");
+    removeButton(1).click();
+    await nextTick();
+    expect(confirmTexts().message).toBe('Excluir o seletor "#cpf" do campo "CPF"? Esta ação não pode ser desfeita.');
+    await answerConfirm(true);
+    expect(storedProfile(SITE, "perfil-cadastro").fields).toEqual([profile.fields[0]]);
+  });
+
+  it("excluir o último seletor deixa o mapeamento vazio, com Adicionar seletor disponível", async () => {
+    await setup({ profiles: [sameSiteProfile] });
+    await openProfile("perfil-contato");
+    removeButton(0).click();
+    await answerConfirm(true);
+
+    const saved = storedProfile(SITE, "perfil-contato");
+    expect(saved).toBeDefined();
+    expect(saved.fields).toEqual([]);
+    expect(profileArticle("perfil-contato").classList.contains("is-open")).toBe(true);
+    expect(document.querySelectorAll(".selector-editor-field")).toHaveLength(0);
+    expect(document.querySelector(".selector-editor-empty").textContent).toContain("Adicionar seletor");
+    expect(document.querySelector(".selector-editor-add").disabled).toBe(false);
+    expect(document.querySelector("#selector-editor-status").textContent)
+      .toBe('Seletor "#cpf" excluído do mapeamento "Contato".');
+  });
+
+  it("escapa rótulo e seletor vindos do storage no botão de excluir", async () => {
+    await setup({ profiles: [{ ...profile, fields: [{ ...profile.fields[0], label: "<img src=x onerror=alert(1)>" }] }] });
+    await openProfile();
+    expect(document.querySelector("#selector-editor-list img")).toBeNull();
+    expect(removeButton(0).getAttribute("aria-label")).toBe("Excluir o seletor do campo <img src=x onerror=alert(1)>");
+  });
+});
+
 describe("isValidSelector", () => {
   it("aceita CSS e XPath válidos e recusa os quebrados", () => {
     expect(isXPathSelector("//input[@id='cpf']")).toBe(true);
@@ -757,5 +933,280 @@ describe("isValidCssSelector", () => {
     expect(isValidCssSelector("form input[name='cpf']:not([disabled])")).toBe(true);
     expect(isValidCssSelector("input[name=")).toBe(false);
     expect(isValidCssSelector("##")).toBe(false);
+  });
+});
+
+describe("popup app - Selector Edition: lixeira em cada mapeamento", () => {
+  // Segundo mapeamento do mesmo site e da mesma página, como os do mapeamento automático.
+  const secondProfile = {
+    id: "perfil-automatico",
+    name: "Automático /cadastro · estado 1",
+    pageUrl: `${SITE}/cadastro`,
+    fields: [{ key: "#nome::0", selector: "#nome", label: "Nome", dataType: "auto" }]
+  };
+  const trashButton = (id) => profileArticle(id).querySelector(".selector-editor-trash");
+
+  it("mostra a lixeira em cada mapeamento recolhido, fora do botão que abre o cartão", async () => {
+    await setup({ profiles: [profile, secondProfile], extraSites: { [OTHER_SITE]: { pages: [otherProfile] } } });
+    await openSelectorEdition();
+
+    for (const item of [profile, secondProfile, otherProfile]) {
+      const button = trashButton(item.id);
+      expect(button).not.toBeNull();
+      expect(button.tagName).toBe("BUTTON");
+      expect(button.getAttribute("type")).toBe("button");
+      expect(button.getAttribute("aria-label")).toBe(`Excluir mapeamento ${item.name}`);
+      expect(button.title).toBe("Excluir mapeamento");
+      expect(button.getAttribute("qa-selector")).toBe(`selector-editor-button-trash-${item.id}`);
+      // Irmã do botão de alternar: nunca um botão dentro de outro.
+      expect(button.closest(".selector-editor-toggle")).toBeNull();
+      expect(button.querySelector("button")).toBeNull();
+      expect(button.parentElement).toBe(profileArticle(item.id).querySelector(".selector-editor-toggle").parentElement);
+      expect(button.querySelector("svg[aria-hidden='true']")).not.toBeNull();
+    }
+    // Recolhido: o cartão não precisa ser aberto para a lixeira aparecer.
+    expect(document.querySelector(".selector-editor-profile.is-open")).toBeNull();
+  });
+
+  it("cancelar a confirmação não exclui nem abre o cartão", async () => {
+    await setup({ profiles: [profile, secondProfile] });
+    await openSelectorEdition();
+    trashButton("perfil-automatico").click();
+    await nextTick();
+    expect(confirmTexts().message).toBe('Excluir o mapeamento "Automático /cadastro · estado 1"? Esta ação não pode ser desfeita.');
+    await answerConfirm(false);
+    expect(storedProfile(SITE, "perfil-automatico")).toEqual(secondProfile);
+    expect(profileArticle("perfil-automatico")).not.toBeNull();
+    expect(profileArticle("perfil-automatico").classList.contains("is-open")).toBe(false);
+    expect(profileArticle("perfil-automatico").querySelector(".selector-editor-toggle").getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("confirmar exclui só o mapeamento certo e atualiza lista, select, status e foco", async () => {
+    await setup({ profiles: [profile, secondProfile], extraSites: { [OTHER_SITE]: { pages: [otherProfile] } } });
+    const select = document.querySelector("#saved-mappings-select");
+    select.value = "perfil-cadastro";
+    select.dispatchEvent(new Event("change"));
+    await openSelectorEdition();
+    expect([...select.options].map((option) => option.value)).toEqual(["", "perfil-cadastro", "perfil-automatico"]);
+
+    trashButton("perfil-cadastro").click();
+    await answerConfirm(true);
+
+    expect(storedProfile(SITE, "perfil-cadastro")).toBeUndefined();
+    expect(storedProfile(SITE, "perfil-automatico")).toEqual(secondProfile);
+    expect(storedProfile(OTHER_SITE, "perfil-outro")).toEqual(otherProfile);
+    expect(profileArticle("perfil-cadastro")).toBeNull();
+    expect([...document.querySelectorAll(".selector-editor-name")].map((el) => el.textContent))
+      .toEqual(["Login", "Automático /cadastro · estado 1"]);
+    expect(document.querySelector("#selector-editor-status").textContent).toBe('Mapeamento "Cadastro de cliente" excluído.');
+    // Subaba Campos: some do select Mapeamento, que fica sem seleção.
+    expect([...select.options].map((option) => option.value)).toEqual(["", "perfil-automatico"]);
+    expect(select.value).toBe("");
+    // O foco vai para o próximo mapeamento da lista.
+    expect(document.activeElement).toBe(profileArticle("perfil-automatico").querySelector(".selector-editor-toggle"));
+  });
+
+  it("não fecha nem perde a edição do cartão aberto ao excluir outro mapeamento", async () => {
+    await setup({ profiles: [profile, secondProfile] });
+    await openSelectorEdition();
+    click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
+    type('.selector-editor-field[data-index="0"] .selector-editor-selector', "input[type='email']");
+
+    trashButton("perfil-automatico").click();
+    await answerConfirm(true);
+
+    expect(profileArticle("perfil-automatico")).toBeNull();
+    const article = profileArticle("perfil-cadastro");
+    expect(article.classList.contains("is-open")).toBe(true);
+    expect(article.querySelector('.selector-editor-field[data-index="0"] .selector-editor-selector').value).toBe("input[type='email']");
+    expect(article.querySelector(".selector-editor-save").disabled).toBe(false);
+  });
+
+  it("excluir o último mapeamento leva o foco para a lista e mostra a orientação de lista vazia", async () => {
+    await setup();
+    await openSelectorEdition();
+
+    trashButton("perfil-cadastro").click();
+    await answerConfirm(true);
+
+    expect(document.querySelectorAll(".selector-editor-profile")).toHaveLength(0);
+    expect(document.querySelector("#selector-editor-status").textContent).toBe(
+      'Nenhum seletor salvo ainda. Mapeie uma página na subaba "Campos" e clique em "Salvar".'
+    );
+    expect(document.activeElement).toBe(document.querySelector("#selector-editor-list"));
+  });
+
+  it("sem próximo item, o foco vai para o mapeamento anterior", async () => {
+    await setup({ profiles: [profile, secondProfile] });
+    await openSelectorEdition();
+
+    trashButton("perfil-automatico").click();
+    await answerConfirm(true);
+    expect(document.activeElement).toBe(profileArticle("perfil-cadastro").querySelector(".selector-editor-toggle"));
+  });
+
+  it("escapa o nome do mapeamento na lixeira", async () => {
+    const name = '"><img src=x onerror=alert(1)>';
+    await setup({ profiles: [{ ...profile, name }] });
+    await openSelectorEdition();
+    const button = trashButton("perfil-cadastro");
+    expect(document.querySelector("#selector-editor-list img")).toBeNull();
+    expect(button.getAttribute("aria-label")).toBe(`Excluir mapeamento ${name}`);
+    expect(profileArticle("perfil-cadastro").querySelector(".selector-editor-name").textContent).toBe(name);
+  });
+});
+
+describe("popup app - Editar seletores: Exportar todos os seletores", () => {
+  const autoProfile = {
+    id: `auto::${SITE}/clientes/:id::1`,
+    name: "Automático /clientes/:id · estado 1",
+    pageUrl: `${SITE}/clientes/42`,
+    fields: [{ key: "auto::#salvar", selector: "#salvar", label: "Salvar", dataType: "button", kind: "button", locatorName: "clientes-salvar-button" }],
+    autoMap: { route: `${SITE}/clientes/:id`, path: "/clientes/:id", state: 1, createdAt: 1, updatedAt: 1 }
+  };
+  let downloads;
+
+  async function setupExport(options = {}) {
+    await setup(options);
+    chromeMock.runtime.getManifest = vi.fn(() => ({ version: "9.8.7" }));
+    downloads = [];
+    URL.createObjectURL = vi.fn((blob) => {
+      downloads.push(blob);
+      return "blob:seletores";
+    });
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(window.HTMLAnchorElement.prototype, "click").mockImplementation(function registrar() {
+      downloads[downloads.length - 1].filename = this.download;
+    });
+    await openSelectorEdition();
+  }
+
+  async function exportAll() {
+    click("#selector-editor-export-all");
+    for (let index = 0; index < 5; index += 1) await nextTick();
+  }
+
+  async function downloadedZip() {
+    expect(downloads).toHaveLength(1);
+    return readZipArchive(new Uint8Array(await downloads[0].arrayBuffer()));
+  }
+
+  const button = () => document.querySelector("#selector-editor-export-all");
+  const hint = () => document.querySelector("#selector-editor-export-hint").textContent;
+  const status = () => document.querySelector("#selector-editor-status").textContent;
+
+  it("fica no topo de Editar seletores, com ícone, texto e qa-selector, e explica o que exporta", async () => {
+    await setupExport({ profiles: [profile, autoProfile], extraSites: { [OTHER_SITE]: { pages: [otherProfile] } } });
+    const panel = document.querySelector("#selector-edition-mapping-panel");
+    expect(panel.contains(button())).toBe(true);
+    expect(button().getAttribute("qa-selector")).toBe("selector-editor-button-export-all");
+    expect(button().querySelector("svg.button-icon")).not.toBeNull();
+    expect(button().querySelector("span").textContent).toBe("Exportar todos os seletores");
+    expect(button().disabled).toBe(false);
+    // Conta só os mapeamentos do site da página monitorada, não os de outros sites.
+    expect(hint()).toBe(`Baixa um ZIP com os 2 mapeamento(s) de ${SITE}, um arquivo JSON por página.`);
+    expect(button().getAttribute("aria-describedby")).toBe("selector-editor-export-hint");
+  });
+
+  it("fica desativado, com a dica explicando, quando o site monitorado não tem mapeamento salvo", async () => {
+    await setupExport({ profiles: [], extraSites: { [OTHER_SITE]: { pages: [otherProfile] } } });
+    expect(button().disabled).toBe(true);
+    expect(hint()).toBe(`Nenhum mapeamento salvo para ${SITE}. Salve um mapeamento na subaba "Campos" para exportar.`);
+    expect(button().title).toBe(hint());
+  });
+
+  it("baixa um ZIP com index.json e um arquivo por mapeamento do site, inclusive os automáticos", async () => {
+    await setupExport({ profiles: [profile, autoProfile], extraSites: { [OTHER_SITE]: { pages: [otherProfile] } } });
+    await exportAll();
+
+    expect(downloads[0].type).toBe("application/zip");
+    expect(downloads[0].filename).toBe(`fakedata-seletores-sistema.example.test-${formatLocalDate(new Date())}.zip`);
+    const archive = await downloadedZip();
+    expect(archive.entries.map((entry) => entry.name)).toEqual([
+      "index.json",
+      "cadastro__cadastro-de-cliente.json",
+      "clientes-id__automatico-clientes-id-estado-1.json"
+    ]);
+    const index = JSON.parse(archive.text("index.json"));
+    expect(index).toMatchObject({ site: SITE, pageCount: 2, extensionVersion: "9.8.7" });
+    expect(index.pages.map((page) => page.mapping)).toEqual(["Cadastro de cliente", "Automático /clientes/:id · estado 1"]);
+
+    // Mesmo conteúdo do Copiar JSON do editor.
+    const page = JSON.parse(archive.text("cadastro__cadastro-de-cliente.json"));
+    expect(page.selectors).toEqual(JSON.parse(auditJson(profile.fields)));
+    expect(page.meta).toMatchObject({ mapping: "Cadastro de cliente", path: "/cadastro", fields: { "cadastro-cpf-text": { label: "CPF", type: "cpf" } } });
+    expect(status()).toBe(`2 página(s) de ${SITE} exportada(s) em ${downloads[0].filename}.`);
+  });
+
+  it("lê o storage na hora de exportar, incluindo mapeamentos salvos depois de abrir a subaba", async () => {
+    await setupExport();
+    const stored = appUtils.getStorageData()["fakedata-field-mappings"];
+    chromeMock.__testUtils.setStorageData({
+      "fakedata-field-mappings": { ...stored, [SITE]: { pages: [...stored[SITE].pages, autoProfile] } }
+    });
+    await exportAll();
+    const index = JSON.parse((await downloadedZip()).text("index.json"));
+    expect(index.pageCount).toBe(2);
+  });
+
+  it("exporta o que está salvo e avisa quando o mapeamento aberto tem alterações não salvas", async () => {
+    await setupExport();
+    click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
+    type('.selector-editor-field[data-index="1"] .selector-editor-selector', "[data-cy='cpf-novo']");
+    await exportAll();
+
+    const page = JSON.parse((await downloadedZip()).text("cadastro__cadastro-de-cliente.json"));
+    expect(page.selectors["cadastro-cpf-text"]).toBe("#cpf");
+    expect(status()).toBe(
+      `1 página(s) de ${SITE} exportada(s) em ${downloads[0].filename}. ` +
+      'O mapeamento "Cadastro de cliente" tem alterações não salvas, que não entraram no ZIP: clique em Salvar alterações e exporte de novo.'
+    );
+    // A edição continua na tela.
+    expect(document.querySelector('.selector-editor-field[data-index="1"] .selector-editor-selector').value).toBe("[data-cy='cpf-novo']");
+  });
+
+  it("mostra erro sem quebrar quando o download falha", async () => {
+    await setupExport();
+    URL.createObjectURL = vi.fn(() => { throw new Error("sem memória"); });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await exportAll();
+    expect(status()).toBe("Não foi possível exportar os seletores. Tente novamente.");
+    expect(button().disabled).toBe(false);
+  });
+
+  it("mostra erro quando a leitura do storage falha", async () => {
+    await setupExport();
+    const originalGet = chromeMock.storage.local.get;
+    chromeMock.storage.local.get = vi.fn((keys, callback) => {
+      chromeMock.runtime.lastError = { message: "falhou" };
+      callback({});
+      chromeMock.runtime.lastError = null;
+    });
+    await exportAll();
+    chromeMock.storage.local.get = originalGet;
+    expect(downloads).toHaveLength(0);
+    expect(status()).toBe("Não foi possível ler os mapeamentos salvos. Tente novamente.");
+  });
+
+  it("atualiza a contagem e desativa o botão ao excluir pela lixeira, com outro site na lista", async () => {
+    await setupExport({ profiles: [profile, autoProfile], extraSites: { [OTHER_SITE]: { pages: [otherProfile] } } });
+    document.querySelector(`[qa-selector="selector-editor-button-trash-${toQaSlug(autoProfile.id)}"]`).click();
+    await answerConfirm(true);
+    expect(button().disabled).toBe(false);
+    expect(hint()).toBe(`Baixa um ZIP com os 1 mapeamento(s) de ${SITE}, um arquivo JSON por página.`);
+    document.querySelector('[qa-selector="selector-editor-button-trash-perfil-cadastro"]').click();
+    await answerConfirm(true);
+    // O outro site continua na lista, mas o site monitorado ficou sem mapeamento.
+    expect(document.querySelector('.selector-editor-profile[data-profile-id="perfil-outro"]')).not.toBeNull();
+    expect(button().disabled).toBe(true);
+    expect(hint()).toContain(`Nenhum mapeamento salvo para ${SITE}`);
+  });
+
+  it("desativa o botão ao excluir o último mapeamento do site", async () => {
+    await setupExport();
+    click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
+    click(".selector-editor-discard");
+    await answerConfirm(true);
+    expect(button().disabled).toBe(true);
   });
 });

@@ -13,26 +13,17 @@
   src: url("../fonts/atkinson-hyperlegible-700.woff2") format("woff2");
 }
 
+/* Cores: tokens de themes.css (o mesmo tema escolhido no menu Aparência da extensão). */
 :root {
-  color-scheme: dark;
-  --background: #171a1f;
-  --surface: #20242b;
-  --border: #343a44;
-  --text: #eceef1;
-  --muted: #9aa3ae;
-  --accent: #2f5ef5;
-  --link: #8aa6ff;
+  --font-scale: 1;
 }
 
-[data-theme="light"] {
-  color-scheme: light;
-  --background: #f4f5f7;
-  --surface: #ffffff;
-  --border: #d5d9e0;
-  --text: #1a1d22;
-  --muted: #5a6371;
-  --accent: #2450e0;
-  --link: #2450e0;
+[data-text-size="large"] {
+  --font-scale: 1.15;
+}
+
+[data-text-size="larger"] {
+  --font-scale: 1.3;
 }
 
 * {
@@ -43,7 +34,7 @@ body {
   margin: 0;
   background: var(--background);
   color: var(--text);
-  font: 16px/1.65 "Atkinson Hyperlegible", system-ui, sans-serif;
+  font: calc(16px * var(--font-scale))/1.65 "Atkinson Hyperlegible", system-ui, sans-serif;
 }
 
 .privacy-page {
@@ -59,46 +50,24 @@ header {
   margin-bottom: 48px;
 }
 
-.theme-toggle {
-  margin-left: auto;
-  display: grid;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--surface);
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.theme-icon {
-  width: 17px;
-  height: 17px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.7;
-}
-
-.theme-toggle:hover,
-.theme-toggle:focus-visible {
-  border-color: var(--accent);
-  color: var(--text);
-  outline: none;
-}
-
+/* Símbolo do FakeData (ADR 018), pintado pelos tokens do tema. */
 .brand-mark {
-  display: grid;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  border-radius: 10px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 15px;
-  font-weight: 700;
+  display: block;
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
+.logo-body {
+  fill: var(--logo);
+}
+
+.logo-pip {
+  fill: var(--logo-on);
+}
+
+.logo-field {
+  fill: var(--logo-accent);
 }
 
 h1,
@@ -109,13 +78,13 @@ p {
 
 h1 {
   margin-bottom: 4px;
-  font-size: clamp(26px, 5vw, 38px);
+  font-size: calc(clamp(26px, 5vw, 38px) * var(--font-scale));
   letter-spacing: 0;
 }
 
 h2 {
   margin-bottom: 8px;
-  font-size: 20px;
+  font-size: calc(20px * var(--font-scale));
 }
 
 section {
@@ -134,15 +103,40 @@ section p {
 .eyebrow {
   margin-bottom: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   font-weight: 700;
 }
 
 .updated {
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
 }
 
 a {
-  color: var(--link);
+  color: var(--accent-light);
+}
+
+a:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Alto contraste: cartões com borda de 2 px. */
+[data-theme^="hc-"] section {
+  border-width: 2px;
+}
+
+@media (forced-colors: active) {
+  section {
+    border-color: CanvasText;
+  }
+
+  .logo-body {
+    fill: CanvasText;
+  }
+
+  .logo-pip,
+  .logo-field {
+    fill: Canvas;
+  }
 }

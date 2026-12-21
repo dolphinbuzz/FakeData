@@ -1,9 +1,13 @@
 // Subaba "Editar seletores": lista todos os mapeamentos salvos (de todos os sites) e,
 // ao abrir um deles, permite editar o seletor CSS e o tipo de dado de cada campo.
+// "Exportar todos os seletores" baixa um ZIP com os mapeamentos do site monitorado.
 import { ACTIONS } from "../messages.js";
 import { MAPPING_TYPES } from "../data/mapping-types.js";
 import { escapeHtml } from "../domain/html-utils.js";
+import { qaSelectorAttr } from "../domain/qa-selector.js";
 import { getMappingAudit } from "../domain/mapping-audit.js";
+import { buildSelectorExport } from "../domain/selector-export.js";
+import { createZip } from "../domain/zip.js";
 import { readAllProfiles, writeProfiles } from "../services/profiles-repository.js";
 
 // Valida só a sintaxe do seletor (o popup não enxerga a página monitorada).
@@ -60,8 +64,17 @@ function typeOptionsMarkup(selectedType) {
   ).join("");
 }
 
-export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, onProfilesSaved, onMarksChanged }) {
-  const { list, status } = refs;
+// Versão da extensão para os metadados da exportação (vazia se o manifest não estiver disponível).
+function extensionVersion() {
+  try {
+    return (chrome.runtime && chrome.runtime.getManifest && chrome.runtime.getManifest().version) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, downloadFile, onProfilesSaved, onMarksChanged, confirmDialog = () => Promise.resolve(false) }) {
+  const { list, status, exportButton, exportHint } = refs;
   let groups = [];
   // Mapeamento aberto: { baseUrl, id }. Só um por vez, para a edição não se espalhar.
   let openProfile = null;
@@ -104,29 +117,29 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     const text = markButtonText(selector);
     // Marcado = marca-texto amarelo, a mesma cor do destaque na página.
     const markedClass = text === "Desmarcar" ? " is-marked" : "";
-    return `<button class="selector-editor-mark${markedClass}" type="button" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}"${enabled ? "" : " disabled"}>${icon("mark")}<span>${text}</span></button>`;
+    return `<button class="selector-editor-mark${markedClass}" qa-selector="selector-editor-button-mark" type="button" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}"${enabled ? "" : " disabled"}>${icon("mark")}<span>${text}</span></button>`;
   }
 
   // Formulário de "Adicionar seletor": começa escondido e vazio, logo abaixo da linha de botões.
   function addFormMarkup() {
     return `
-      <div class="selector-editor-add-form" hidden>
+      <div class="selector-editor-add-form" qa-selector="selector-editor-form-add" hidden>
         <label class="selector-editor-add-field">
           <span class="selector-editor-field-label">Nome do campo</span>
-          <input class="selector-editor-add-name" type="text" autocomplete="off" placeholder="Ex.: Telefone celular">
+          <input class="selector-editor-add-name" qa-selector="selector-editor-input-add-name" type="text" autocomplete="off" placeholder="Ex.: Telefone celular">
         </label>
         <label class="selector-editor-add-field">
           <span class="selector-editor-field-label">Seletor</span>
-          <input class="selector-editor-add-selector" type="text" spellcheck="false" autocomplete="off" placeholder="#id, [data-cy='campo'] ou //input[@name='campo']">
+          <input class="selector-editor-add-selector" qa-selector="selector-editor-input-add-selector" type="text" spellcheck="false" autocomplete="off" placeholder="#id, [data-cy='campo'] ou //input[@name='campo']">
         </label>
         <label class="selector-editor-add-field">
           <span class="selector-editor-field-label">Tipo de dado</span>
-          <select class="selector-editor-add-type"><option value="" selected>Selecione o tipo</option>${typeOptionsMarkup("")}</select>
+          <select class="selector-editor-add-type" qa-selector="selector-editor-select-add-type"><option value="" selected>Selecione o tipo</option>${typeOptionsMarkup("")}</select>
         </label>
-        <p class="selector-editor-add-error" role="alert"></p>
+        <p class="selector-editor-add-error" qa-selector="selector-editor-text-add-error" role="alert"></p>
         <div class="selector-editor-add-buttons">
-          <button class="generate-button compact-button selector-editor-add-insert" type="button" disabled>Inserir</button>
-          <button class="selector-editor-add-cancel" type="button">Cancelar</button>
+          <button class="generate-button compact-button selector-editor-add-insert" qa-selector="selector-editor-button-add-insert" type="button" disabled>Inserir</button>
+          <button class="selector-editor-add-cancel" qa-selector="selector-editor-button-add-cancel" type="button">Cancelar</button>
         </div>
       </div>`;
   }
@@ -135,11 +148,14 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     const rows = (profile.fields || []).map((field, index) => {
       const label = field.label || field.selector || `Campo ${index + 1}`;
       return `
-        <div class="selector-editor-field" data-index="${index}">
-          <span class="selector-editor-field-label" title="${escapeHtml(label)}">${escapeHtml(label)}</span>
+        <div class="selector-editor-field" data-index="${index}" qa-selector="selector-editor-item-field">
+          <div class="selector-editor-field-head">
+            <span class="selector-editor-field-label" title="${escapeHtml(label)}">${escapeHtml(label)}</span>
+            <button class="selector-editor-remove-field danger-link" qa-selector="selector-editor-button-remove-field" type="button" title="Excluir seletor" aria-label="Excluir o seletor do campo ${escapeHtml(label)}">${icon("trash")}<span>Excluir</span></button>
+          </div>
           <div class="selector-editor-field-controls">
-            <input class="selector-editor-selector" type="text" value="${escapeHtml(field.selector || "")}" spellcheck="false" autocomplete="off" aria-label="Seletor CSS de ${escapeHtml(label)}">
-            <select class="selector-editor-type" aria-label="Tipo de dado de ${escapeHtml(label)}">${typeOptionsMarkup(field.dataType || "auto")}</select>
+            <input class="selector-editor-selector" qa-selector="selector-editor-input-selector" type="text" value="${escapeHtml(field.selector || "")}" spellcheck="false" autocomplete="off" aria-label="Seletor CSS de ${escapeHtml(label)}">
+            <select class="selector-editor-type" qa-selector="selector-editor-select-type" aria-label="Tipo de dado de ${escapeHtml(label)}">${typeOptionsMarkup(field.dataType || "auto")}</select>
             ${markButtonMarkup(baseUrl, (field.selector || "").trim(), label)}
           </div>
         </div>`;
@@ -148,24 +164,40 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     // quando algo muda. Excluir fica no fim do cartão, longe do Salvar, para não ser clicado por engano.
     return `
       <div class="selector-editor-actions">
-        <button class="generate-button compact-button selector-editor-save" type="button" disabled>${icon("save")}<span>Salvar alterações</span></button>
-        <button class="copy-all-button selector-editor-copy-json" type="button">${icon("copy")}<span>Copiar JSON</span></button>
-        <button class="copy-all-button selector-editor-add" type="button" aria-expanded="false">${icon("plus")}<span>Adicionar seletor</span></button>
+        <button class="generate-button compact-button selector-editor-save" qa-selector="selector-editor-button-save" type="button" disabled>${icon("save")}<span>Salvar alterações</span></button>
+        <button class="copy-all-button selector-editor-copy-json" qa-selector="selector-editor-button-copy-json" type="button">${icon("copy")}<span>Copiar JSON</span></button>
+        <button class="copy-all-button selector-editor-add" qa-selector="selector-editor-button-add" type="button" aria-expanded="false">${icon("plus")}<span>Adicionar seletor</span></button>
       </div>${addFormMarkup()}
       <label class="selector-editor-name-field">
         <span class="selector-editor-field-label">Nome do mapeamento</span>
-        <input class="selector-editor-name-input" type="text" value="${escapeHtml(profile.name || "")}" autocomplete="off">
+        <input class="selector-editor-name-input" qa-selector="selector-editor-input-name" type="text" value="${escapeHtml(profile.name || "")}" autocomplete="off">
       </label>
-      ${rows ? `<div class="selector-editor-fields">${rows}</div>` : '<p class="selector-editor-empty">Este mapeamento não tem campos. Use "Adicionar seletor" para incluir o primeiro.</p>'}
-      <p class="selector-editor-error" role="alert"></p>
-      <p class="selector-editor-feedback" aria-live="polite"></p>
+      ${rows ? `<div class="selector-editor-fields">${rows}</div>` : '<p class="selector-editor-empty" qa-selector="selector-editor-text-empty">Este mapeamento não tem campos. Use "Adicionar seletor" para incluir o primeiro.</p>'}
+      <p class="selector-editor-error" qa-selector="selector-editor-text-error" role="alert"></p>
+      <p class="selector-editor-feedback" qa-selector="selector-editor-text-feedback" aria-live="polite"></p>
       <div class="selector-editor-footer">
         <span class="selector-editor-hint">Salvar fica desativado até haver alteração.</span>
-        <button class="selector-editor-discard danger-link" type="button" title="Excluir este mapeamento">${icon("trash")}<span>Excluir mapeamento</span></button>
+        <button class="selector-editor-discard danger-link" qa-selector="selector-editor-button-delete-profile" type="button" title="Excluir este mapeamento">${icon("trash")}<span>Excluir mapeamento</span></button>
       </div>`;
   }
 
+  // Exportar todos os seletores vale para o site da página monitorada (mesmo agrupamento por
+  // base URL do salvamento). Sem mapeamento salvo desse site, o botão fica desativado e a dica diz por quê.
+  function updateExportButton() {
+    if (!exportButton) return;
+    const baseUrl = state.activeBaseUrl;
+    const group = baseUrl ? groups.find((item) => item.baseUrl === baseUrl) : null;
+    let message;
+    if (!baseUrl) message = "Abra uma página do site para exportar os seletores dele.";
+    else if (!group) message = `Nenhum mapeamento salvo para ${baseUrl}. Salve um mapeamento na subaba "Campos" para exportar.`;
+    else message = `Baixa um ZIP com os ${group.profiles.length} mapeamento(s) de ${baseUrl}, um arquivo JSON por página.`;
+    exportButton.disabled = !group;
+    exportButton.title = message;
+    if (exportHint) exportHint.textContent = message;
+  }
+
   function render() {
+    updateExportButton();
     if (!list) return;
     if (!groups.length) {
       list.innerHTML = "";
@@ -175,17 +207,20 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     const total = groups.reduce((sum, group) => sum + group.profiles.length, 0);
     setStatus(`${total} mapeamento(s) salvo(s). Clique em um para editar os seletores.`);
     list.innerHTML = groups.map((group) => `
-      <section class="selector-editor-group">
+      <section class="selector-editor-group" qa-selector="selector-editor-item-site">
         <h3 class="selector-editor-site">${escapeHtml(group.baseUrl)}</h3>
         ${group.profiles.map((profile) => {
-          const isOpen = openProfile && openProfile.baseUrl === group.baseUrl && openProfile.id === profile.id;
+          const isOpen = Boolean(openProfile && openProfile.baseUrl === group.baseUrl && openProfile.id === profile.id);
           const count = (profile.fields || []).length;
           return `
-            <article class="selector-editor-profile${isOpen ? " is-open" : ""}" data-base-url="${escapeHtml(group.baseUrl)}" data-profile-id="${escapeHtml(profile.id)}">
-              <button class="selector-editor-toggle" type="button" aria-expanded="${isOpen}">
-                <span class="selector-editor-name">${icon("chevron", "selector-editor-chevron")}${escapeHtml(profile.name || "Sem nome")}</span>
-                <span class="selector-editor-meta">${count} campo(s) · ${escapeHtml(profile.pageUrl || "")}</span>
-              </button>
+            <article class="selector-editor-profile${isOpen ? " is-open" : ""}" data-base-url="${escapeHtml(group.baseUrl)}" data-profile-id="${escapeHtml(profile.id)}" qa-selector="selector-editor-item-profile">
+              <div class="selector-editor-head">
+                <button class="selector-editor-toggle"${qaSelectorAttr("selector-editor-button-toggle", profile.id)} type="button" aria-expanded="${isOpen}">
+                  <span class="selector-editor-name">${icon("chevron", "selector-editor-chevron")}<span class="selector-editor-name-text" title="${escapeHtml(profile.name || "Sem nome")}">${escapeHtml(profile.name || "Sem nome")}</span></span>
+                  <span class="selector-editor-meta">${count} campo(s) · ${escapeHtml(profile.pageUrl || "")}</span>
+                </button>
+                <button class="selector-editor-trash"${qaSelectorAttr("selector-editor-button-trash", profile.id)} type="button" title="Excluir mapeamento" aria-label="Excluir mapeamento ${escapeHtml(profile.name || "Sem nome")}">${icon("trash")}</button>
+              </div>
               ${isOpen ? fieldsMarkup(profile, group.baseUrl) : ""}
             </article>`;
         }).join("")}
@@ -230,21 +265,51 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     if (button) button.disabled = !isDirty(article);
   }
 
-  // Excluir mapeamento apaga o mapeamento inteiro (com confirmação, como o botão Excluir).
-  function remove(article) {
+  function findArticle(baseUrl, id) {
+    return [...list.querySelectorAll(".selector-editor-profile")]
+      .find((item) => item.dataset.baseUrl === baseUrl && item.dataset.profileId === id) || null;
+  }
+
+  // Excluir mapeamento apaga o mapeamento inteiro, depois de confirmar no modal da extensão.
+  // Usado pelo rodapé do cartão aberto e pela lixeira de cada linha da lista.
+  async function remove(article) {
     const { baseUrl, profileId } = article.dataset;
     const profile = findProfile(baseUrl, profileId);
     if (!profile) return;
     const name = profile.name || "Sem nome";
-    if (!window.confirm(`Excluir o mapeamento "${name}"? Esta ação não pode ser desfeita.`)) return;
+    const confirmed = await confirmDialog({
+      title: "Excluir mapeamento?",
+      message: `Excluir o mapeamento "${name}"? Esta ação não pode ser desfeita.`,
+      confirmLabel: "Excluir"
+    });
+    // Enquanto o modal estava aberto, o mapeamento pode ter saído por outro caminho.
+    if (!confirmed || !findProfile(baseUrl, profileId)) return;
     const group = groups.find((item) => item.baseUrl === baseUrl);
     const profiles = group.profiles.filter((item) => item.id !== profileId);
     writeProfiles(baseUrl, profiles, () => {
       group.profiles = profiles;
       if (!profiles.length) groups = groups.filter((item) => item !== group);
-      openProfile = null;
-      render();
-      if (groups.length) setStatus(`Mapeamento "${name}" excluído.`);
+      // Só fecha o cartão se for o excluído: outro cartão aberto continua com a edição em andamento.
+      if (openProfile && openProfile.baseUrl === baseUrl && openProfile.id === profileId) openProfile = null;
+      const current = findArticle(baseUrl, profileId);
+      if (current && groups.length) {
+        // Tira só a linha excluída (e o site, se ficou vazio), sem redesenhar os outros cartões.
+        const articles = [...list.querySelectorAll(".selector-editor-profile")];
+        const position = articles.indexOf(current);
+        const neighbour = articles[position + 1] || articles[position - 1];
+        const section = current.closest(".selector-editor-group");
+        current.remove();
+        if (section && !section.querySelector(".selector-editor-profile")) section.remove();
+        // Sem redesenhar, o botão de exportar precisa refletir a nova contagem do site.
+        updateExportButton();
+        setStatus(`Mapeamento "${name}" excluído.`);
+        if (neighbour) neighbour.querySelector(".selector-editor-toggle").focus();
+        else list.focus();
+      } else {
+        render();
+        if (groups.length) setStatus(`Mapeamento "${name}" excluído.`);
+        list.focus();
+      }
       if (onProfilesSaved) onProfilesSaved({ baseUrl, profiles, profileId, deleted: true });
     });
   }
@@ -313,6 +378,43 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
       if (onProfilesSaved) onProfilesSaved({ baseUrl, profiles, profileId });
     });
   }
+
+  // Exporta o que está salvo no storage (relido agora, para incluir o que o mapeamento
+  // automático gravou com a subaba aberta). Edições ainda não salvas do mapeamento aberto
+  // não entram: o status avisa, e elas continuam na tela.
+  function exportAll() {
+    const baseUrl = state.activeBaseUrl;
+    if (!baseUrl || !downloadFile) return;
+    const openArticle = list && list.querySelector(".selector-editor-profile.is-open");
+    const openSaved = openArticle && openArticle.dataset.baseUrl === baseUrl && isDirty(openArticle)
+      ? findProfile(openArticle.dataset.baseUrl, openArticle.dataset.profileId)
+      : null;
+    readAllProfiles((loaded) => {
+      if (chrome.runtime && chrome.runtime.lastError) {
+        setStatus("Não foi possível ler os mapeamentos salvos. Tente novamente.");
+        return;
+      }
+      const group = loaded.find((item) => item.baseUrl === baseUrl);
+      if (!group) {
+        setStatus(`Nenhum mapeamento salvo para ${baseUrl}.`);
+        return;
+      }
+      try {
+        const exportedAt = new Date();
+        const exported = buildSelectorExport({ baseUrl, profiles: group.profiles, exportedAt, extensionVersion: extensionVersion() });
+        downloadFile(createZip(exported.files, exportedAt), exported.fileName, "application/zip");
+        const pending = openSaved
+          ? ` O mapeamento "${openSaved.name || "Sem nome"}" tem alterações não salvas, que não entraram no ZIP: clique em Salvar alterações e exporte de novo.`
+          : "";
+        setStatus(`${exported.pageCount} página(s) de ${baseUrl} exportada(s) em ${exported.fileName}.${pending}`);
+      } catch (error) {
+        console.error("Não foi possível exportar os seletores.", error);
+        setStatus("Não foi possível exportar os seletores. Tente novamente.");
+      }
+    });
+  }
+
+  if (exportButton) exportButton.addEventListener("click", exportAll);
 
   function addFormParts(article) {
     return {
@@ -439,6 +541,81 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     });
   }
 
+  // Desmarca na página os seletores do campo excluído (o salvo e o digitado, se diferentes),
+  // menos os que outro campo do mesmo mapeamento ainda usa.
+  function unmarkRemovedSelectors(baseUrl, selectors, remainingFields) {
+    if (!canMarkOn(baseUrl)) return;
+    const stillUsed = new Set(remainingFields.map((field) => (field.selector || "").trim()));
+    [...new Set(selectors)]
+      .filter((selector) => selector && state.markedSelectors.has(selector) && !stillUsed.has(selector))
+      .forEach((selector) => {
+        sendToPage({ action: ACTIONS.UNMARK_FIELD, selector }, (response, error) => {
+          if (error || !response || !response.unmarked) return;
+          state.markedSelectors.delete(selector);
+          refreshMarkButtons();
+          if (onMarksChanged) onMarksChanged();
+        });
+      });
+  }
+
+  // Exclui só um campo do mapeamento salvo (com confirmação no modal, como o Excluir mapeamento).
+  // O mapeamento continua aberto, e as edições não salvas das outras linhas ficam na tela.
+  async function removeSelector(row) {
+    const article = row.closest(".selector-editor-profile");
+    const { baseUrl, profileId } = article.dataset;
+    const profile = findProfile(baseUrl, profileId);
+    if (!profile) return;
+    const index = Number(row.dataset.index);
+    const current = profile.fields || [];
+    const field = current[index];
+    if (!field) return;
+    // A confirmação cita o seletor salvo, que é o que sai do storage.
+    const selector = (field.selector || "").trim();
+    const label = field.label || selector || `Campo ${index + 1}`;
+    const confirmed = await confirmDialog({
+      title: "Excluir seletor?",
+      message: `Excluir o seletor "${selector}" do campo "${label}"? Esta ação não pode ser desfeita.`,
+      confirmLabel: "Excluir"
+    });
+    // O campo precisa continuar no mesmo lugar do mapeamento salvo de quando o modal abriu.
+    if (!confirmed || !row.isConnected || findProfile(baseUrl, profileId) !== profile) return;
+
+    const typedSelector = row.querySelector(".selector-editor-selector").value.trim();
+    const fields = current.filter((_, position) => position !== index);
+    const group = groups.find((item) => item.baseUrl === baseUrl);
+    const updatedProfile = { ...profile, fields, audit: getMappingAudit(fields) };
+    const profiles = group.profiles.map((item) => item.id === profileId ? updatedProfile : item);
+    // As linhas abaixo da excluída sobem uma posição: o índice das edições pendentes acompanha.
+    const pending = capturePendingEdits(article);
+    pending.rows = pending.rows
+      .filter((item) => Number(item.index) !== index)
+      .map((item) => ({ ...item, index: String(Number(item.index) > index ? Number(item.index) - 1 : Number(item.index)) }));
+    writeProfiles(baseUrl, profiles, () => {
+      if (chrome.runtime && chrome.runtime.lastError) {
+        const error = article.querySelector(".selector-editor-error");
+        if (error) error.textContent = "Não foi possível excluir o seletor. Tente novamente.";
+        return;
+      }
+      group.profiles = profiles;
+      render();
+      const reopened = list.querySelector(".selector-editor-profile.is-open");
+      restorePendingEdits(reopened, pending);
+      focusAfterSelectorRemoval(reopened, index);
+      setStatus(`Seletor "${selector}" excluído do mapeamento "${updatedProfile.name || "Sem nome"}".`);
+      unmarkRemovedSelectors(baseUrl, [selector, typedSelector], fields);
+      if (onProfilesSaved) onProfilesSaved({ baseUrl, profiles, profileId });
+    });
+  }
+
+  // A linha do botão Excluir sumiu: o foco vai ao Excluir da linha que ocupou o lugar,
+  // ao da anterior ou, sem linhas, ao Adicionar seletor (o redesenho não perde o foco).
+  function focusAfterSelectorRemoval(article, index) {
+    if (!article) return;
+    const buttons = [...article.querySelectorAll(".selector-editor-field .selector-editor-remove-field")];
+    const target = buttons[index] || buttons[index - 1] || article.querySelector(".selector-editor-add");
+    if (target) target.focus();
+  }
+
   // Atualiza o texto de todos os botões de marcar abertos (o mesmo seletor pode aparecer em mais de um campo).
   function refreshMarkButtons() {
     if (!list) return;
@@ -501,8 +678,10 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
       if (!article) return;
       if (event.target.closest(".selector-editor-toggle")) toggle(article);
       else if (event.target.closest(".selector-editor-mark")) toggleMark(event.target.closest(".selector-editor-field"));
+      else if (event.target.closest(".selector-editor-remove-field")) removeSelector(event.target.closest(".selector-editor-field"));
       else if (event.target.closest(".selector-editor-save")) save(article);
       else if (event.target.closest(".selector-editor-discard")) remove(article);
+      else if (event.target.closest(".selector-editor-trash")) remove(article);
       else if (event.target.closest(".selector-editor-copy-json")) copyJson(article);
       else if (event.target.closest(".selector-editor-add-insert")) insertSelector(article);
       else if (event.target.closest(".selector-editor-add-cancel")) setAddFormOpen(article, false);

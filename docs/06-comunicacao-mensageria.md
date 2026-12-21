@@ -3,7 +3,7 @@
 ## Visão Geral
 Protocolo de mensagens entre Popup/Side Panel (extension pages) e Content Scripts (páginas web). Baseado em `chrome.runtime.sendMessage` + `chrome.tabs.sendMessage` com fila de injeção, retry e guarda de re-injeção/dispose (A2).
 
-## ACTIONS (Contrato Imutável — 17 actions)
+## ACTIONS (Contrato Imutável — 20 actions)
 
 ```javascript
 const ACTIONS = Object.freeze({
@@ -28,7 +28,13 @@ const ACTIONS = Object.freeze({
   CLEAR_PAGE_FIELDS: "CLEAR_PAGE_FIELDS",            // { selectors[] } → { cleared, total, failed[] }
 
   // Content → Popup (Request async from floating button)
-  PAGE_FIELD_FILL_REQUEST: "PAGE_FIELD_FILL_REQUEST" // { key, selector } → { filled }
+  PAGE_FIELD_FILL_REQUEST: "PAGE_FIELD_FILL_REQUEST", // { key, selector } → { filled }
+
+  // Content → visões da extensão (atalho pressionado com o foco na página testada)
+  PAGE_SHORTCUT_PRESSED: "PAGE_SHORTCUT_PRESSED",  // { shortcutAction } → { received, executed }
+
+  // Popup → Content (mapeamento automático; também injeta o content script na aba, se faltar)
+  AUTO_MAP_SYNC: "AUTO_MAP_SYNC"                    // {} → { active, paused, path, outcome }
 });
 ```
 
@@ -102,6 +108,18 @@ interface Field {
 // Popup responde: { filled: boolean }
 ```
 
+### PAGE_SHORTCUT_PRESSED
+```typescript
+// Content → visões abertas da extensão (chrome.runtime.sendMessage)
+{ shortcutAction: "scan" | "fill" | "floating" | "save" | "mark" | "clear" }
+// A visão que monitora a aba de origem (sender.tab.id === selectedTabId) responde:
+{ received: true, executed: boolean } // executed: false = controle oculto/desabilitado
+// Visões que monitoram outra aba não respondem (outra visão pode atender).
+// Sem resposta (popup fechado, nenhuma visão monitorando a aba), o content script mostra
+// por 3,5 s o aviso "Abra o FakeData no painel lateral para usar os atalhos."
+```
+Detalhes e motivos no ADR 011 (`docs/11-registro-decisoes.md`).
+
 ### CLEAR_PAGE_FIELDS
 ```typescript
 // Popup → Content
@@ -111,6 +129,15 @@ interface Field {
 // Limpa input/textarea/select/custom select/checkbox/radio/contenteditable
 // e dispara os eventos nativos correspondentes. Falhas são isoladas por seletor.
 ```
+
+### AUTO_MAP_SYNC
+```typescript
+// Popup → Content, ao iniciar o mapeamento automático (sendToPage injeta o content script se preciso)
+{}
+// Content relê a sessão (chrome.storage.local "fakedata-auto-map"), aplica e responde:
+{ active: boolean, paused: boolean, path: string /* caminho normalizado */, outcome: object | null /* última captura */ }
+```
+Pausar, retomar e finalizar não usam mensagem: a visão e o indicador da página gravam a sessão em `chrome.storage.local` e todos os contextos reagem por `chrome.storage.onChanged`. A captura grava direto em `fakedata-field-mappings` pelo content script (a visão pode estar fechada). Detalhes no ADR 016.
 
 ### PAGE_CONTENT_CHANGED
 ```typescript
@@ -143,7 +170,7 @@ chrome.tabs.onActivated.addListener(() => {
 ```
 
 ## Injection Strategy (A2 — Fila + Retry + Coalescência)
-- `web_accessible_resources` em manifest para `selector-engine.js`, `messages.js`
+- `web_accessible_resources` em manifest para `selector-engine.js`, `messages.js` e `domain/keyboard-shortcuts.js` (este último carregado à parte, em `installationProbe.shortcutsReady`, para que uma falha nele não derrube o mapeamento)
 - Content script usa dynamic import: `Promise.all([import(...), import(...)])`
 - `modulesReady` Promise garante imports antes de handlers
 - Listener registrado imediatamente, handlers aguardam `modulesReady`
@@ -204,6 +231,13 @@ chrome.sidePanel.open({ windowId: chrome.windows.WINDOW_ID_CURRENT })
 chrome.sidePanel.close({ windowId })
 ```
 
+## Mapeamento de endpoints (fora do enum ACTIONS)
+O mapeamento de endpoints não usa `chrome.runtime`/`tabs.sendMessage` nem novas ACTIONS (ADR 015):
+- **Mundo MAIN → content script**: `endpoint-recorder.js` (envolve `fetch`/`XMLHttpRequest`) faz `window.postMessage({ source: "fakedata-endpoint-recorder", request }, location.origin)`. `endpoint-collector.js` aceita só `event.source === window` e esse `source`, e trata o `request` como entrada não confiável (`sanitizeCapturedRequest`). Sem nonce: o mundo MAIN não guarda segredo que a página não leia
+- **Content script → visão aberta**: o coletor grava em `chrome.storage.session` (uma chave por requisição) e a visão escuta `chrome.storage.onChanged` (área `session`). Funciona com a extensão fechada; ao reabrir, a subaba lê o estado
+- Injeção: `chrome.scripting.registerContentScripts` (mundo `MAIN` + isolado, `document_start`, padrão da origem, `persistAcrossSessions: false`) e `executeScript` na página já aberta; ao finalizar, `unregisterContentScripts`
+- Erros do contexto (extensão recarregada, storage sem acesso) são engolidos pelo coletor sem afetar a página; o gravador nunca impede a requisição original
+
 ## Error Handling
 - Sempre `return true` em `onMessage` listeners (async response)
 - Valida `sender.tab.id` antes de responder
@@ -217,3 +251,4 @@ chrome.sidePanel.close({ windowId })
 - `src/scripts/services/tabs-service.js` - sendMessageToTab, findSelectedTab, injectContentScript, pendingInjections
 - `src/scripts/content.js` - handleMessage, chrome.runtime.onMessage, installationProbe, dispose, disposeNavigationObserver
 - `src/scripts/selector-engine.js` - installNavigationObserver (retorna cleanup function)
+- `src/scripts/endpoint-recorder.js`, `src/scripts/endpoint-collector.js`, `src/scripts/services/endpoint-mapping-service.js` - mapeamento de endpoints

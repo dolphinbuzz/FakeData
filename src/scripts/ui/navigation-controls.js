@@ -1,13 +1,8 @@
 import { DEFAULT_SHORTCUTS, matchShortcut } from "../domain/keyboard-shortcuts.js";
 
-// Ícones do botão de tema: o botão mostra o tema que será ativado ao clicar.
-const SUN_ICON = '<svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>';
-const MOON_ICON = '<svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10z"></path></svg>';
-
 // getShortcuts devolve os atalhos configurados (ação → "Alt+Shift+S"); sem ele valem os padrões.
-export function initNavigationControls({ refs, onSelectorEditionOpen, getShortcuts = () => DEFAULT_SHORTCUTS }) {
+export function initNavigationControls({ refs, onSelectorEditionOpen, onEndpointsOpen, getShortcuts = () => DEFAULT_SHORTCUTS }) {
   const {
-    themeToggle,
     openSidepanelButton,
     maximizeButton,
     generatorTab,
@@ -20,21 +15,11 @@ export function initNavigationControls({ refs, onSelectorEditionOpen, getShortcu
     playgroundMappingPanel,
     selectorEditionMappingTab,
     selectorEditionMappingPanel,
+    endpointMappingTab,
+    endpointMappingPanel,
     popupHiddenElements,
     shortcuts
   } = refs;
-
-  function applyTheme(theme) {
-    const selectedTheme = theme === "light" ? "light" : "dark";
-    document.documentElement.dataset.theme = selectedTheme;
-    if (themeToggle) {
-      const isLight = selectedTheme === "light";
-      themeToggle.innerHTML = isLight ? SUN_ICON : MOON_ICON;
-      themeToggle.setAttribute("aria-label", isLight ? "Ativar tema escuro" : "Ativar tema claro");
-      themeToggle.title = isLight ? "Ativar tema escuro" : "Ativar tema claro";
-    }
-    localStorage.setItem("fakedata-theme", selectedTheme);
-  }
 
   function activateTab(tabName) {
     const isGenerator = tabName === "generator";
@@ -49,12 +34,13 @@ export function initNavigationControls({ refs, onSelectorEditionOpen, getShortcu
     mappingPanel.hidden = isGenerator;
   }
 
-  // Subabas do mapeamento: Campos, Testar seletor e Editar seletores.
+  // Subabas do mapeamento: Campos, Testar seletor, Editar seletores e Endpoints.
   function activateMappingSubtab(tabName) {
     const subtabs = [
       ["automatic", automaticMappingTab, automaticMappingPanel],
       ["playground", playgroundMappingTab, playgroundMappingPanel],
-      ["selector-edition", selectorEditionMappingTab, selectorEditionMappingPanel]
+      ["selector-edition", selectorEditionMappingTab, selectorEditionMappingPanel],
+      ["endpoints", endpointMappingTab, endpointMappingPanel]
     ].filter(([, tab, panel]) => tab && panel);
     if (!subtabs.some(([name]) => name === tabName)) return;
     subtabs.forEach(([name, tab, panel]) => {
@@ -65,6 +51,7 @@ export function initNavigationControls({ refs, onSelectorEditionOpen, getShortcu
       panel.hidden = !active;
     });
     if (tabName === "selector-edition" && onSelectorEditionOpen) onSelectorEditionOpen();
+    if (tabName === "endpoints" && onEndpointsOpen) onEndpointsOpen();
   }
 
   function applyPopupMode(isPopup) {
@@ -98,13 +85,22 @@ export function initNavigationControls({ refs, onSelectorEditionOpen, getShortcu
     return target instanceof Element && Boolean(target.closest('[aria-modal="true"]'));
   }
 
+  // Executa a ação do atalho clicando no controle dela. Retorna false se a ação não existe
+  // ou se o controle está oculto ou desabilitado (ex.: Salvar sem mudanças).
+  function runShortcutAction(actionId) {
+    const control = actionId && Object.prototype.hasOwnProperty.call(shortcuts, actionId) ? shortcuts[actionId] : null;
+    if (!control || control.hidden || control.disabled) return false;
+    control.click();
+    return true;
+  }
+
   function handleShortcut(event) {
     if (isEditableTarget(event.target) || isInsideModal(event.target)) return;
     const actionId = matchShortcut(getShortcuts(), event);
     const control = actionId ? shortcuts[actionId] : null;
     if (!control || control.hidden || control.disabled) return;
     event.preventDefault();
-    control.click();
+    runShortcutAction(actionId);
   }
 
   function closeCurrentSidePanel() {
@@ -146,19 +142,14 @@ export function initNavigationControls({ refs, onSelectorEditionOpen, getShortcu
     });
   });
 
-  applyTheme(localStorage.getItem("fakedata-theme") || "dark");
-  if (themeToggle) {
-    themeToggle.addEventListener("click", () => {
-      const nextTheme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-      applyTheme(nextTheme);
-    });
-  }
+  // O tema saiu daqui: menu Aparência (ui/appearance-menu.js).
   if (generatorTab) generatorTab.addEventListener("click", () => activateTab("generator"));
   if (mappingTab) mappingTab.addEventListener("click", () => activateTab("mapping"));
   if (automaticMappingTab) automaticMappingTab.addEventListener("click", () => activateMappingSubtab("automatic"));
   if (playgroundMappingTab) playgroundMappingTab.addEventListener("click", () => activateMappingSubtab("playground"));
   if (selectorEditionMappingTab) selectorEditionMappingTab.addEventListener("click", () => activateMappingSubtab("selector-edition"));
+  if (endpointMappingTab) endpointMappingTab.addEventListener("click", () => activateMappingSubtab("endpoints"));
   document.addEventListener("keydown", handleShortcut);
 
-  return { applyPopupMode, detectPopupMode, activateTab, activateMappingSubtab, closeCurrentSidePanel };
+  return { applyPopupMode, detectPopupMode, activateTab, activateMappingSubtab, closeCurrentSidePanel, runShortcutAction };
 }

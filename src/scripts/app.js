@@ -14,6 +14,13 @@ import { initProfileControls } from "./ui/profile-controls.js";
 import { initNavigationControls } from "./ui/navigation-controls.js";
 import { initActionMenu, initFillOptionsPanel } from "./ui/action-menu.js";
 import { initShortcutsModal } from "./ui/shortcuts-modal.js";
+import { createConfirmDialog } from "./ui/confirm-dialog.js";
+import { initEndpointMappingPanel } from "./ui/endpoint-mapping-panel.js";
+import { downloadFile } from "./ui/download.js";
+import { createAppearanceController } from "./ui/appearance-controller.js";
+import { initAppearanceMenu } from "./ui/appearance-menu.js";
+import { initCustomThemeEditor } from "./ui/custom-theme-editor.js";
+import { initAutoMapControls } from "./ui/auto-map-controls.js";
 
 import { state } from "./state/app-store.js";
 
@@ -58,6 +65,8 @@ const generatorPanel = initGeneratorPanel({
     resultSection: document.querySelector("#result-section"),
     resultFields: document.querySelector("#result-fields"),
     resultTitle: document.querySelector("#result-title"),
+    resultSearchInput: document.querySelector("#result-search"),
+    resultSearchEmpty: document.querySelector("#result-search-empty"),
     generateLabel: document.querySelector("#generate-label"),
     generateButton: document.querySelector("#generate-button"),
     copyJsonButton: document.querySelector("#copy-json-button"),
@@ -97,8 +106,12 @@ const generatorPanel = initGeneratorPanel({
   copyText
 });
 
+// Modal de confirmação único (no lugar do window.confirm), usado por todas as exclusões.
+const confirmDialog = createConfirmDialog(document.querySelector("#confirm-modal"));
+
 const profileControls = initProfileControls({
   state,
+  confirmDialog,
   refs: {
     savedMappingsSelect: document.querySelector("#saved-mappings-select"),
     renameMappingButton: document.querySelector("#rename-mapping-button"),
@@ -108,7 +121,8 @@ const profileControls = initProfileControls({
     mappingNameInput: document.querySelector("#mapping-name-input"),
     mappingModalError: document.querySelector("#mapping-modal-error"),
     mappingModalConfirm: document.querySelector("#mapping-modal-confirm"),
-    mappingModalCancel: document.querySelector("#mapping-modal-cancel")
+    mappingModalCancel: document.querySelector("#mapping-modal-cancel"),
+    mappingOptionsButton: document.querySelector("#mapping-options-button")
   },
   renderPageFields: () => pageFieldsPanel.renderPageFields()
 });
@@ -145,8 +159,10 @@ const selectorPlayground = initSelectorPlayground({
 // carregado na subaba Campos em sincronia com o que foi editado.
 const selectorEditor = initSelectorEditor({
   state,
+  confirmDialog,
   sendToPage,
   copyMappingJson,
+  downloadFile,
   // Marcar/desmarcar aqui reflete nos botões da subaba Campos (o estado é o mesmo).
   onMarksChanged: () => {
     pageFieldsPanel.updateMarkAllButton();
@@ -154,7 +170,9 @@ const selectorEditor = initSelectorEditor({
   },
   refs: {
     list: document.querySelector("#selector-editor-list"),
-    status: document.querySelector("#selector-editor-status")
+    status: document.querySelector("#selector-editor-status"),
+    exportButton: document.querySelector("#selector-editor-export-all"),
+    exportHint: document.querySelector("#selector-editor-export-hint")
   },
   onProfilesSaved: ({ baseUrl, profiles, profileId, deleted }) => {
     if (baseUrl !== state.activeBaseUrl) return;
@@ -178,11 +196,31 @@ const shortcutsModal = initShortcutsModal({
   }
 });
 
+// Subaba Endpoints: mapeamento de endpoints com exportação para Postman e Bruno.
+const endpointMappingPanel = initEndpointMappingPanel({
+  refs: {
+    toggleButton: document.querySelector("#endpoint-toggle-button"),
+    status: document.querySelector("#endpoint-status"),
+    count: document.querySelector("#endpoint-count"),
+    list: document.querySelector("#endpoint-list"),
+    discardButton: document.querySelector("#endpoint-discard-button"),
+    exportPostmanButton: document.querySelector("#endpoint-export-postman-button"),
+    exportBrunoButton: document.querySelector("#endpoint-export-bruno-button"),
+    ignoreStatic: document.querySelector("#endpoint-ignore-static"),
+    ignoreAnalytics: document.querySelector("#endpoint-ignore-analytics"),
+    sameOrigin: document.querySelector("#endpoint-same-origin"),
+    credentialInputs: [...document.querySelectorAll('input[name="endpoint-credential-mode"]')]
+  },
+  getSelectedTab,
+  downloadFile,
+  copyText
+});
+
 const navigationControls = initNavigationControls({
   onSelectorEditionOpen: selectorEditor.refresh,
+  onEndpointsOpen: () => endpointMappingPanel.refresh(),
   getShortcuts: shortcutsModal.getShortcuts,
   refs: {
-    themeToggle: document.querySelector("#theme-toggle"),
     openSidepanelButton: document.querySelector("#open-sidepanel-button"),
     maximizeButton: document.querySelector("#maximize-button"),
     generatorTab: document.querySelector("#generator-tab"),
@@ -195,6 +233,8 @@ const navigationControls = initNavigationControls({
     playgroundMappingPanel: document.querySelector("#playground-mapping-panel"),
     selectorEditionMappingTab: document.querySelector("#selector-edition-mapping-tab"),
     selectorEditionMappingPanel: document.querySelector("#selector-edition-mapping-panel"),
+    endpointMappingTab: document.querySelector("#endpoint-mapping-tab"),
+    endpointMappingPanel: document.querySelector("#endpoint-mapping-panel"),
     popupHiddenElements: [
       document.querySelector("#generator-tab"),
       document.querySelector("#generator-panel"),
@@ -202,6 +242,9 @@ const navigationControls = initNavigationControls({
       document.querySelector("#playground-mapping-panel"),
       document.querySelector("#selector-edition-mapping-tab"),
       document.querySelector("#selector-edition-mapping-panel"),
+      // O popup fecha ao clicar na página: o mapeamento de endpoints fica no painel e na aba.
+      document.querySelector("#endpoint-mapping-tab"),
+      document.querySelector("#endpoint-mapping-panel"),
       addSelectorButton,
       markAllButton,
       saveMappingsButton,
@@ -259,6 +302,25 @@ pageFieldsPanel = initPageFieldsPanel({
   generateAllFieldValues: generatorPanel.generateAllFieldValues
 });
 
+// Mapeamento automático durante a navegação (item do menu Mais ações + barra de estado).
+const autoMapControls = initAutoMapControls({
+  refs: {
+    startButton: document.querySelector("#auto-map-start-button"),
+    bar: document.querySelector("#auto-map-bar"),
+    text: document.querySelector("#auto-map-text"),
+    pauseButton: document.querySelector("#auto-map-pause-button"),
+    finishButton: document.querySelector("#auto-map-finish-button"),
+    status: pageFieldsStatus
+  },
+  getSelectedTab,
+  sendToPage,
+  // Estados gravados pela página entram no select de mapeamentos da página monitorada.
+  refreshSavedProfiles: () => {
+    if (!state.activeBaseUrl) return;
+    profileControls.readProfiles(state.activeBaseUrl, profileControls.updateSavedProfiles);
+  }
+});
+
 // Menus ⋯ (opções do mapeamento e mais ações) e o painel de opções de preenchimento.
 initActionMenu(document.querySelector("#mapping-options-button"), document.querySelector("#mapping-options-menu"));
 initActionMenu(document.querySelector("#more-actions-button"), document.querySelector("#more-actions-menu"));
@@ -270,8 +332,40 @@ initFillOptionsPanel({
   returnFocusTo: document.querySelector("#more-actions-button")
 });
 
+// Aparência: menu do cabeçalho e editor do tema personalizado. O theme-boot.js já pintou
+// com a cópia local; aqui a escolha é lida de chrome.storage.local e sincronizada.
+const appearanceController = createAppearanceController();
+const customThemeEditor = initCustomThemeEditor({
+  controller: appearanceController,
+  refs: {
+    modal: document.querySelector("#custom-theme-modal"),
+    baseSelect: document.querySelector("#custom-theme-base"),
+    preview: document.querySelector("#custom-theme-preview"),
+    alertBox: document.querySelector("#custom-theme-alert"),
+    alertText: document.querySelector("#custom-theme-alert-text"),
+    fixButton: document.querySelector("#custom-theme-fix"),
+    saveButton: document.querySelector("#custom-theme-save"),
+    resetButton: document.querySelector("#custom-theme-reset"),
+    closeButton: document.querySelector("#close-custom-theme-button"),
+    returnFocusTo: document.querySelector("#appearance-button")
+  }
+});
+initAppearanceMenu({
+  controller: appearanceController,
+  onEditCustom: customThemeEditor.open,
+  refs: {
+    button: document.querySelector("#appearance-button"),
+    menu: document.querySelector("#appearance-menu"),
+    themeOptions: document.querySelector("#appearance-theme-options"),
+    editButton: document.querySelector("#edit-custom-theme-button")
+  }
+});
+appearanceController.load();
+
 vehicleCatalogPanel.load();
 shortcutsModal.load();
+endpointMappingPanel.load();
+autoMapControls.load();
 migrateLegacyProfiles(() => {
   loadFloatingControlsPreference(() => {
     navigationControls.detectPopupMode((isPopup) => {
@@ -302,6 +396,7 @@ if (chrome.tabs && chrome.tabs.onUpdated) {
 if (chrome.tabs && chrome.tabs.onRemoved) {
   chrome.tabs.onRemoved.addListener((tabId) => {
     forgetFilledFields(tabId);
+    endpointMappingPanel.handleTabRemoved(tabId);
     const selectedTabRemoved = state.selectedTabId === tabId;
     if (selectedTabRemoved) {
       state.selectedTabId = null;
@@ -323,8 +418,22 @@ function shouldHandlePageContentChange(sender) {
   return true;
 }
 
+// Atalho pressionado na página testada: só vale se vier da aba monitorada por esta visão.
+function isMonitoredTabSender(sender) {
+  const senderTab = sender && sender.tab;
+  if (!senderTab || !Number.isInteger(senderTab.id)) return false;
+  const monitoredTabId = state.selectedTabId ?? (state.activeTab && state.activeTab.id);
+  return senderTab.id === monitoredTabId;
+}
+
 if (chrome.runtime && chrome.runtime.onMessage) {
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message && message.action === ACTIONS.PAGE_SHORTCUT_PRESSED) {
+      // Sem resposta: outra visão aberta (painel ou aba) pode estar monitorando essa aba.
+      if (!isMonitoredTabSender(sender)) return false;
+      sendResponse({ received: true, executed: navigationControls.runShortcutAction(message.shortcutAction) });
+      return false;
+    }
     if (message && message.action === ACTIONS.PAGE_FIELD_FILL_REQUEST) {
       const field = state.pageFields.find((item) => item.key === message.key || item.selector === message.selector);
       if (!field || !sender.tab || !sender.tab.id) {

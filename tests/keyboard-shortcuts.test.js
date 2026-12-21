@@ -4,9 +4,11 @@ import {
   SHORTCUT_ACTIONS,
   formatShortcut,
   matchShortcut,
+  SHORTCUTS_STORAGE_VERSION,
   mergeWithDefaults,
   normalizeShortcut,
   parseShortcut,
+  serializeShortcuts,
   shortcutFromEvent,
   validateShortcut
 } from "../src/scripts/domain/keyboard-shortcuts.js";
@@ -29,7 +31,7 @@ describe("keyboard-shortcuts - padrões", () => {
       fill: "Alt+Shift+P",
       floating: "Alt+Shift+F",
       save: "Alt+Shift+L",
-      mark: "Alt+Shift+M",
+      mark: "Alt+Shift+H",
       clear: "Alt+Shift+C"
     });
     expect(Object.isFrozen(DEFAULT_SHORTCUTS)).toBe(true);
@@ -104,12 +106,12 @@ describe("keyboard-shortcuts - validação", () => {
   });
 
   it("recusa o atalho de outra ação e diz qual ação já usa", () => {
-    const result = validateShortcut(DEFAULT_SHORTCUTS, "scan", "Alt+Shift+M");
+    const result = validateShortcut(DEFAULT_SHORTCUTS, "scan", "Alt+Shift+H");
     expect(result).toEqual({
       valid: false,
       reason: "conflict",
       conflictWith: "mark",
-      message: "Alt+Shift+M já é usado por \"Marcar todos\"."
+      message: "Alt+Shift+H já é usado por \"Marcar todos\"."
     });
   });
 
@@ -153,18 +155,58 @@ describe("keyboard-shortcuts - mesclar com os padrões", () => {
   });
 });
 
+describe("keyboard-shortcuts - migração do padrão antigo de Marcar todos", () => {
+  // Até a 1.0.1 o padrão era Alt+Shift+M, que a MetaMask usa para abrir o próprio popup.
+  it("o padrão de Marcar todos não é mais Alt+Shift+M", () => {
+    expect(DEFAULT_SHORTCUTS.mark).toBe("Alt+Shift+H");
+  });
+
+  it("dados antigos (sem versão) com Alt+Shift+M passam ao novo padrão e mantêm o resto", () => {
+    // Salvar qualquer atalho gravava o objeto inteiro, com o Alt+Shift+M antigo junto.
+    expect(mergeWithDefaults({ ...DEFAULT_SHORTCUTS, mark: "Alt+Shift+M", scan: "Ctrl+Shift+E" })).toEqual({
+      ...DEFAULT_SHORTCUTS,
+      scan: "Ctrl+Shift+E",
+      mark: "Alt+Shift+H"
+    });
+    expect(mergeWithDefaults({ mark: "alt+shift+m" }).mark).toBe("Alt+Shift+H");
+  });
+
+  it("mantém Alt+Shift+M em dados antigos quando o novo padrão já é de outra ação", () => {
+    expect(mergeWithDefaults({ mark: "Alt+Shift+M", scan: "Alt+Shift+H" })).toEqual({
+      ...DEFAULT_SHORTCUTS,
+      scan: "Alt+Shift+H",
+      mark: "Alt+Shift+M"
+    });
+  });
+
+  it("dados antigos com outro atalho personalizado em Marcar todos continuam iguais", () => {
+    expect(mergeWithDefaults({ mark: "Ctrl+Shift+K" }).mark).toBe("Ctrl+Shift+K");
+  });
+
+  it("respeita Alt+Shift+M escolhido de propósito depois da troca (dados com versão)", () => {
+    expect(mergeWithDefaults(serializeShortcuts({ ...DEFAULT_SHORTCUTS, mark: "Alt+Shift+M" })).mark).toBe("Alt+Shift+M");
+  });
+
+  it("serializa os atalhos com a versão do formato, sem alterar o objeto recebido", () => {
+    const shortcuts = { ...DEFAULT_SHORTCUTS };
+    expect(serializeShortcuts(shortcuts)).toEqual({ ...DEFAULT_SHORTCUTS, version: SHORTCUTS_STORAGE_VERSION });
+    expect(SHORTCUTS_STORAGE_VERSION).toBe(2);
+    expect(shortcuts).not.toHaveProperty("version");
+  });
+});
+
 describe("keyboard-shortcuts - identificar a ação do evento", () => {
   it("encontra a ação pelo atalho configurado", () => {
     const shortcuts = { ...DEFAULT_SHORTCUTS, scan: "Ctrl+Shift+E" };
     expect(matchShortcut(shortcuts, keyEvent({ key: "E", code: "KeyE", ctrlKey: true, shiftKey: true }))).toBe("scan");
-    expect(matchShortcut(shortcuts, keyEvent({ key: "M", altKey: true, shiftKey: true }))).toBe("mark");
+    expect(matchShortcut(shortcuts, keyEvent({ key: "H", altKey: true, shiftKey: true }))).toBe("mark");
   });
 
   it("não encontra ação para o atalho antigo nem para modificadores a mais", () => {
     const shortcuts = { ...DEFAULT_SHORTCUTS, scan: "Ctrl+Shift+E" };
     expect(matchShortcut(shortcuts, keyEvent({ key: "S", altKey: true, shiftKey: true }))).toBeNull();
-    expect(matchShortcut(shortcuts, keyEvent({ key: "M", altKey: true, shiftKey: true, ctrlKey: true }))).toBeNull();
-    expect(matchShortcut(shortcuts, keyEvent({ key: "M", altKey: true, shiftKey: true, metaKey: true }))).toBeNull();
+    expect(matchShortcut(shortcuts, keyEvent({ key: "H", altKey: true, shiftKey: true, ctrlKey: true }))).toBeNull();
+    expect(matchShortcut(shortcuts, keyEvent({ key: "H", altKey: true, shiftKey: true, metaKey: true }))).toBeNull();
     expect(matchShortcut(shortcuts, keyEvent({ key: "Shift", shiftKey: true }))).toBeNull();
   });
 });

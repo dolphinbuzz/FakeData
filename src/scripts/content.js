@@ -32,24 +32,37 @@
   const pageControls = new Map();
   let pageControlFields = [];
   let lastFillSnapshot = null;
+  // Cada "Preencher todos" recebe um número; "Limpar" troca o número e o
+  // preenchimento em andamento para no próximo campo em vez de repreencher a página.
+  let fillAllRun = 0;
+  // Cores do tema escolhido no menu Aparência da extensão ("appearance" em chrome.storage.local,
+  // resolvido por domain/appearance.js). Até ler o storage valem as do tema Claro.
+  const FALLBACK_TOKENS = Object.freeze({
+    accent: "#2450e0", "on-accent": "#ffffff", mark: "#f2d531", "on-mark": "#1b1a10",
+    surface: "#ffffff", text: "#1a1d22", "control-border": "#8a93a1"
+  });
+  let pageTokens = FALLBACK_TOKENS;
+  let pageHighContrast = false;
   const controlStyle = document.createElement("style");
   controlStyle.id = "fakedata-page-control-style";
-  controlStyle.textContent = `
+  // Botão flutuante na cor de ação do tema; a borda clara/escura o separa de qualquer fundo.
+  const controlCss = () => `
     .fakedata-page-fill {
       position: absolute;
       z-index: 2147483647;
       width: 28px;
       height: 28px;
       padding: 0;
-      border: 1px solid #2563eb;
+      border: ${pageHighContrast ? 2 : 1}px solid ${pageTokens["on-accent"]};
       border-radius: 6px;
-      background: #ffffff;
-      color: #1d4ed8;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, .25);
+      background: ${pageTokens.accent};
+      color: ${pageTokens["on-accent"]};
+      box-shadow: 0 0 0 1px ${pageTokens.accent}, 0 2px 8px rgba(15, 23, 42, .25);
       cursor: pointer;
       font: 16px/26px sans-serif;
     }
-    .fakedata-page-fill:hover { background: #dbeafe; }
+    .fakedata-page-fill:hover { filter: brightness(.9); }
+    .fakedata-page-fill:focus-visible { outline: 3px solid ${pageTokens.mark}; outline-offset: 2px; }
     .fakedata-page-fill:disabled { opacity: .6; cursor: wait; }
     .fakedata-page-fill svg {
       width: 17px;
@@ -61,6 +74,7 @@
       stroke-width: 1.7;
     }
   `;
+  controlStyle.textContent = controlCss();
   document.documentElement.appendChild(controlStyle);
   modulesReady.then(([engine, messages]) => {
     selectorEngine = engine;
@@ -276,10 +290,17 @@
     }
   }
 
+  // Botões entram no mapeamento automático só como seletor: preencher nunca clica neles.
+  function isButtonLike(element) {
+    if (element.tagName === "BUTTON") return true;
+    if (element.tagName === "INPUT") return ["submit", "button", "reset", "image"].includes(String(element.type).toLowerCase());
+    return element.getAttribute("role") === "button";
+  }
+
   async function fill(selector, value) {
     const mappedElement = find(selector);
     const element = select2NativeField(mappedElement) || mappedElement;
-    if (!element || element.disabled) return false;
+    if (!element || element.disabled || isButtonLike(element)) return false;
     if (element.type === "checkbox" || element.type === "radio") {
       const shouldBeChecked = Boolean(value);
       if (element.checked !== shouldBeChecked) element.click();
@@ -387,26 +408,26 @@
   // primeiro clique, para que cliques seguidos só reiniciem o tempo.
   const activeHighlights = new Map();
   const HIGHLIGHT_DURATION_MS = 1400;
-  const MARK_OUTLINE = "3px solid #ef4444";
+  // Marca-texto da Ficha: contorno amarelo por fora e anel escuro por dentro, visível em
+  // fundo claro ou escuro. Nos temas de alto contraste o contorno passa de 3 para 4 px.
+  const STYLE_PROPERTIES = ["outline", "outline-offset", "box-shadow"];
 
   function readOutline(target) {
-    return {
-      outline: target.style.getPropertyValue("outline"),
-      outlinePriority: target.style.getPropertyPriority("outline"),
-      offset: target.style.getPropertyValue("outline-offset"),
-      offsetPriority: target.style.getPropertyPriority("outline-offset")
-    };
+    return Object.fromEntries(STYLE_PROPERTIES.map((property) => [property, {
+      value: target.style.getPropertyValue(property),
+      priority: target.style.getPropertyPriority(property)
+    }]));
   }
 
   function writeOutline(target, saved) {
-    target.style.setProperty("outline", saved.outline, saved.outlinePriority);
-    target.style.setProperty("outline-offset", saved.offset, saved.offsetPriority);
+    STYLE_PROPERTIES.forEach((property) => target.style.setProperty(property, saved[property].value, saved[property].priority));
   }
 
   // `!important` vence páginas que zeram o contorno (ex.: `.form-control { outline: none !important }`).
-  function applyRedOutline(target) {
-    target.style.setProperty("outline", MARK_OUTLINE, "important");
+  function applyMarkOutline(target) {
+    target.style.setProperty("outline", `${pageHighContrast ? 4 : 3}px solid ${pageTokens.mark}`, "important");
     target.style.setProperty("outline-offset", "2px", "important");
+    target.style.setProperty("box-shadow", `0 0 0 2px ${pageTokens["on-mark"]}`, "important");
   }
 
   function isMarkedTarget(target) {
@@ -426,11 +447,11 @@
       state = { saved: readOutline(target) };
       activeHighlights.set(target, state);
     }
-    applyRedOutline(target);
+    applyMarkOutline(target);
     state.timer = setTimeout(() => {
       activeHighlights.delete(target);
       // Se o campo foi marcado durante o destaque, a marcação continua.
-      if (isMarkedTarget(target)) applyRedOutline(target);
+      if (isMarkedTarget(target)) applyMarkOutline(target);
       else writeOutline(target, state.saved);
     }, HIGHLIGHT_DURATION_MS);
     return true;
@@ -451,16 +472,10 @@
       markedFields.set(key, existing);
       return true;
     }
-    // Durante um destaque do Localizar, o estilo "de antes" é o guardado por ele, não o vermelho.
+    // Durante um destaque do Localizar, o estilo "de antes" é o guardado por ele, não o do destaque.
     const original = activeHighlights.get(target)?.saved || readOutline(target);
-    applyRedOutline(target);
-    markedFields.set(key, {
-      target,
-      previousOutline: original.outline,
-      previousOffset: original.offset,
-      previousOutlinePriority: original.outlinePriority,
-      previousOffsetPriority: original.offsetPriority
-    });
+    applyMarkOutline(target);
+    markedFields.set(key, { target, saved: original });
     return true;
   }
 
@@ -493,10 +508,7 @@
     if (marked) {
       markedFields.delete(selector);
       const stillMarked = Array.from(markedFields.values()).some((item) => item.target === marked.target);
-      if (!stillMarked) {
-        marked.target.style.setProperty("outline", marked.previousOutline, marked.previousOutlinePriority);
-        marked.target.style.setProperty("outline-offset", marked.previousOffset, marked.previousOffsetPriority);
-      }
+      if (!stillMarked) writeOutline(marked.target, marked.saved);
       return true;
     }
     const element = find(selector);
@@ -504,16 +516,15 @@
     if (target) {
       target.style.removeProperty("outline");
       target.style.removeProperty("outline-offset");
+      // O anel da marcação é sempre "important"; sombra da própria página fica.
+      if (target.style.getPropertyPriority("box-shadow") === "important") target.style.removeProperty("box-shadow");
     }
     return true;
   }
 
   function clearMarks() {
     const uniqueMarks = new Set(markedFields.values());
-    uniqueMarks.forEach((marked) => {
-      marked.target.style.setProperty("outline", marked.previousOutline, marked.previousOutlinePriority);
-      marked.target.style.setProperty("outline-offset", marked.previousOffset, marked.previousOffsetPriority);
-    });
+    uniqueMarks.forEach((marked) => writeOutline(marked.target, marked.saved));
     markedFields.clear();
   }
 
@@ -536,6 +547,9 @@
   installationProbe.dispose = () => {
     if (disposed) return;
     disposed = true;
+    disposePageShortcuts();
+    disposePageAppearance();
+    disposeAutoMap();
     disposeNavigationObserver();
     clearMarks();
     removePageControls();
@@ -547,6 +561,549 @@
     }
   };
   window.__fakedataContentInstalled = installationProbe;
+
+  // Atalhos do FakeData com o foco na página testada. O keydown é escutado na fase de
+  // captura da janela; quando a combinação é de um atalho configurado (fakedata-shortcuts,
+  // com os padrões quando ausente), a página não recebe a tecla e a extensão aberta (painel
+  // lateral ou aba) executa a ação. Combinações que não são do FakeData seguem para a página.
+  // Todos os atalhos exigem modificador, então valem mesmo com o foco num campo.
+  const SHORTCUTS_STORAGE_KEY = "fakedata-shortcuts";
+  const SHORTCUT_NOTICE_ID = "fakedata-shortcut-notice";
+  const SHORTCUT_NOTICE_MS = 3500;
+  const NO_VIEW_NOTICE = "Abra o FakeData no painel lateral para usar os atalhos.";
+  const UNAVAILABLE_NOTICE = "Essa ação não está disponível agora no FakeData.";
+  let shortcutsModule = null;
+  let pageShortcuts = null;
+  let shortcutNoticeTimer = null;
+
+  function isContextInvalidated(error) {
+    return /Extension context invalidated/i.test(String(error && error.message || error));
+  }
+
+  function applyStoredShortcuts(stored) {
+    if (shortcutsModule) pageShortcuts = shortcutsModule.mergeWithDefaults(stored);
+  }
+
+  function loadPageShortcuts() {
+    const storage = chrome.storage && chrome.storage.local;
+    if (!storage || typeof storage.get !== "function") {
+      applyStoredShortcuts(null);
+      return;
+    }
+    try {
+      storage.get({ [SHORTCUTS_STORAGE_KEY]: null }, (result) => {
+        const error = chrome.runtime.lastError;
+        applyStoredShortcuts(error || !result ? null : result[SHORTCUTS_STORAGE_KEY]);
+      });
+    } catch (_error) {
+      // Contexto invalidado: sem storage, valem os padrões até a reinstalação.
+      applyStoredShortcuts(null);
+    }
+  }
+
+  function onShortcutsChanged(changes, areaName) {
+    if (disposed || areaName !== "local" || !changes || !changes[SHORTCUTS_STORAGE_KEY]) return;
+    applyStoredShortcuts(changes[SHORTCUTS_STORAGE_KEY].newValue);
+  }
+
+  function removeShortcutNotice() {
+    clearTimeout(shortcutNoticeTimer);
+    shortcutNoticeTimer = null;
+    const notice = document.getElementById(SHORTCUT_NOTICE_ID);
+    if (notice) notice.remove();
+  }
+
+  // Aviso curto no canto da página. Estilos por CSSOM com !important no host (não dependem
+  // de <style> nem são afetados pelo CSS da página) e texto num shadow root via textContent.
+  function showShortcutNotice(text) {
+    let notice = document.getElementById(SHORTCUT_NOTICE_ID);
+    if (!notice) {
+      notice = document.createElement("div");
+      notice.id = SHORTCUT_NOTICE_ID;
+      notice.dataset.fakedataControl = "true";
+      notice.setAttribute("role", "status");
+      notice.setAttribute("aria-live", "polite");
+      const styles = {
+        all: "initial",
+        position: "fixed",
+        right: "16px",
+        bottom: "16px",
+        "z-index": "2147483647",
+        "max-width": "320px",
+        padding: "10px 14px",
+        "border-radius": "8px",
+        background: pageTokens.surface,
+        color: pageTokens.text,
+        border: `1px solid ${pageTokens["control-border"]}`,
+        "box-shadow": "0 4px 14px rgba(15, 23, 42, .35)",
+        font: "14px/1.4 sans-serif",
+        "pointer-events": "none"
+      };
+      Object.entries(styles).forEach(([property, value]) => notice.style.setProperty(property, value, "important"));
+      if (typeof notice.attachShadow === "function") notice.attachShadow({ mode: "open" });
+      document.documentElement.appendChild(notice);
+    }
+    (notice.shadowRoot || notice).textContent = text;
+    clearTimeout(shortcutNoticeTimer);
+    shortcutNoticeTimer = setTimeout(removeShortcutNotice, SHORTCUT_NOTICE_MS);
+  }
+
+  function requestShortcutAction(actionId) {
+    try {
+      chrome.runtime.sendMessage({ action: actions.PAGE_SHORTCUT_PRESSED, shortcutAction: actionId }, (response) => {
+        // Ler lastError evita o aviso "Unchecked runtime.lastError" no console da página.
+        const error = chrome.runtime.lastError;
+        if (disposed) return;
+        if (error || !response || !response.received) showShortcutNotice(NO_VIEW_NOTICE);
+        else if (!response.executed) showShortcutNotice(UNAVAILABLE_NOTICE);
+      });
+    } catch (error) {
+      // Extensão recarregada ou atualizada: para de interceptar sem quebrar a página.
+      if (isContextInvalidated(error)) installationProbe.dispose();
+    }
+  }
+
+  function onPageKeydown(event) {
+    if (disposed || !pageShortcuts || !actions || !shortcutsModule) return;
+    const actionId = shortcutsModule.matchShortcut(pageShortcuts, event);
+    if (!actionId) return;
+    let alive = false;
+    try {
+      alive = installationProbe();
+    } catch (_error) {
+      alive = false;
+    }
+    if (!alive) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.repeat) return;
+    requestShortcutAction(actionId);
+  }
+
+  function disposePageShortcuts() {
+    window.removeEventListener("keydown", onPageKeydown, true);
+    removeShortcutNotice();
+    try {
+      chrome.storage?.onChanged?.removeListener?.(onShortcutsChanged);
+    } catch (_error) {
+      // O runtime anterior pode já ter sido invalidado.
+    }
+  }
+
+  // Carregado à parte de modulesReady: se falhar, o mapeamento continua funcionando.
+  installationProbe.shortcutsReady = import(chrome.runtime.getURL("src/scripts/domain/keyboard-shortcuts.js"))
+    .then((module) => {
+      if (disposed) return;
+      shortcutsModule = module;
+      loadPageShortcuts();
+      if (chrome.storage?.onChanged && typeof chrome.storage.onChanged.addListener === "function") {
+        chrome.storage.onChanged.addListener(onShortcutsChanged);
+      }
+      window.addEventListener("keydown", onPageKeydown, true);
+    })
+    .catch(() => undefined);
+
+  // Aparência: lê "appearance" do storage, resolve o tema (inclusive Seguir o sistema, pelas
+  // preferências desta janela) e acompanha as mudanças por storage.onChanged e matchMedia.
+  // Sem action nova em messages.js. Carregado à parte: se falhar, ficam as cores do Claro.
+  const APPEARANCE_STORAGE_KEY = "appearance";
+  let appearanceModule = null;
+  let storedAppearance = null;
+  const systemMediaLists = [];
+
+  function applyPageAppearance() {
+    if (!appearanceModule || disposed) return;
+    const resolved = appearanceModule.resolvePageTokens(storedAppearance, appearanceModule.readSystemPreferences(window));
+    pageTokens = resolved.tokens;
+    pageHighContrast = resolved.highContrast;
+    controlStyle.textContent = controlCss();
+    // Campos já marcados e destaques em andamento passam para as cores novas.
+    new Set(Array.from(markedFields.values()).map((marked) => marked.target)).forEach(applyMarkOutline);
+    activeHighlights.forEach((_state, target) => applyMarkOutline(target));
+  }
+
+  function loadPageAppearance(done) {
+    const storage = chrome.storage && chrome.storage.local;
+    if (!storage || typeof storage.get !== "function") {
+      applyPageAppearance();
+      done();
+      return;
+    }
+    try {
+      storage.get({ [APPEARANCE_STORAGE_KEY]: null }, (result) => {
+        const error = chrome.runtime.lastError;
+        storedAppearance = error || !result ? null : result[APPEARANCE_STORAGE_KEY];
+        applyPageAppearance();
+        done();
+      });
+    } catch (_error) {
+      // Contexto invalidado: ficam as cores atuais.
+      done();
+    }
+  }
+
+  function onAppearanceChanged(changes, areaName) {
+    if (disposed || areaName !== "local" || !changes || !changes[APPEARANCE_STORAGE_KEY]) return;
+    storedAppearance = changes[APPEARANCE_STORAGE_KEY].newValue;
+    applyPageAppearance();
+  }
+
+  function disposePageAppearance() {
+    systemMediaLists.forEach((list) => list.removeEventListener("change", applyPageAppearance));
+    systemMediaLists.length = 0;
+    try {
+      chrome.storage?.onChanged?.removeListener?.(onAppearanceChanged);
+    } catch (_error) {
+      // O runtime anterior pode já ter sido invalidado.
+    }
+  }
+
+  // Mapeamento automático durante a navegação (ADR 016). A sessão fica em
+  // chrome.storage.local (fakedata-auto-map) e vale para a origem onde foi iniciada.
+  // Com ela ativa e sem pausa, mudanças no DOM (com espera) disparam uma captura dos
+  // campos e botões visíveis; as regras de estado/limite vêm de domain/auto-map.js.
+  // Nada do que é digitado é lido ou salvo: só seletores e metadados.
+  const AUTO_MAP_SESSION_KEY = "fakedata-auto-map";
+  const MAPPINGS_STORAGE_KEY = "fakedata-field-mappings";
+  const AUTO_MAP_INDICATOR_ID = "fakedata-auto-map-indicator";
+  const AUTO_MAP_WATCHED_ATTRIBUTES = ["style", "class", "hidden", "open", "aria-hidden", "aria-expanded", "disabled"];
+  let autoMapModule = null;
+  let autoMapSession = null;
+  let autoMapObserver = null;
+  let autoMapTimer = null;
+  let autoMapLastSignature = "";
+  let autoMapSaving = false;
+  let autoMapPending = false;
+  let autoMapLastOutcome = null;
+
+  function autoMapActiveHere() {
+    return Boolean(autoMapModule) && autoMapModule.isAutoMapSessionActiveFor(autoMapSession, window.location.href);
+  }
+
+  function autoMapStorage() {
+    const storage = chrome.storage && chrome.storage.local;
+    return storage && typeof storage.get === "function" ? storage : null;
+  }
+
+  function handleAutoMapError(error) {
+    // Extensão recarregada ou atualizada: para tudo sem quebrar a página.
+    if (isContextInvalidated(error)) installationProbe.dispose();
+  }
+
+  function readAutoMapSession(callback) {
+    const storage = autoMapStorage();
+    if (!storage) {
+      callback(null);
+      return;
+    }
+    try {
+      storage.get({ [AUTO_MAP_SESSION_KEY]: null }, (result) => {
+        const error = chrome.runtime.lastError;
+        callback(error || !result ? null : result[AUTO_MAP_SESSION_KEY]);
+      });
+    } catch (error) {
+      handleAutoMapError(error);
+      callback(null);
+    }
+  }
+
+  function writeAutoMapSession(changes) {
+    const storage = autoMapStorage();
+    if (!storage || !autoMapSession) return;
+    const next = { ...autoMapSession, ...changes };
+    try {
+      storage.set({ [AUTO_MAP_SESSION_KEY]: next }, () => {
+        if (chrome.runtime.lastError) renderAutoMapIndicator("Não foi possível atualizar o mapeamento automático.");
+      });
+    } catch (error) {
+      handleAutoMapError(error);
+    }
+  }
+
+  function applyAutoMapSession(session) {
+    autoMapSession = session || null;
+    if (disposed) return;
+    if (!autoMapActiveHere()) {
+      stopAutoMapObserver();
+      removeAutoMapIndicator();
+      autoMapLastSignature = "";
+      return;
+    }
+    renderAutoMapIndicator();
+    if (autoMapSession.paused) {
+      stopAutoMapObserver();
+      return;
+    }
+    startAutoMapObserver();
+    scheduleAutoMapCapture();
+  }
+
+  function isOwnControlNode(node) {
+    return node instanceof Element && Boolean(node.closest("[data-fakedata-control]"));
+  }
+
+  function isRelevantAutoMapMutation(record) {
+    if (isOwnControlNode(record.target)) return false;
+    if (record.type !== "childList") return true;
+    const nodes = Array.from(record.addedNodes).concat(Array.from(record.removedNodes))
+      .filter((node) => node instanceof Element);
+    return nodes.some((node) => !node.matches("[data-fakedata-control]"));
+  }
+
+  function startAutoMapObserver() {
+    if (autoMapObserver || !document.body) return;
+    autoMapObserver = new MutationObserver((records) => {
+      if (records.some(isRelevantAutoMapMutation)) scheduleAutoMapCapture();
+    });
+    autoMapObserver.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: AUTO_MAP_WATCHED_ATTRIBUTES
+    });
+    window.addEventListener("popstate", scheduleAutoMapCapture);
+    window.addEventListener("hashchange", scheduleAutoMapCapture);
+  }
+
+  function stopAutoMapObserver() {
+    clearTimeout(autoMapTimer);
+    autoMapTimer = null;
+    if (!autoMapObserver) return;
+    autoMapObserver.disconnect();
+    autoMapObserver = null;
+    window.removeEventListener("popstate", scheduleAutoMapCapture);
+    window.removeEventListener("hashchange", scheduleAutoMapCapture);
+  }
+
+  function scheduleAutoMapCapture() {
+    if (disposed || !autoMapActiveHere() || autoMapSession.paused) return;
+    clearTimeout(autoMapTimer);
+    autoMapTimer = setTimeout(captureAutoMapState, autoMapModule.AUTO_MAP_LIMITS.debounceMs);
+  }
+
+  function captureAutoMapState() {
+    autoMapTimer = null;
+    if (disposed || !autoMapActiveHere() || autoMapSession.paused) return;
+    if (autoMapSaving) {
+      autoMapPending = true;
+      return;
+    }
+    const url = window.location.href;
+    const elements = selectorEngine.scanAutoMapElements();
+    const route = autoMapModule.normalizeRoute(url);
+    const signature = `${route ? route.key : url}::${elements.map((item) => item.selector).sort().join("|")}`;
+    if (signature === autoMapLastSignature) return;
+    const storage = autoMapStorage();
+    if (!storage) return;
+    const siteKey = autoMapModule.siteKeyFor(url);
+    autoMapSaving = true;
+    const finish = (outcome, saved) => {
+      autoMapSaving = false;
+      autoMapLastOutcome = outcome;
+      // Só lembra a tela salva: depois de uma falha, a próxima mudança tenta de novo.
+      if (saved) autoMapLastSignature = signature;
+      renderAutoMapIndicator();
+      if (autoMapPending) {
+        autoMapPending = false;
+        scheduleAutoMapCapture();
+      }
+    };
+    try {
+      storage.get({ [MAPPINGS_STORAGE_KEY]: {} }, (result) => {
+        if (disposed) return;
+        if (chrome.runtime.lastError) {
+          finish({ status: "error", warning: "Não foi possível ler os mapeamentos salvos." }, false);
+          return;
+        }
+        const stored = (result && result[MAPPINGS_STORAGE_KEY]) || {};
+        if (Array.isArray(stored[siteKey])) {
+          // Formato antigo (lista): a migração roda quando a extensão é aberta; não sobrescreve.
+          finish({ status: "legacy", warning: "Abra o FakeData uma vez neste site para atualizar os mapeamentos antigos." }, false);
+          return;
+        }
+        const application = stored[siteKey] && Array.isArray(stored[siteKey].pages) ? stored[siteKey] : { pages: [] };
+        const { pages, outcome } = autoMapModule.applyAutoMapSnapshot(application.pages, elements, { url });
+        if (pages === application.pages) {
+          finish(outcome, true);
+          return;
+        }
+        stored[siteKey] = { ...application, pages };
+        storage.set({ [MAPPINGS_STORAGE_KEY]: stored }, () => {
+          if (disposed) return;
+          if (chrome.runtime.lastError) {
+            finish({ ...outcome, status: "error", warning: "Não foi possível salvar o mapeamento automático (armazenamento cheio?)." }, false);
+            return;
+          }
+          finish(outcome, true);
+        });
+      });
+    } catch (error) {
+      autoMapSaving = false;
+      handleAutoMapError(error);
+    }
+  }
+
+  function autoMapStatusText() {
+    if (autoMapSession && autoMapSession.paused) return "FakeData: mapeamento pausado";
+    const outcome = autoMapLastOutcome;
+    if (outcome && outcome.state && outcome.elementCount) {
+      const elements = `${outcome.elementCount} ${outcome.elementCount === 1 ? "elemento" : "elementos"}`;
+      return `FakeData mapeando · estado ${outcome.state} · ${elements}`;
+    }
+    if (outcome && outcome.warning) return `FakeData: ${outcome.warning}`;
+    return "FakeData mapeando esta tela…";
+  }
+
+  function styleIndicatorPart(element, styles) {
+    Object.entries(styles).forEach(([property, value]) => element.style.setProperty(property, value, "important"));
+  }
+
+  function createIndicatorButton(action, text) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.autoMapAction = action;
+    button.textContent = text;
+    styleIndicatorPart(button, {
+      all: "initial",
+      cursor: "pointer",
+      padding: "3px 8px",
+      "border-radius": "999px",
+      border: "1px solid rgba(255, 255, 255, .45)",
+      background: "transparent",
+      color: "#ffffff",
+      font: "600 12px/1.3 sans-serif"
+    });
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (action === "pause") writeAutoMapSession({ paused: !(autoMapSession && autoMapSession.paused) });
+      else writeAutoMapSession({ active: false, paused: false, finishedAt: Date.now() });
+    });
+    return button;
+  }
+
+  // Indicador discreto no canto inferior esquerdo (o aviso de atalhos fica à direita).
+  // Mesmo cuidado do aviso de atalhos: estilos por CSSOM com !important e conteúdo num
+  // shadow root, para o CSS da página não interferir; texto sempre por textContent.
+  function renderAutoMapIndicator(extraWarning = "") {
+    if (disposed || !autoMapActiveHere()) {
+      removeAutoMapIndicator();
+      return;
+    }
+    let host = document.getElementById(AUTO_MAP_INDICATOR_ID);
+    if (!host) {
+      host = document.createElement("div");
+      host.id = AUTO_MAP_INDICATOR_ID;
+      host.dataset.fakedataControl = "true";
+      host.setAttribute("role", "status");
+      host.setAttribute("aria-live", "polite");
+      styleIndicatorPart(host, {
+        all: "initial",
+        position: "fixed",
+        left: "16px",
+        bottom: "16px",
+        "z-index": "2147483647",
+        display: "flex",
+        "align-items": "center",
+        gap: "8px",
+        "max-width": "calc(100vw - 32px)",
+        padding: "6px 8px 6px 12px",
+        "border-radius": "999px",
+        background: "#1e293b",
+        color: "#ffffff",
+        "box-shadow": "0 4px 14px rgba(15, 23, 42, .35)",
+        font: "12px/1.3 sans-serif"
+      });
+      const root = typeof host.attachShadow === "function" ? host.attachShadow({ mode: "open" }) : host;
+      const dot = document.createElement("span");
+      dot.dataset.autoMapDot = "true";
+      styleIndicatorPart(dot, { width: "8px", height: "8px", "border-radius": "50%", background: "#3fb37f", flex: "none" });
+      const text = document.createElement("span");
+      text.dataset.autoMapText = "true";
+      styleIndicatorPart(text, { "white-space": "nowrap", overflow: "hidden", "text-overflow": "ellipsis" });
+      root.append(dot, text, createIndicatorButton("pause", "Pausar"), createIndicatorButton("finish", "Finalizar"));
+      document.documentElement.appendChild(host);
+    }
+    const root = host.shadowRoot || host;
+    const paused = Boolean(autoMapSession.paused);
+    root.querySelector("[data-auto-map-text]").textContent = autoMapStatusText();
+    root.querySelector("[data-auto-map-dot]").style.setProperty("background", paused ? "#9aa3ae" : "#3fb37f", "important");
+    root.querySelector('[data-auto-map-action="pause"]').textContent = paused ? "Retomar" : "Pausar";
+    const warning = extraWarning || (autoMapLastOutcome && autoMapLastOutcome.warning) || "";
+    const route = autoMapModule.normalizeRoute(window.location.href);
+    host.title = [`Mapeamento automático do FakeData${route ? ` em ${route.path}` : ""}`, warning].filter(Boolean).join("\n");
+  }
+
+  function removeAutoMapIndicator() {
+    const host = document.getElementById(AUTO_MAP_INDICATOR_ID);
+    if (host) host.remove();
+  }
+
+  function autoMapStatus() {
+    const route = autoMapModule ? autoMapModule.normalizeRoute(window.location.href) : null;
+    return {
+      active: autoMapActiveHere(),
+      paused: Boolean(autoMapSession && autoMapSession.paused),
+      path: route ? route.path : "",
+      outcome: autoMapLastOutcome
+    };
+  }
+
+  function onAutoMapStorageChanged(changes, areaName) {
+    if (disposed || areaName !== "local" || !changes || !changes[AUTO_MAP_SESSION_KEY]) return;
+    applyAutoMapSession(changes[AUTO_MAP_SESSION_KEY].newValue);
+  }
+
+  function disposeAutoMap() {
+    stopAutoMapObserver();
+    removeAutoMapIndicator();
+    try {
+      chrome.storage?.onChanged?.removeListener?.(onAutoMapStorageChanged);
+    } catch (_error) {
+      // O runtime anterior pode já ter sido invalidado.
+    }
+  }
+
+  installationProbe.appearanceReady = import(chrome.runtime.getURL("src/scripts/domain/appearance.js"))
+    .then((module) => new Promise((done) => {
+      if (disposed) {
+        done();
+        return;
+      }
+      appearanceModule = module;
+      loadPageAppearance(done);
+      if (chrome.storage?.onChanged && typeof chrome.storage.onChanged.addListener === "function") {
+        chrome.storage.onChanged.addListener(onAppearanceChanged);
+      }
+      if (typeof window.matchMedia === "function") {
+        module.SYSTEM_QUERIES.forEach((query) => {
+          const list = window.matchMedia(query);
+          if (list && typeof list.addEventListener === "function") {
+            list.addEventListener("change", applyPageAppearance);
+            systemMediaLists.push(list);
+          }
+        });
+      }
+    }))
+    .catch(() => undefined);
+
+  // Carregado à parte: se falhar, o resto do content script continua funcionando.
+  installationProbe.autoMapReady = Promise.all([
+    modulesReady,
+    import(chrome.runtime.getURL("src/scripts/domain/auto-map.js"))
+  ])
+    .then(([, module]) => {
+      if (disposed) return undefined;
+      autoMapModule = module;
+      if (chrome.storage?.onChanged && typeof chrome.storage.onChanged.addListener === "function") {
+        chrome.storage.onChanged.addListener(onAutoMapStorageChanged);
+      }
+      return new Promise((resolveSession) => readAutoMapSession((session) => {
+        applyAutoMapSession(session);
+        resolveSession();
+      }));
+    })
+    .catch(() => undefined);
 
   function updatePageControls(fields) {
     removePageControls();
@@ -627,15 +1184,25 @@
       const delay = Math.min(2000, Math.max(0, Number(message.delay) || 0));
       const failed = [];
       const snapshot = [];
+      const run = ++fillAllRun;
+      const cancelledRun = () => run !== fillAllRun;
       lastFillSnapshot = null;
       fields.reduce((chain, item, index) => chain.then(async (results) => {
+        if (cancelledRun()) return results;
         // O snapshot precisa refletir o estado anterior ao preenchimento para
         // permitir desfazer exatamente o que a extensão alterou.
         const anterior = snapshotField(item.selector);
         if (anterior) snapshot.push(anterior);
         if (index > 0 && delay > 0) await wait(delay);
+        if (cancelledRun()) return results;
         try {
           const filled = await fill(item.selector, item.value);
+          if (cancelledRun()) {
+            // "Limpar" chegou enquanto este campo era preenchido (ex.: select
+            // esperando opções): apaga o que entrou depois da limpeza.
+            if (filled) clear(item.selector);
+            return results;
+          }
           results.push(filled);
           if (!filled) {
             failed.push({ selector: item.selector, error: "Campo não encontrado, desabilitado ou não preenchível." });
@@ -647,6 +1214,10 @@
         return results;
       }), Promise.resolve([])).then((results) => {
         closeCustomMenus();
+        if (cancelledRun()) {
+          sendResponse({ filled: 0, total: fields.length, failed: [], cancelled: true });
+          return;
+        }
         if (snapshot.length) lastFillSnapshot = snapshot;
         sendResponse({ filled: results.filter(Boolean).length, total: results.length, failed });
       });
@@ -679,6 +1250,9 @@
       const selectors = Array.isArray(message.selectors) ? message.selectors : [];
       const failed = [];
       let cleared = 0;
+      // Interrompe um "Preencher todos" em andamento: sem isso os campos
+      // seguintes eram preenchidos depois da limpeza.
+      fillAllRun += 1;
       selectors.forEach((selector) => {
         try {
           clear(selector);
@@ -720,6 +1294,13 @@
     }
     if (message.action === actions.MARK_SELECTOR_MATCHES) sendResponse(markSelectorMatches(message.selector || ""));
     if (message.action === actions.UNMARK_SELECTOR_MATCHES) sendResponse(unmarkSelectorMatches(message.selector || ""));
+    if (message.action === actions.AUTO_MAP_SYNC) {
+      installationProbe.autoMapReady.then(() => readAutoMapSession((session) => {
+        if (autoMapModule) applyAutoMapSession(session);
+        sendResponse(autoMapStatus());
+      }));
+      return true;
+    }
     if (message.action === actions.CAPTURE_NEXT_CLICK) {
       modulesReady.then(() => selectorEngine.captureNextClick(sendResponse));
       return true;

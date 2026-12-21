@@ -71,7 +71,7 @@ describe("popup app - coerência de marca e modelo no preenchimento individual",
 
     fixValue(brandRow, "Fiat");
     appUtils.clearSentMessages();
-    // 0,99 faria o sorteio cair em Toyota/Corolla.
+    // 0,99 faria o sorteio cair na última marca do catálogo combinado (BYD/Dolphin).
     forceRandom(0.99);
 
     modelRow.querySelector('[data-action="fill"]').click();
@@ -85,7 +85,7 @@ describe("popup app - coerência de marca e modelo no preenchimento individual",
 
     fixValue(modelRow, "Corolla");
     appUtils.clearSentMessages();
-    // 0 faria o sorteio cair em Fiat/Argo.
+    // 0 faria o sorteio cair na primeira marca do catálogo combinado (Toyota/Corolla).
     forceRandom(0);
 
     brandRow.querySelector('[data-action="fill"]').click();
@@ -99,7 +99,7 @@ describe("popup app - coerência de marca e modelo no preenchimento individual",
 
     fixValue(brandRow, "Fiat");
     appUtils.clearSentMessages();
-    // 0,99 faria o sorteio cair em Toyota/Corolla.
+    // 0,99 faria o sorteio cair na última marca do catálogo combinado (BYD/Dolphin).
     forceRandom(0.99);
 
     const listener = appUtils.getAppMessageListener();
@@ -148,7 +148,7 @@ describe("popup app - coerência de marca e modelo no preenchimento individual",
 
     fixValue(brandRow, "Fiat");
     appUtils.clearSentMessages();
-    // 0,99 faria o sorteio cair em Toyota/Corolla.
+    // 0,99 faria o sorteio cair na última marca do catálogo combinado (BYD/Dolphin).
     forceRandom(0.99);
 
     click("#fill-all-button");
@@ -168,7 +168,7 @@ describe("popup app - coerência de marca e modelo no preenchimento individual",
     forceRandom(0.99);
     click("#fill-all-button");
     expect(getLastSentMessage(chromeMock, ACTIONS.FILL_ALL).fields)
-      .toEqual(expect.arrayContaining([expect.objectContaining({ selector: "#model", value: "Corolla" })]));
+      .toEqual(expect.arrayContaining([expect.objectContaining({ selector: "#model", value: "Dolphin" })]));
 
     fixValue(brandRow, "Fiat");
     appUtils.clearSentMessages();

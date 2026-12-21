@@ -75,7 +75,7 @@ describe("popup app - organização da aba Mapear campos", () => {
     expect($("#more-actions-menu").hidden).toBe(true);
     expect($("#mark-all-button span").textContent).toBe("Desmarcar todos");
     // O atalho continua visível ao lado do rótulo.
-    expect($("#mark-all-button kbd").textContent).toBe("Alt+Shift+M");
+    expect($("#mark-all-button kbd").textContent).toBe("Alt+Shift+H");
   });
 
   it("guarda Renomear, Exportar, Importar e Excluir no menu do mapeamento", async () => {
@@ -122,6 +122,36 @@ describe("popup app - organização da aba Mapear campos", () => {
     expect(items.every((item) => item.querySelector("svg"))).toBe(true);
     const mappingItems = [...$("#mapping-options-menu").querySelectorAll('[role="menuitem"]')];
     expect(mappingItems.every((item) => item.querySelector("svg"))).toBe(true);
+  });
+
+  it("mostra o botão Mapear automaticamente na barra, logo depois de Escanear, fora do menu ⋯", async () => {
+    await setup();
+    const button = $("#auto-map-start-button");
+    expect(button.closest("#more-actions-menu")).toBeNull();
+    expect(button.classList.contains("toolbar-button")).toBe(true);
+    expect(button.getAttribute("role")).toBeNull();
+    expect(button.textContent.trim()).toBe("Mapear automaticamente");
+    expect(button.querySelector("svg")).not.toBeNull();
+    // Escanear vem logo antes (o botão fica dentro do contêiner do balão).
+    const anchor = button.closest(".tooltip-anchor") || button;
+    expect($("#scan-fields-button").nextElementSibling).toBe(anchor);
+  });
+
+  it("explica o Mapear automaticamente num balão ligado ao botão e fechável com Esc", async () => {
+    await setup();
+    const button = $("#auto-map-start-button");
+    const tooltip = document.getElementById(button.getAttribute("aria-describedby"));
+    expect(tooltip).not.toBeNull();
+    expect(tooltip.getAttribute("role")).toBe("tooltip");
+    expect(tooltip.textContent).toMatch(/salva automaticamente os campos e botões de cada tela/i);
+    expect(tooltip.textContent).toMatch(/nada do que você digita/i);
+    // Sem o title nativo, para não aparecer um segundo balão do navegador.
+    expect(button.hasAttribute("title")).toBe(false);
+    button.focus();
+    button.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(tooltip.closest(".tooltip-anchor").classList.contains("is-tooltip-dismissed")).toBe(true);
+    button.dispatchEvent(new Event("blur"));
+    expect(tooltip.closest(".tooltip-anchor").classList.contains("is-tooltip-dismissed")).toBe(false);
   });
 
   it("mostra quantos campos a página tem na barra da lista", async () => {

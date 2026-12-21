@@ -5,9 +5,11 @@ import {
   DEFAULT_SHORTCUTS,
   SHORTCUT_ACTIONS,
   mergeWithDefaults,
+  serializeShortcuts,
   shortcutFromEvent,
   validateShortcut
 } from "../domain/keyboard-shortcuts.js";
+import { qaSelector } from "../domain/qa-selector.js";
 
 export const SHORTCUTS_STORAGE_KEY = "fakedata-shortcuts";
 const CAPTURE_TEXT = "Pressione as teclas…";
@@ -52,6 +54,7 @@ export function initShortcutsModal({ refs }) {
     list.replaceChildren(...SHORTCUT_ACTIONS.map(({ id, label }) => {
       const row = document.createElement("li");
       row.className = "shortcut-row";
+      row.setAttribute("qa-selector", "shortcuts-modal-item-row");
       const name = document.createElement("span");
       name.className = "shortcut-action";
       name.textContent = label;
@@ -59,6 +62,7 @@ export function initShortcutsModal({ refs }) {
       button.type = "button";
       button.className = "shortcut-key";
       button.dataset.shortcutId = id;
+      button.setAttribute("qa-selector", qaSelector("shortcuts-modal-button-key", id));
       button.setAttribute("aria-pressed", "false");
       describeKey(button, id);
       button.addEventListener("click", () => {
@@ -108,7 +112,7 @@ export function initShortcutsModal({ refs }) {
 
   // Grava no storage; só aplica na interface se a gravação deu certo.
   function persist(next, onSaved) {
-    chrome.storage.local.set({ [SHORTCUTS_STORAGE_KEY]: next }, () => {
+    chrome.storage.local.set({ [SHORTCUTS_STORAGE_KEY]: serializeShortcuts(next) }, () => {
       const error = chrome.runtime.lastError;
       if (error) {
         console.error("Não foi possível salvar os atalhos.", error);

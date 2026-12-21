@@ -6,3 +6,9 @@ export function resolveFieldType(field) {
 export function resolveFieldValue(field, generate) {
   return field.fixed ? field.fixedValue : generate(resolveFieldType(field), field.inputType);
 }
+
+// Botões entram nos mapeamentos (ex.: mapeamento automático) só pelo seletor:
+// não são preenchidos, limpos nem recebem botão flutuante.
+export function isSelectorOnlyField(field) {
+  return Boolean(field) && (field.kind === "button" || resolveFieldType(field) === "button");
+}
