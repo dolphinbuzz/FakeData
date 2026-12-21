@@ -5,6 +5,10 @@ import { loadApp, nextTick } from "./helpers/app-loader.js";
 import { click, type, getLastSentMessage } from "./helpers/interaction.js";
 import { ACTIONS } from "../src/scripts/messages.js";
 import { isValidCssSelector, isValidSelector, isXPathSelector } from "../src/scripts/ui/selector-editor.js";
+import { auditJson } from "../src/scripts/domain/mapping-audit.js";
+import { formatLocalDate } from "../src/scripts/domain/selector-export.js";
+import { readZipArchive } from "./helpers/zip-reader.js";
+import { toQaSlug } from "../src/scripts/domain/qa-selector.js";
 
 const SITE = "https://sistema.example.test";
 const OTHER_SITE = "https://outro.example.test";
@@ -1060,5 +1064,162 @@ describe("popup app - Selector Edition: lixeira em cada mapeamento", () => {
     expect(document.querySelector("#selector-editor-list img")).toBeNull();
     expect(button.getAttribute("aria-label")).toBe(`Excluir mapeamento ${name}`);
     expect(profileArticle("perfil-cadastro").querySelector(".selector-editor-name").textContent).toBe(name);
+  });
+});
+
+describe("popup app - Editar seletores: Exportar todos os seletores", () => {
+  const autoProfile = {
+    id: `auto::${SITE}/clientes/:id::1`,
+    name: "Automático /clientes/:id · estado 1",
+    pageUrl: `${SITE}/clientes/42`,
+    fields: [{ key: "auto::#salvar", selector: "#salvar", label: "Salvar", dataType: "button", kind: "button", locatorName: "clientes-salvar-button" }],
+    autoMap: { route: `${SITE}/clientes/:id`, path: "/clientes/:id", state: 1, createdAt: 1, updatedAt: 1 }
+  };
+  let downloads;
+
+  async function setupExport(options = {}) {
+    await setup(options);
+    chromeMock.runtime.getManifest = vi.fn(() => ({ version: "9.8.7" }));
+    downloads = [];
+    URL.createObjectURL = vi.fn((blob) => {
+      downloads.push(blob);
+      return "blob:seletores";
+    });
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(window.HTMLAnchorElement.prototype, "click").mockImplementation(function registrar() {
+      downloads[downloads.length - 1].filename = this.download;
+    });
+    await openSelectorEdition();
+  }
+
+  async function exportAll() {
+    click("#selector-editor-export-all");
+    for (let index = 0; index < 5; index += 1) await nextTick();
+  }
+
+  async function downloadedZip() {
+    expect(downloads).toHaveLength(1);
+    return readZipArchive(new Uint8Array(await downloads[0].arrayBuffer()));
+  }
+
+  const button = () => document.querySelector("#selector-editor-export-all");
+  const hint = () => document.querySelector("#selector-editor-export-hint").textContent;
+  const status = () => document.querySelector("#selector-editor-status").textContent;
+
+  it("fica no topo de Editar seletores, com ícone, texto e qa-selector, e explica o que exporta", async () => {
+    await setupExport({ profiles: [profile, autoProfile], extraSites: { [OTHER_SITE]: { pages: [otherProfile] } } });
+    const panel = document.querySelector("#selector-edition-mapping-panel");
+    expect(panel.contains(button())).toBe(true);
+    expect(button().getAttribute("qa-selector")).toBe("selector-editor-button-export-all");
+    expect(button().querySelector("svg.button-icon")).not.toBeNull();
+    expect(button().querySelector("span").textContent).toBe("Exportar todos os seletores");
+    expect(button().disabled).toBe(false);
+    // Conta só os mapeamentos do site da página monitorada, não os de outros sites.
+    expect(hint()).toBe(`Baixa um ZIP com os 2 mapeamento(s) de ${SITE}, um arquivo JSON por página.`);
+    expect(button().getAttribute("aria-describedby")).toBe("selector-editor-export-hint");
+  });
+
+  it("fica desativado, com a dica explicando, quando o site monitorado não tem mapeamento salvo", async () => {
+    await setupExport({ profiles: [], extraSites: { [OTHER_SITE]: { pages: [otherProfile] } } });
+    expect(button().disabled).toBe(true);
+    expect(hint()).toBe(`Nenhum mapeamento salvo para ${SITE}. Salve um mapeamento na subaba "Campos" para exportar.`);
+    expect(button().title).toBe(hint());
+  });
+
+  it("baixa um ZIP com index.json e um arquivo por mapeamento do site, inclusive os automáticos", async () => {
+    await setupExport({ profiles: [profile, autoProfile], extraSites: { [OTHER_SITE]: { pages: [otherProfile] } } });
+    await exportAll();
+
+    expect(downloads[0].type).toBe("application/zip");
+    expect(downloads[0].filename).toBe(`fakedata-seletores-sistema.example.test-${formatLocalDate(new Date())}.zip`);
+    const archive = await downloadedZip();
+    expect(archive.entries.map((entry) => entry.name)).toEqual([
+      "index.json",
+      "cadastro__cadastro-de-cliente.json",
+      "clientes-id__automatico-clientes-id-estado-1.json"
+    ]);
+    const index = JSON.parse(archive.text("index.json"));
+    expect(index).toMatchObject({ site: SITE, pageCount: 2, extensionVersion: "9.8.7" });
+    expect(index.pages.map((page) => page.mapping)).toEqual(["Cadastro de cliente", "Automático /clientes/:id · estado 1"]);
+
+    // Mesmo conteúdo do Copiar JSON do editor.
+    const page = JSON.parse(archive.text("cadastro__cadastro-de-cliente.json"));
+    expect(page.selectors).toEqual(JSON.parse(auditJson(profile.fields)));
+    expect(page.meta).toMatchObject({ mapping: "Cadastro de cliente", path: "/cadastro", fields: { "cadastro-cpf-text": { label: "CPF", type: "cpf" } } });
+    expect(status()).toBe(`2 página(s) de ${SITE} exportada(s) em ${downloads[0].filename}.`);
+  });
+
+  it("lê o storage na hora de exportar, incluindo mapeamentos salvos depois de abrir a subaba", async () => {
+    await setupExport();
+    const stored = appUtils.getStorageData()["fakedata-field-mappings"];
+    chromeMock.__testUtils.setStorageData({
+      "fakedata-field-mappings": { ...stored, [SITE]: { pages: [...stored[SITE].pages, autoProfile] } }
+    });
+    await exportAll();
+    const index = JSON.parse((await downloadedZip()).text("index.json"));
+    expect(index.pageCount).toBe(2);
+  });
+
+  it("exporta o que está salvo e avisa quando o mapeamento aberto tem alterações não salvas", async () => {
+    await setupExport();
+    click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
+    type('.selector-editor-field[data-index="1"] .selector-editor-selector', "[data-cy='cpf-novo']");
+    await exportAll();
+
+    const page = JSON.parse((await downloadedZip()).text("cadastro__cadastro-de-cliente.json"));
+    expect(page.selectors["cadastro-cpf-text"]).toBe("#cpf");
+    expect(status()).toBe(
+      `1 página(s) de ${SITE} exportada(s) em ${downloads[0].filename}. ` +
+      'O mapeamento "Cadastro de cliente" tem alterações não salvas, que não entraram no ZIP: clique em Salvar alterações e exporte de novo.'
+    );
+    // A edição continua na tela.
+    expect(document.querySelector('.selector-editor-field[data-index="1"] .selector-editor-selector').value).toBe("[data-cy='cpf-novo']");
+  });
+
+  it("mostra erro sem quebrar quando o download falha", async () => {
+    await setupExport();
+    URL.createObjectURL = vi.fn(() => { throw new Error("sem memória"); });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await exportAll();
+    expect(status()).toBe("Não foi possível exportar os seletores. Tente novamente.");
+    expect(button().disabled).toBe(false);
+  });
+
+  it("mostra erro quando a leitura do storage falha", async () => {
+    await setupExport();
+    const originalGet = chromeMock.storage.local.get;
+    chromeMock.storage.local.get = vi.fn((keys, callback) => {
+      chromeMock.runtime.lastError = { message: "falhou" };
+      callback({});
+      chromeMock.runtime.lastError = null;
+    });
+    await exportAll();
+    chromeMock.storage.local.get = originalGet;
+    expect(downloads).toHaveLength(0);
+    expect(status()).toBe("Não foi possível ler os mapeamentos salvos. Tente novamente.");
+  });
+
+  it("atualiza a contagem e desativa o botão ao excluir pela lixeira, com outro site na lista", async () => {
+    await setupExport({ profiles: [profile, autoProfile], extraSites: { [OTHER_SITE]: { pages: [otherProfile] } } });
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    document.querySelector(`[qa-selector="selector-editor-button-trash-${toQaSlug(autoProfile.id)}"]`).click();
+    await nextTick();
+    expect(button().disabled).toBe(false);
+    expect(hint()).toBe(`Baixa um ZIP com os 1 mapeamento(s) de ${SITE}, um arquivo JSON por página.`);
+    document.querySelector('[qa-selector="selector-editor-button-trash-perfil-cadastro"]').click();
+    await nextTick();
+    // O outro site continua na lista, mas o site monitorado ficou sem mapeamento.
+    expect(document.querySelector('.selector-editor-profile[data-profile-id="perfil-outro"]')).not.toBeNull();
+    expect(button().disabled).toBe(true);
+    expect(hint()).toContain(`Nenhum mapeamento salvo para ${SITE}`);
+  });
+
+  it("desativa o botão ao excluir o último mapeamento do site", async () => {
+    await setupExport();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
+    click(".selector-editor-discard");
+    await nextTick();
+    expect(button().disabled).toBe(true);
   });
 });

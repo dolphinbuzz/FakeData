@@ -206,6 +206,13 @@
         </div>
         <div id="selector-edition-mapping-panel" qa-selector="mapping-panel-selector-editor" class="mapping-subpanel" role="tabpanel" aria-labelledby="selector-edition-mapping-tab" hidden>
           <p id="selector-editor-status" qa-selector="selector-editor-text-status" class="page-fields-status" aria-live="polite">Carregando seletores salvos…</p>
+          <div class="selector-editor-export">
+            <button id="selector-editor-export-all" qa-selector="selector-editor-button-export-all" class="copy-all-button selector-editor-export-button" type="button" aria-describedby="selector-editor-export-hint" disabled>
+              <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg>
+              <span>Exportar todos os seletores</span>
+            </button>
+            <p id="selector-editor-export-hint" qa-selector="selector-editor-text-export-hint" class="selector-editor-hint selector-editor-export-hint">Abra uma página do site para exportar os seletores dele.</p>
+          </div>
           <div id="selector-editor-list" qa-selector="selector-editor-list-profiles" class="selector-editor-list" tabindex="-1"></div>
         </div>
         <div id="endpoint-mapping-panel" qa-selector="endpoints-panel-main" class="mapping-subpanel endpoint-panel" role="tabpanel" aria-labelledby="endpoint-mapping-tab" hidden>

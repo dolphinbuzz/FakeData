@@ -28,6 +28,66 @@ Sistema de descoberta, inferência e mapeamento de campos de formulário em pág
 - **Adicionar seletor**: à direita de Copiar JSON; abre um formulário com Nome do campo, Seletor (CSS ou XPath começando com `/` ou `(`) e Tipo de dado. Inserir habilita com os três preenchidos, valida a sintaxe, recusa seletor já existente no mapeamento e grava o campo no fim do mesmo mapeamento (`selectorRule: "manual"`). Não exige que o elemento exista na página aberta: use Marcar na nova linha para conferir
 - **Excluir seletor**: botão Excluir (lixeira) à direita do rótulo de cada linha; após confirmar (`Excluir o seletor "#cpf" do campo "CPF"?`), apaga só aquele campo do mapeamento salvo. O mapeamento continua aberto (mesmo vazio, com Adicionar seletor disponível), as edições não salvas das outras linhas continuam na tela e, se o campo estava marcado na página, ele é desmarcado
 - **Marcar/Desmarcar**: destaca o elemento na página monitorada, como na subaba Campos
+- **Exportar todos os seletores**: no topo da subaba, baixa um ZIP com os mapeamentos salvos do site da página monitorada (formato abaixo)
+
+### Exportar todos os seletores
+
+Leva de uma vez, para a automação de testes, os seletores de todas as páginas navegadas de uma aplicação. Lógica pura em `domain/selector-export.js` (`buildSelectorExport`), ZIP sem dependências em `domain/zip.js` (o mesmo `createZip` dos exports do Postman e do Bruno, reexportado por `endpoint-export.js`), download por `ui/download.js`. Nada sai da máquina.
+
+- **Escopo**: o site da página monitorada, ou seja, o grupo `fakedata-field-mappings[getBaseUrl(página)]`, com todos os mapeamentos dele: os salvos à mão e os do mapeamento automático (um por estado de tela, ADR 016). Mapeamentos de outros sites listados no editor não entram. Como o grupo usa `getBaseUrl`, subdomínios entram juntos (`demo.automationtesting.in` fica em `https://automationtesting.in`).
+- **Botão**: desativado, com a dica ao lado (e no `title`) explicando, quando não há página HTTP(S) monitorada ou quando o site não tem mapeamento salvo. Ativo, a dica diz quantos mapeamentos vão no ZIP.
+- **O que vai**: o que está salvo no storage, relido no clique (inclui o que o mapeamento automático gravou com a subaba aberta). **Edições não salvas não entram**: se o mapeamento aberto tem alteração pendente, o ZIP sai mesmo assim e o status avisa para clicar em Salvar alterações e exportar de novo; a edição continua na tela.
+- **Status**: `N página(s) de <site> exportada(s) em <arquivo>.`; falha ao ler o storage ou ao gerar/baixar o ZIP mostra uma mensagem de erro, sem quebrar a tela.
+- **Nome do ZIP**: `fakedata-seletores-<host do site>-<AAAA-MM-DD>.zip`, com a data **local** (não `toISOString`) e a porta trocada por hífen (`localhost-8080`).
+- **Nome de cada arquivo**: `<caminho>__<nome do mapeamento>.json` (ex.: `register-html__cadastro.json`). O caminho é o `autoMap.path` nos automáticos (com `:id` e rota de hash) ou o `pathname` da URL salva; a raiz vira `root` e nome vazio vira `mapeamento`. Cada parte é ASCII minúsculo (acentos removidos), com tudo que não é letra ou dígito virando hífen (nada de `/ \ : * ? " < > |`) e no máximo 50 caracteres. Repetidos ganham `-2`, `-3`… (`index.json` é reservado).
+
+Arquivo de cada mapeamento (campos na mesma ordem do mapeamento):
+
+```json
+{
+  "selectors": {
+    "register-first-name-text": "input[ng-model='FirstName']",
+    "register-countries-select": "#countries"
+  },
+  "meta": {
+    "format": "fakedata-selectors",
+    "formatVersion": 1,
+    "mapping": "Cadastro",
+    "mappingId": "https://demo.automationtesting.in/Register.html::1766340000000::k3j9x2",
+    "site": "https://automationtesting.in",
+    "pageUrl": "https://demo.automationtesting.in/Register.html",
+    "path": "/Register.html",
+    "autoMap": false,
+    "fields": {
+      "register-first-name-text": { "label": "First Name", "type": "name" },
+      "register-countries-select": { "label": "Countries", "type": "auto" }
+    },
+    "skippedFields": 0,
+    "exportedAt": "2026-12-21T20:40:05.000Z",
+    "extensionVersion": "1.0.1"
+  }
+}
+```
+
+- `selectors` é exatamente o objeto do **Copiar JSON** (`automationSelectors` em `domain/mapping-audit.js`, a mesma função por trás de `auditJson`): `{ locatorName: seletor }`, só com campos que têm seletor e locator. Na automação, use `require("./register-html__cadastro.json").selectors`.
+- `meta.fields` tem as mesmas chaves de `selectors`, com rótulo e tipo de dado; `skippedFields` conta os campos sem seletor ou sem locator, que ficaram de fora. Nos automáticos, `autoMap: true` e `autoMapState` (número do estado de tela). `exportedAt` é ISO 8601 em UTC.
+
+`index.json`, sempre o primeiro arquivo do ZIP:
+
+```json
+{
+  "format": "fakedata-selectors",
+  "formatVersion": 1,
+  "site": "https://automationtesting.in",
+  "exportedAt": "2026-12-21T20:40:05.000Z",
+  "extensionVersion": "1.0.1",
+  "pageCount": 2,
+  "pages": [
+    { "file": "register-html__cadastro.json", "mapping": "Cadastro", "pageUrl": "https://demo.automationtesting.in/Register.html", "path": "/Register.html", "autoMap": false, "selectorCount": 2 },
+    { "file": "webtable-html__automatico-webtable-html-estado-1.json", "mapping": "Automático /WebTable.html · estado 1", "pageUrl": "https://demo.automationtesting.in/WebTable.html", "path": "/WebTable.html", "autoMap": true, "selectorCount": 12 }
+  ]
+}
+```
 
 ## Inferência de Tipo (33 tipos + `auto`)
 
