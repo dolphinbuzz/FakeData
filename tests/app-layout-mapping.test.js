@@ -117,12 +117,22 @@ describe("popup app - organização da aba Mapear campos", () => {
       "Desfazer preenchimento",
       "Copiar JSON dos seletores",
       "Opções de preenchimento…",
-      "Atalhos de teclado",
-      "Mapear automaticamente"
+      "Atalhos de teclado"
     ]);
     expect(items.every((item) => item.querySelector("svg"))).toBe(true);
     const mappingItems = [...$("#mapping-options-menu").querySelectorAll('[role="menuitem"]')];
     expect(mappingItems.every((item) => item.querySelector("svg"))).toBe(true);
+  });
+
+  it("mostra Mapear automaticamente na barra, logo depois de Escanear, fora do menu ⋯", async () => {
+    await setup();
+    const button = $("#auto-map-start-button");
+    expect(button.closest("#more-actions-menu")).toBeNull();
+    expect(button.classList.contains("toolbar-button")).toBe(true);
+    expect(button.getAttribute("role")).toBeNull();
+    expect($("#scan-fields-button").nextElementSibling).toBe(button);
+    expect(button.getAttribute("aria-label")).toBe("Mapear automaticamente");
+    expect(button.querySelector("svg")).not.toBeNull();
   });
 
   it("mostra quantos campos a página tem na barra da lista", async () => {

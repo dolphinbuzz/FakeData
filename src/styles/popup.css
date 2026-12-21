@@ -2161,6 +2161,32 @@ footer {
 
 /* Painel lateral estreito (300 a 360 px): a barra da lista quebra a linha, o valor do campo
    ganha a linha inteira e os botões do rodapé perdem o ícone para caber. */
+@media (max-width: 440px) {
+  /* Com Escanear, Automático, Campo e ⋯ na mesma linha, o painel estreito não comporta todos
+     os rótulos: o botão Campo fica só com o ícone (o rótulo segue para leitores de tela) e, se ainda faltar espaço,
+     o contador desce para a linha de cima em vez de ser cortado. */
+  .mapping-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .mapping-toolbar-actions {
+    gap: 4px;
+  }
+
+  .mapping-toolbar-actions .toolbar-button {
+    padding: 0 7px;
+  }
+
+  #add-selector-button span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
 @media (max-width: 360px) {
   :root {
     --app-pad-x: 16px;

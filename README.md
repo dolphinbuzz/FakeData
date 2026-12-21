@@ -131,7 +131,7 @@ Na mesma URL, alterações relevantes do DOM atualizam a lista e preservam as ed
 
 ### Mapeamento automático
 
-Para não mapear tela por tela, use **⋯ > Mapear automaticamente** com a página do site aberta e navegue normalmente. A cada tela, a extensão salva os campos e os botões visíveis como mapeamentos comuns, que aparecem no select **Mapeamento**, na subaba Campos e em **Editar seletores**.
+Para não mapear tela por tela, use o botão **Automático** (Mapear automaticamente), ao lado de Escanear, com a página do site aberta e navegue normalmente. A cada tela, a extensão salva os campos e os botões visíveis como mapeamentos comuns, que aparecem no select **Mapeamento**, na subaba Campos e em **Editar seletores**.
 
 - Cada caminho da URL tem os seus mapeamentos. IDs no caminho (números, UUID etc.) viram `:id` e a query string é ignorada, então `/clientes/42` e `/clientes/7?aba=2` são o mesmo caminho.
 - Um caminho pode ter vários estados ("estado 1", "estado 2"...): quando a tela muda bastante (por exemplo, a próxima etapa de um formulário), nasce um novo estado; mudanças pequenas entram no estado atual sem duplicar o que já foi salvo.
