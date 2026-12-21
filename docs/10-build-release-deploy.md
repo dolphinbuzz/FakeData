@@ -9,7 +9,7 @@ Processo de build, versionamento, publicação na Chrome Web Store e pipeline CI
 - **Sem build step** (módulos ESM carregados diretamente pelo navegador)
 - Arquivos de origem = arquivos de produção
 - Zip para Chrome Web Store exclui:
-  `node_modules`, `tests`, `coverage`, `.git`, `.githooks`, `.claude`, `.serena`, `docs`,
+  `node_modules`, `tests`, `coverage`, `.git`, `.githooks`, `.claude`, `docs`,
   `scripts`, `*.md`, `vitest.config.js`, `eslint.config.js`, `stryker.config.json`,
   `chrome-manifest-schema.json`, `package*.json`, `.github`
 
@@ -27,7 +27,7 @@ npm run validate-manifest  # script Node + ajv 8 + chrome-manifest-schema.json
 ```bash
 zip -r fakedata-v{X.Y.Z}.zip . \
   -x "node_modules/*" "tests/*" "coverage/*" \
-      ".git/*" ".githooks/*" ".claude/*" ".serena/*" "docs/*" "scripts/*" "*.md" \
+      ".git/*" ".githooks/*" ".claude/*" "docs/*" "scripts/*" "*.md" \
       "vitest.config.js" "eslint.config.js" "stryker.config.json" \
       "chrome-manifest-schema.json" "package*.json" ".github/*"
 ```
