@@ -41,9 +41,13 @@ Sistema de preenchimento automático de campos mapeados, suportando múltiplos t
 | `month` | `DD/MM/AAAA` → `YYYY-MM` |
 | `checkbox` | Click se estado diferente do desejado |
 | `radio` | Click para selecionar |
-| `select` nativo | `waitForOptions` → match value/text → `input`+`change` |
+| `select` nativo | `waitForOptions` → match value/text → `input`+`change`; sem correspondência, opção de índice `floor(optionPick × n)` |
 | `select` (Select2) | Detecta `.select2-hidden-accessible` → preenche nativo oculto |
-| Custom select | `multi-select`, `[role=combobox]`, `.ui-autocomplete-multiselect` |
+| Custom select | `multi-select`, `[role=combobox]`, `.ui-autocomplete-multiselect`; sem correspondência, mesma regra do `optionPick` |
+
+O content script não usa `Math.random`: a escolha de opção sem correspondência vem do popup
+(`optionPick`, do `random()` de `domain/random-source.js`). Os valores e o `optionPick` do
+preenchimento são gerados sob a seed de Gerar dados, então com seed o preenchimento se repete.
 
 ## Select2 Support
 - Detecta `select.select2-hidden-accessible`

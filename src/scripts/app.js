@@ -298,8 +298,8 @@ pageFieldsPanel = initPageFieldsPanel({
   persistPageMapping: profileControls.persistPageMapping,
   persistFloatingControls: (visible) => chrome.storage.local.set({ "fakedata-floating-controls": visible }),
   copyMappingJson,
-  generateFieldValue: generatorPanel.generateFieldValue,
-  generateAllFieldValues: generatorPanel.generateAllFieldValues
+  generateFieldFill: generatorPanel.generateFieldFill,
+  generateAllFieldFills: generatorPanel.generateAllFieldFills
 });
 
 // Mapeamento automático durante a navegação (item do menu Mais ações + barra de estado).
@@ -440,11 +440,12 @@ if (chrome.runtime && chrome.runtime.onMessage) {
         sendResponse({ filled: false });
         return true;
       }
-      const value = generatorPanel.generateFieldValue(field);
+      const { value, optionPick } = generatorPanel.generateFieldFill(field);
       sendMessageToTab(sender.tab.id, {
         action: ACTIONS.FILL_FIELD,
         selector: field.selector,
-        value
+        value,
+        optionPick
       }, (response, error) => {
         const filled = !error && response && response.filled;
         if (filled) {

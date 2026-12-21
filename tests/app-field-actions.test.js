@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACTIONS } from "../src/scripts/messages.js";
 import { createChromeMock } from "./fixtures/chrome-mock.js";
 import { createPopupDOM, scannedFields } from "./fixtures/dom-factory.js";
@@ -402,6 +402,67 @@ describe("popup app - etiqueta Preenchido", () => {
     );
     await nextTick();
     expect(rows().every(isFilled)).toBe(true);
+  });
+
+  // Guarda a última mensagem de cada action respondida (respondTo substitui o mock que grava).
+  function recordFills() {
+    const last = {};
+    respondTo({
+      [ACTIONS.FILL_ALL]: (message) => {
+        last.fillAll = message;
+        return { filled: message.fields.length, total: message.fields.length, failed: [] };
+      },
+      [ACTIONS.FILL_FIELD]: (message) => {
+        last.fillField = message;
+        return { filled: true };
+      }
+    });
+    return last;
+  }
+
+  it("com seed, Preencher todos repete os valores e a escolha de opção dos selects", () => {
+    const last = recordFills();
+    document.querySelector("#seed-value").value = "qa-2026";
+    const sendFillAll = () => {
+      click("#fill-all-button");
+      return last.fillAll.fields;
+    };
+
+    const first = sendFillAll();
+    const second = sendFillAll();
+
+    expect(second).toEqual(first);
+    first.forEach((field) => {
+      expect(field.optionPick).toBeGreaterThanOrEqual(0);
+      expect(field.optionPick).toBeLessThan(1);
+    });
+    document.querySelector("#seed-value").value = "outra-seed";
+    expect(sendFillAll()).not.toEqual(first);
+  });
+
+  it("com seed, Preencher de um campo e o botão da página repetem valor e escolha de opção", () => {
+    const last = recordFills();
+    document.querySelector("#seed-value").value = "qa-2026";
+    const fillFirstField = () => {
+      click(".page-field [data-action='fill']");
+      return last.fillField;
+    };
+    const fillFromPage = () => {
+      appUtils.getAppMessageListener()({ action: ACTIONS.PAGE_FIELD_FILL_REQUEST, key: "#email::0", selector: "#email" }, { tab: { id: 10 } }, () => {});
+      return last.fillField;
+    };
+
+    const first = fillFirstField();
+    expect(typeof first.optionPick).toBe("number");
+    expect(fillFirstField()).toEqual(first);
+    expect(fillFromPage()).toEqual(first);
+  });
+
+  it("sem seed, a escolha de opção vem da fonte random() do domínio", () => {
+    const last = recordFills();
+    vi.spyOn(Math, "random").mockReturnValue(0.75);
+    click("#fill-all-button");
+    expect(last.fillAll.fields.map((field) => field.optionPick)).toEqual([0.75, 0.75]);
   });
 
   it("mostra a etiqueta ao preencher pelo botão flutuante da página", () => {

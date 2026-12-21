@@ -165,7 +165,17 @@
     });
   }
 
-  function fillSelect(element, value) {
+  // Opção usada quando nenhuma corresponde ao valor gerado. A escolha vem do popup
+  // (`optionPick`, número em [0, 1) tirado do random() do domínio, semeado com seed),
+  // porque este script clássico não importa random-source.js e Math.random furaria o
+  // seed. Sem o campo (ou com valor inválido), usa a primeira opção: sempre a mesma.
+  function pickOption(options, optionPick) {
+    const pick = Number(optionPick);
+    const index = Number.isFinite(pick) && pick >= 0 && pick < 1 ? Math.floor(pick * options.length) : 0;
+    return options[index];
+  }
+
+  function fillSelect(element, value, optionPick) {
     const wanted = selectorEngine.normalize(value);
     // Valor vazio (ex.: desfazer um select que estava no placeholder): as opções
     // vazias são filtradas para o preenchimento normal, mas precisam ser
@@ -183,7 +193,7 @@
         selectorEngine.normalize(option.value) === wanted || selectorEngine.normalize(option.textContent) === wanted ||
         selectorEngine.normalize(option.textContent).includes(wanted) || wanted.includes(selectorEngine.normalize(option.textContent))
       );
-      const option = matchingOption || options[Math.floor(Math.random() * options.length)];
+      const option = matchingOption || pickOption(options, optionPick);
       element.value = option.value;
       element.dispatchEvent(new Event("input", { bubbles: true }));
       element.dispatchEvent(new Event("change", { bubbles: true }));
@@ -208,7 +218,7 @@
     closeCustomMenus();
   }
 
-  function fillCustomSelect(element, value) {
+  function fillCustomSelect(element, value, optionPick) {
     const trigger = element.querySelector("input, [role='combobox'], .ui-autocomplete-multiselect") || element;
     trigger.click();
     const localOptions = Array.from(element.querySelectorAll(selectorEngine.SELECT2_OPTION_SELECTOR));
@@ -220,7 +230,7 @@
     }
     const wanted = selectorEngine.normalize(value);
     const option = options.find((item) => selectorEngine.normalize(item.textContent).includes(wanted)) ||
-      options[Math.floor(Math.random() * options.length)];
+      pickOption(options, optionPick);
     option.click();
     closeCustomMenu(element);
     return true;
@@ -297,7 +307,7 @@
     return element.getAttribute("role") === "button";
   }
 
-  async function fill(selector, value) {
+  async function fill(selector, value, optionPick) {
     const mappedElement = find(selector);
     const element = select2NativeField(mappedElement) || mappedElement;
     if (!element || element.disabled || isButtonLike(element)) return false;
@@ -307,10 +317,10 @@
       return true;
     }
     if (selectorEngine.isCustomSelect(element)) {
-      return fillCustomSelect(element, value);
+      return fillCustomSelect(element, value, optionPick);
     }
     if (element.tagName === "SELECT") {
-      return await fillSelect(element, value);
+      return await fillSelect(element, value, optionPick);
     }
     if (element.type === "date" && /^\d{2}\/\d{2}\/\d{4}$/.test(String(value))) {
       const parts = String(value).split("/");
@@ -1164,7 +1174,7 @@
       return true;
     }
     if (message.action === actions.FILL_FIELD) {
-      fill(message.selector, message.value).then((filled) => sendResponse({ filled }));
+      fill(message.selector, message.value, message.optionPick).then((filled) => sendResponse({ filled }));
     }
     if (message.action === actions.UPDATE_PAGE_FIELD_CONTROLS) {
       if (message.visible === false) {
@@ -1196,7 +1206,7 @@
         if (index > 0 && delay > 0) await wait(delay);
         if (cancelledRun()) return results;
         try {
-          const filled = await fill(item.selector, item.value);
+          const filled = await fill(item.selector, item.value, item.optionPick);
           if (cancelledRun()) {
             // "Limpar" chegou enquanto este campo era preenchido (ex.: select
             // esperando opções): apaga o que entrou depois da limpeza.

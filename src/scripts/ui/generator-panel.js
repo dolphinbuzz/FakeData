@@ -4,7 +4,7 @@ import { escapeHtml } from "../domain/html-utils.js";
 import { qaSelectorAttr } from "../domain/qa-selector.js";
 import { parseBatchSize, serializeRecordsAsCsv, serializeRecordsAsJson, serializeRecordsAsSql, serializeRecordsAsXml } from "../domain/batch-export.js";
 import { formatHistoryLabel, getHistoryEntry, pushHistory, removeHistoryEntry } from "../domain/generation-history.js";
-import { normalizeSeed, withSeed } from "../domain/random-source.js";
+import { normalizeSeed, random, withSeed } from "../domain/random-source.js";
 import { resolveFieldType, resolveFieldValue } from "../domain/field-value.js";
 import { resolveVehicleContext } from "../domain/vehicle-context.js";
 import { fetchAddressByCep, fetchMunicipiosByUf } from "../domain/address-api.js";
@@ -527,10 +527,20 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     }
   }
 
-  function generateFieldValue(field) {
-    return resolveFieldValue(field, (type, inputType) => {
-      const vehicleContext = resolveVehicleContext(state.vehicleCatalog, state.pageFields, pick, type);
-      return generateMappedValuePure(type, data.person.context(), inputType, { ...generatorConfig, vehicleContext });
+  function currentSeed() {
+    return seedValue ? seedValue.value : "";
+  }
+
+  // Valor de um campo da página e `optionPick`: número em [0, 1) com que o content script
+  // escolhe a opção de um select quando nenhuma corresponde ao valor. Os dois saem do
+  // random() do domínio sob a seed de Gerar dados, então com seed repetem a cada preenchimento.
+  function generateFieldFill(field) {
+    return withSeed(currentSeed(), () => {
+      const value = resolveFieldValue(field, (type, inputType) => {
+        const vehicleContext = resolveVehicleContext(state.vehicleCatalog, state.pageFields, pick, type);
+        return generateMappedValuePure(type, data.person.context(), inputType, { ...generatorConfig, vehicleContext });
+      });
+      return { value, optionPick: random() };
     });
   }
 
@@ -538,14 +548,16 @@ export function initGeneratorPanel({ state, refs, copyText }) {
   // Um único contexto para todos os campos: CEP, endereço, bairro, cidade, UF e coordenadas
   // saem do mesmo lugar. Com campos de endereço a preencher, consulta a BrasilAPI (uma
   // chamada) e devolve uma Promise; sem eles, devolve os valores na hora.
-  function generateAllFieldValues(fields) {
-    const build = (pool) => withAddressPool(pool, () => {
+  // Devolve `{ value, optionPick }` por campo (veja generateFieldFill).
+  function generateAllFieldFills(fields) {
+    const build = (pool) => withAddressPool(pool, () => withSeed(currentSeed(), () => {
       const context = data.person.context();
       const pinnedFields = fields.map((field) => (field.fixed ? field : { ...field, value: "" }));
       const vehicleContext = resolveVehicleContext(state.vehicleCatalog, pinnedFields, pick);
-      return fields.map((field) => resolveFieldValue(field, (type, inputType) =>
+      const values = fields.map((field) => resolveFieldValue(field, (type, inputType) =>
         generateMappedValuePure(type, context, inputType, { ...generatorConfig, vehicleContext })));
-    });
+      return values.map((value) => ({ value, optionPick: random() }));
+    }));
     const fillsAddress = fields.some((field) => !field.fixed && ADDRESS_FIELD_TYPES.has(resolveFieldType(field)));
     if (!fillsAddress || addressOverride || !canFetchRealAddress()) return build(null);
     const filter = { uf: ufSelect ? ufSelect.value : "ALL", city: cityInput ? cityInput.value : "" };
@@ -554,5 +566,5 @@ export function initGeneratorPanel({ state, refs, copyText }) {
       .then((pool) => build(pool));
   }
 
-  return { generate, generateFieldValue, generateAllFieldValues };
+  return { generate, generateFieldFill, generateAllFieldFills };
 }

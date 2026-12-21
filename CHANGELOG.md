@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Preencher: select (nativo ou customizado) sem opção correspondente ao valor gerado era escolhido com `Math.random` no content script, então a opção mudava a cada preenchimento e furava a seed. Agora o popup tira a escolha (`optionPick`, número em [0, 1)) do `random()` do domínio e a envia em `FILL_FIELD` e em cada item de `FILL_ALL` (campo novo e opcional; sem ele, a primeira opção válida). O preenchimento de campos da página (Preencher, Preencher todos e o botão na página) passa a respeitar a seed de Gerar dados: com a mesma seed, os mesmos valores e as mesmas opções
 - Editar seletores: os cartões recolhidos anunciavam `aria-expanded="null"` quando nenhum estava aberto; agora anunciam `false`
 - Sete pares de contraste abaixo do mínimo da WCAG nos temas Claro e Escuro: borda do campo marcado e etiqueta Preenchido no Claro, etiqueta Seletor frágil, Excluir no menu e texto de ação no Escuro, e o contorno dos campos de texto nos dois
 
