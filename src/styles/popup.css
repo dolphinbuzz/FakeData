@@ -650,6 +650,21 @@ h2 {
 }
 
 /* Selector Edition: lista de mapeamentos salvos com edição de seletor e tipo. */
+/* Exportar todos os seletores: botão e dica no topo da subaba; a dica quebra linha em telas estreitas. */
+.selector-editor-export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 12px;
+}
+
+.selector-editor-export-hint {
+  flex: 1 1 180px;
+  min-width: 0;
+  margin: 0;
+}
+
 .selector-editor-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

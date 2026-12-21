@@ -14,8 +14,17 @@ export function getMappingAudit(fields) {
   });
 }
 
+// Campos que entram no JSON para automação: só os que têm seletor e locator.
+export function automationFields(fields) {
+  return (fields || []).filter((field) => field.selector && field.locatorName);
+}
+
+// Objeto { locatorName: seletor }, na ordem dos campos. Base do "Copiar JSON" e de
+// cada arquivo do "Exportar todos os seletores".
+export function automationSelectors(fields) {
+  return Object.fromEntries(automationFields(fields).map((field) => [field.locatorName, field.selector]));
+}
+
 export function auditJson(fields) {
-  return JSON.stringify(Object.fromEntries(fields
-    .filter((field) => field.selector && field.locatorName)
-    .map((field) => [field.locatorName, field.selector])), null, 2);
+  return JSON.stringify(automationSelectors(fields), null, 2);
 }

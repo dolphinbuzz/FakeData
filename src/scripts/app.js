@@ -155,6 +155,7 @@ const selectorEditor = initSelectorEditor({
   state,
   sendToPage,
   copyMappingJson,
+  downloadFile,
   // Marcar/desmarcar aqui reflete nos botões da subaba Campos (o estado é o mesmo).
   onMarksChanged: () => {
     pageFieldsPanel.updateMarkAllButton();
@@ -162,7 +163,9 @@ const selectorEditor = initSelectorEditor({
   },
   refs: {
     list: document.querySelector("#selector-editor-list"),
-    status: document.querySelector("#selector-editor-status")
+    status: document.querySelector("#selector-editor-status"),
+    exportButton: document.querySelector("#selector-editor-export-all"),
+    exportHint: document.querySelector("#selector-editor-export-hint")
   },
   onProfilesSaved: ({ baseUrl, profiles, profileId, deleted }) => {
     if (baseUrl !== state.activeBaseUrl) return;

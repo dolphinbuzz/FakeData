@@ -1,10 +1,13 @@
 // Subaba "Editar seletores": lista todos os mapeamentos salvos (de todos os sites) e,
 // ao abrir um deles, permite editar o seletor CSS e o tipo de dado de cada campo.
+// "Exportar todos os seletores" baixa um ZIP com os mapeamentos do site monitorado.
 import { ACTIONS } from "../messages.js";
 import { MAPPING_TYPES } from "../data/mapping-types.js";
 import { escapeHtml } from "../domain/html-utils.js";
 import { qaSelectorAttr } from "../domain/qa-selector.js";
 import { getMappingAudit } from "../domain/mapping-audit.js";
+import { buildSelectorExport } from "../domain/selector-export.js";
+import { createZip } from "../domain/zip.js";
 import { readAllProfiles, writeProfiles } from "../services/profiles-repository.js";
 
 // Valida só a sintaxe do seletor (o popup não enxerga a página monitorada).
@@ -61,8 +64,17 @@ function typeOptionsMarkup(selectedType) {
   ).join("");
 }
 
-export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, onProfilesSaved, onMarksChanged }) {
-  const { list, status } = refs;
+// Versão da extensão para os metadados da exportação (vazia se o manifest não estiver disponível).
+function extensionVersion() {
+  try {
+    return (chrome.runtime && chrome.runtime.getManifest && chrome.runtime.getManifest().version) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, downloadFile, onProfilesSaved, onMarksChanged }) {
+  const { list, status, exportButton, exportHint } = refs;
   let groups = [];
   // Mapeamento aberto: { baseUrl, id }. Só um por vez, para a edição não se espalhar.
   let openProfile = null;
@@ -169,7 +181,23 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
       </div>`;
   }
 
+  // Exportar todos os seletores vale para o site da página monitorada (mesmo agrupamento por
+  // base URL do salvamento). Sem mapeamento salvo desse site, o botão fica desativado e a dica diz por quê.
+  function updateExportButton() {
+    if (!exportButton) return;
+    const baseUrl = state.activeBaseUrl;
+    const group = baseUrl ? groups.find((item) => item.baseUrl === baseUrl) : null;
+    let message;
+    if (!baseUrl) message = "Abra uma página do site para exportar os seletores dele.";
+    else if (!group) message = `Nenhum mapeamento salvo para ${baseUrl}. Salve um mapeamento na subaba "Campos" para exportar.`;
+    else message = `Baixa um ZIP com os ${group.profiles.length} mapeamento(s) de ${baseUrl}, um arquivo JSON por página.`;
+    exportButton.disabled = !group;
+    exportButton.title = message;
+    if (exportHint) exportHint.textContent = message;
+  }
+
   function render() {
+    updateExportButton();
     if (!list) return;
     if (!groups.length) {
       list.innerHTML = "";
@@ -266,6 +294,8 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
         const section = current.closest(".selector-editor-group");
         current.remove();
         if (section && !section.querySelector(".selector-editor-profile")) section.remove();
+        // Sem redesenhar, o botão de exportar precisa refletir a nova contagem do site.
+        updateExportButton();
         setStatus(`Mapeamento "${name}" excluído.`);
         if (neighbour) neighbour.querySelector(".selector-editor-toggle").focus();
         else list.focus();
@@ -342,6 +372,43 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
       if (onProfilesSaved) onProfilesSaved({ baseUrl, profiles, profileId });
     });
   }
+
+  // Exporta o que está salvo no storage (relido agora, para incluir o que o mapeamento
+  // automático gravou com a subaba aberta). Edições ainda não salvas do mapeamento aberto
+  // não entram: o status avisa, e elas continuam na tela.
+  function exportAll() {
+    const baseUrl = state.activeBaseUrl;
+    if (!baseUrl || !downloadFile) return;
+    const openArticle = list && list.querySelector(".selector-editor-profile.is-open");
+    const openSaved = openArticle && openArticle.dataset.baseUrl === baseUrl && isDirty(openArticle)
+      ? findProfile(openArticle.dataset.baseUrl, openArticle.dataset.profileId)
+      : null;
+    readAllProfiles((loaded) => {
+      if (chrome.runtime && chrome.runtime.lastError) {
+        setStatus("Não foi possível ler os mapeamentos salvos. Tente novamente.");
+        return;
+      }
+      const group = loaded.find((item) => item.baseUrl === baseUrl);
+      if (!group) {
+        setStatus(`Nenhum mapeamento salvo para ${baseUrl}.`);
+        return;
+      }
+      try {
+        const exportedAt = new Date();
+        const exported = buildSelectorExport({ baseUrl, profiles: group.profiles, exportedAt, extensionVersion: extensionVersion() });
+        downloadFile(createZip(exported.files, exportedAt), exported.fileName, "application/zip");
+        const pending = openSaved
+          ? ` O mapeamento "${openSaved.name || "Sem nome"}" tem alterações não salvas, que não entraram no ZIP: clique em Salvar alterações e exporte de novo.`
+          : "";
+        setStatus(`${exported.pageCount} página(s) de ${baseUrl} exportada(s) em ${exported.fileName}.${pending}`);
+      } catch (error) {
+        console.error("Não foi possível exportar os seletores.", error);
+        setStatus("Não foi possível exportar os seletores. Tente novamente.");
+      }
+    });
+  }
+
+  if (exportButton) exportButton.addEventListener("click", exportAll);
 
   function addFormParts(article) {
     return {
