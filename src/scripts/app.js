@@ -16,6 +16,9 @@ import { initActionMenu, initFillOptionsPanel } from "./ui/action-menu.js";
 import { initShortcutsModal } from "./ui/shortcuts-modal.js";
 import { initEndpointMappingPanel } from "./ui/endpoint-mapping-panel.js";
 import { downloadFile } from "./ui/download.js";
+import { createAppearanceController } from "./ui/appearance-controller.js";
+import { initAppearanceMenu } from "./ui/appearance-menu.js";
+import { initCustomThemeEditor } from "./ui/custom-theme-editor.js";
 
 import { state } from "./state/app-store.js";
 
@@ -207,7 +210,6 @@ const navigationControls = initNavigationControls({
   onEndpointsOpen: () => endpointMappingPanel.refresh(),
   getShortcuts: shortcutsModal.getShortcuts,
   refs: {
-    themeToggle: document.querySelector("#theme-toggle"),
     openSidepanelButton: document.querySelector("#open-sidepanel-button"),
     maximizeButton: document.querySelector("#maximize-button"),
     generatorTab: document.querySelector("#generator-tab"),
@@ -299,6 +301,36 @@ initFillOptionsPanel({
   panel: document.querySelector("#fill-options-panel"),
   returnFocusTo: document.querySelector("#more-actions-button")
 });
+
+// Aparência: menu do cabeçalho e editor do tema personalizado. O theme-boot.js já pintou
+// com a cópia local; aqui a escolha é lida de chrome.storage.local e sincronizada.
+const appearanceController = createAppearanceController();
+const customThemeEditor = initCustomThemeEditor({
+  controller: appearanceController,
+  refs: {
+    modal: document.querySelector("#custom-theme-modal"),
+    baseSelect: document.querySelector("#custom-theme-base"),
+    preview: document.querySelector("#custom-theme-preview"),
+    alertBox: document.querySelector("#custom-theme-alert"),
+    alertText: document.querySelector("#custom-theme-alert-text"),
+    fixButton: document.querySelector("#custom-theme-fix"),
+    saveButton: document.querySelector("#custom-theme-save"),
+    resetButton: document.querySelector("#custom-theme-reset"),
+    closeButton: document.querySelector("#close-custom-theme-button"),
+    returnFocusTo: document.querySelector("#appearance-button")
+  }
+});
+initAppearanceMenu({
+  controller: appearanceController,
+  onEditCustom: customThemeEditor.open,
+  refs: {
+    button: document.querySelector("#appearance-button"),
+    menu: document.querySelector("#appearance-menu"),
+    themeOptions: document.querySelector("#appearance-theme-options"),
+    editButton: document.querySelector("#edit-custom-theme-button")
+  }
+});
+appearanceController.load();
 
 vehicleCatalogPanel.load();
 shortcutsModal.load();

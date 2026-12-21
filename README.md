@@ -25,6 +25,17 @@ A extensão solicita `activeTab`, `scripting`, `storage` e `sidePanel`. Essas pe
 - **Painel lateral:** use **↗ Lateral** para abrir a extensão ao lado da página. O painel permanece disponível enquanto você navega entre abas.
 - **Aba dedicada:** use o botão de expandir no cabeçalho para abrir a interface completa em uma nova aba. Nesse modo ficam disponíveis tanto **Gerar dados** quanto **Mapear campos**.
 
+## Aparência e temas
+
+O botão **Aparência** (meio círculo, no cabeçalho) abre um menu com:
+
+- **Tema**: Seguir o sistema (padrão para quem instala), Claro, Escuro, Alto contraste claro, Alto contraste escuro, Sinais (para daltonismo), Carbono, Formulário contínuo e Personalizado. Cada tema tem uma amostra de quatro cores (fundo, texto, ação e marca-texto). Quem já tinha escolhido Claro ou Escuro no antigo botão de sol e lua continua com a escolha.
+- **Seguir o sistema** acompanha o modo claro/escuro do sistema e, quando o sistema pede mais contraste, usa o alto contraste correspondente. O Alto Contraste do Windows (cores forçadas) sempre vence.
+- **Tamanho do texto** (Normal, Grande, Maior), **Mais espaço entre linhas e botões** e **Animações** (seguir o sistema ou reduzir).
+- **Editar tema personalizado**: escolha fundo, texto, ação e marca-texto; o resto é calculado e ajustado para continuar legível. Abaixo de 4,5:1 o editor avisa e oferece **Ajustar**; abaixo de 3:1 **Salvar tema** fica bloqueado. **Restaurar padrão** volta às cores do tema de base. O editor fica no tema de base e só a prévia muda.
+
+Em todos os temas as etiquetas de estado têm ícone e texto (Preenchido, Marcado na página, Seletor frágil). Em Sinais e nos de alto contraste os cartões também mudam de forma: faixa listrada no campo marcado, borda tracejada no seletor frágil e borda dupla no preenchido. A escolha fica em `chrome.storage.local` e vale no popup, no painel lateral, na aba, na página de privacidade e na página testada: a marcação vira um contorno amarelo com anel escuro (4 px no alto contraste) e o botão flutuante usa a cor de ação do tema.
+
 ## Gerar dados
 
 1. Abra a aba **Gerar dados** (não necessário no popup compacto).
@@ -156,7 +167,7 @@ Seletores inválidos são sinalizados no próprio campo. O gerador prioriza `id`
 
 ## Armazenamento e privacidade
 
-Perfis, valores fixos, valores usados, catálogo de veículos e preferência de UF são salvos apenas no armazenamento local do navegador. O mapeamento de endpoints fica só em memória (`chrome.storage.session`), com credenciais já mascaradas, e é apagado ao exportar, descartar ou fechar o navegador. A extensão não possui backend nem envia os dados para a internet. Consulte `PRIVACY_POLICY.md` ou o link **Privacidade** no rodapé para detalhes.
+Perfis, valores fixos, valores usados, catálogo de veículos, preferência de UF e aparência são salvos apenas no armazenamento local do navegador. O mapeamento de endpoints fica só em memória (`chrome.storage.session`), com credenciais já mascaradas, e é apagado ao exportar, descartar ou fechar o navegador. A extensão não possui backend nem envia os dados para a internet. Consulte `PRIVACY_POLICY.md` ou o link **Privacidade** no rodapé para detalhes.
 
 ## Segurança
 
@@ -239,6 +250,7 @@ FakeData/
 │   │   ├── generators/          # implementação por domínio
 │   │   ├── messages.js
 │   │   ├── privacy.js
+│   │   ├── theme-boot.js       # aplica a aparência antes da pintura
 │   │   ├── selector-engine.js
 │   │   ├── data/
 │   │   │   ├── estados.js
@@ -247,6 +259,10 @@ FakeData/
 │   │   ├── domain/
 │   │   │   ├── endpoint-capture.js  # mascaramento, filtro, agrupamento e cURL
 │   │   │   ├── endpoint-export.js   # Postman v2.1, Bruno (.bru) e ZIP
+│   │   │   ├── appearance.js    # aparência salva, migração e Seguir o sistema
+│   │   │   ├── contrast.js      # contraste WCAG
+│   │   │   ├── custom-theme.js  # tema personalizado
+│   │   │   ├── themes.js        # os sete temas e os pares conferidos
 │   │   │   ├── field-merge.js
 │   │   │   ├── field-value.js
 │   │   │   ├── html-utils.js
@@ -256,12 +272,16 @@ FakeData/
 │   │   │   └── batch-export.js
 │   │   ├── services/
 │   │   │   ├── endpoint-mapping-service.js
+│   │   │   ├── appearance-repository.js
 │   │   │   ├── profiles-repository.js
 │   │   │   └── tabs-service.js
 │   │   ├── state/
 │   │   │   └── app-store.js
 │   │   └── ui/
 │   │       ├── endpoint-mapping-panel.js
+│   │       ├── appearance-controller.js
+│   │       ├── appearance-menu.js
+│   │       ├── custom-theme-editor.js
 │   │       ├── generator-panel.js
 │   │       ├── navigation-controls.js
 │   │       ├── page-fields-panel.js
@@ -269,6 +289,7 @@ FakeData/
 │   │       ├── selector-playground.js
 │   │       └── vehicle-catalog-panel.js
 │   └── styles/
+│       ├── themes.css           # única folha com cores fixas
 │       ├── popup.css
 │       └── privacy.css
 └── tests/

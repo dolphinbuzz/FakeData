@@ -210,7 +210,7 @@ describe("content script", () => {
       .toEqual({ filled: true });
     expect(document.querySelector("#cpf").value).toBe("12345678909");
     expect(await sendContentMessage({ action: ACTIONS.MARK_FIELD, selector: "(//input)[1]" })).toEqual({ marked: true });
-    expect(document.querySelector("#email").style.outline).toContain("#ef4444");
+    expect(document.querySelector("#email").style.outline).toContain("#f2d531");
     expect(await sendContentMessage({ action: ACTIONS.UNMARK_FIELD, selector: "(//input)[1]" })).toEqual({ unmarked: true });
     const cleared = await sendContentMessage({ action: ACTIONS.CLEAR_PAGE_FIELDS, selectors: ["//input[@name='cpf']"] });
     expect(cleared.failed).toEqual([]);
@@ -222,7 +222,7 @@ describe("content script", () => {
 
   it("marca, desmarca e destaca um campo", async () => {
     expect(await sendContentMessage({ action: ACTIONS.MARK_FIELD, selector: "#email" })).toEqual({ marked: true });
-    expect(document.querySelector("#email").style.outline).toContain("#ef4444");
+    expect(document.querySelector("#email").style.outline).toContain("#f2d531");
     expect(await sendContentMessage({ action: ACTIONS.UNMARK_FIELD, selector: "#email" })).toEqual({ unmarked: true });
     expect(await sendContentMessage({ action: ACTIONS.HIGHLIGHT_FIELD, selector: "#email" })).toEqual({ highlighted: true });
     expect(document.querySelector("#email").scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "center" });
@@ -243,7 +243,7 @@ describe("content script", () => {
     it("usa !important para vencer páginas com outline: none !important", async () => {
       // demo.automationtesting.in tem `.form-control { outline: none !important }`.
       expect(await highlightEmail()).toEqual({ highlighted: true });
-      expect(email().style.getPropertyValue("outline")).toContain("#ef4444");
+      expect(email().style.getPropertyValue("outline")).toContain("#f2d531");
       expect(email().style.getPropertyPriority("outline")).toBe("important");
     });
 
@@ -253,7 +253,7 @@ describe("content script", () => {
       await highlightEmail();
       // 700 ms depois do segundo clique o primeiro tempo já teria acabado: continua destacado.
       vi.advanceTimersByTime(1000);
-      expect(email().style.getPropertyValue("outline")).toContain("#ef4444");
+      expect(email().style.getPropertyValue("outline")).toContain("#f2d531");
       vi.advanceTimersByTime(500);
       expect(email().style.getPropertyValue("outline")).toBe("");
       expect(email().style.getPropertyPriority("outline")).toBe("");
@@ -272,8 +272,8 @@ describe("content script", () => {
       await highlightEmail();
       await sendContentMessage({ action: ACTIONS.MARK_FIELD, selector: "#email" });
       vi.advanceTimersByTime(1500);
-      expect(email().style.getPropertyValue("outline")).toContain("#ef4444");
-      // Ao desmarcar, volta ao estilo de antes de tudo, não ao vermelho do destaque.
+      expect(email().style.getPropertyValue("outline")).toContain("#f2d531");
+      // Ao desmarcar, volta ao estilo de antes de tudo, não ao amarelo do destaque.
       await sendContentMessage({ action: ACTIONS.UNMARK_FIELD, selector: "#email" });
       expect(email().style.getPropertyValue("outline")).toBe("");
     });
@@ -612,7 +612,7 @@ describe("content script", () => {
     `);
 
     expect((await sendContentMessage({ action: ACTIONS.MARK_FIELD, selector: "#sel2-a" })).marked).toBe(true);
-    expect(document.querySelector("#select2-sel2-a-container").style.outline).toContain("#ef4444");
+    expect(document.querySelector("#select2-sel2-a-container").style.outline).toContain("#f2d531");
     expect((await sendContentMessage({ action: ACTIONS.MARK_FIELD, selector: "#sel2-b" })).marked).toBe(true);
     expect((await sendContentMessage({ action: ACTIONS.UNMARK_FIELD, selector: "#sel2-b" })).unmarked).toBe(true);
   });
@@ -623,7 +623,7 @@ describe("content script", () => {
     `);
 
     expect((await sendContentMessage({ action: ACTIONS.MARK_FIELD, selector: "#oculto" })).marked).toBe(true);
-    expect(document.querySelector("#grupo").style.outline).toContain("#ef4444");
+    expect(document.querySelector("#grupo").style.outline).toContain("#f2d531");
     expect((await sendContentMessage({ action: ACTIONS.UNMARK_FIELD, selector: "#oculto" })).unmarked).toBe(true);
   });
 
@@ -819,7 +819,7 @@ describe("content script", () => {
       fields: [{ key: "email-field", selector: "#email", label: "E-mail" }]
     });
     expect((await sendContentMessage({ action: ACTIONS.MARK_FIELD, selector: "#email" })).marked).toBe(true);
-    expect(document.querySelector("#email").style.outline).toContain("#ef4444");
+    expect(document.querySelector("#email").style.outline).toContain("#f2d531");
 
     expect(await sendContentMessage({ action: ACTIONS.CLEAR_PAGE_FIELDS, selectors: ["#email"] }))
       .toEqual({ cleared: 1, total: 1, failed: [] });

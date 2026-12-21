@@ -114,13 +114,21 @@ chrome.windows.getCurrent((win) => {
 - Seleção automática se apenas 1 perfil na URL
 - Ações (menu ⋯ do mapeamento): Renomear (modal), Exportar, Importar, Excluir (confirmação)
 
-## Temas
+## Temas e aparência (ADR 014)
 - **Identidade "Ficha"** (ADR 009): caneta azul `--accent` (ação principal), marca-texto `--mark` (campo marcado), carimbo `--danger` (excluir, erro, seletor frágil), visto `--success` (preenchido)
 - **Fontes**: Atkinson Hyperlegible (`--font-ui`) e JetBrains Mono (`--font-code`, só em código), em `src/fonts/` com licença OFL
-- **Light/Dark**: botão com ícone SVG de sol/lua no header
-- Persistência: `localStorage.fakedata-theme`
-- CSS Custom Properties: `--fg`, `--bg`, `--accent`, `--border`, `--muted`
-- Aplicado no `documentElement.dataset.theme`
+- **Sete temas** (`domain/themes.js` e `src/styles/themes.css`, que um teste mantém iguais): Claro e Escuro (refinados, sem as 7 falhas de contraste da versão anterior), Alto contraste claro e escuro (AAA: texto ≥ 7:1, bordas de 2 px, foco de 3 px), Sinais (daltonismo, paleta Okabe-Ito, sem par vermelho/verde), Carbono (escuro) e Formulário contínuo (claro, cartões zebrados e furos na margem)
+- **20 tokens** por tema; novos: `--mark-edge` (borda do campo marcado, 3:1 com o cartão) e `--control-border` (contorno de campos, selects e botões, 3:1). `--loading-bg`, `--empty-bg` e `--empty-text` viraram aliases. Fora de `themes.css` não há cor fixa (`tests/themes.test.js`)
+- **Contraste conferido**: 15 pares (`CONTRAST_CHECKS`) medidos pela luminância relativa da WCAG para cada tema; o teste falha se algum cair abaixo do mínimo
+- **Menu Aparência** (`ui/appearance-menu.js`, botão `#appearance-button`): `role="menu"` com `menuitemradio` (temas, tamanho do texto, animações), `menuitemcheckbox` (espaçamento) e `menuitem` (Editar tema personalizado). Setas, Home, End; Esc fecha e devolve o foco ao botão; as opções não fecham o menu
+- **Seguir o sistema** (padrão): `prefers-color-scheme` escolhe Claro/Escuro e `prefers-contrast: more` o alto contraste correspondente, ao vivo. Com tema escolhido, o item avisa "Seu sistema pede mais contraste". `forced-colors: active` sempre vence (etiquetas ganham borda)
+- **Texto e espaçamento**: `data-text-size` (`--font-scale` 1 / 1,15 / 1,3) e `data-spacing="comfortable"` (alvos de 40 px, mais espaço). Com texto maior, barras e ações quebram linha (sem estouro a 300 px)
+- **Animações**: `prefers-reduced-motion` ou `data-motion="reduce"` zeram transições e animações
+- **Personalizado** (`domain/custom-theme.js`, `ui/custom-theme-editor.js`): quatro cores; os outros tokens são calculados e empurrados até o mínimo (a ação é ajustada para 3:1 com o fundo). Aviso abaixo de 4,5:1 com "Ajustar", "Salvar tema" bloqueado abaixo de 3:1, "Restaurar padrão". O diálogo recebe `data-theme` do tema de base; só a prévia (`data-theme="custom"` com as cores por `style.setProperty`) muda
+- **Estados com forma**: ícones nas etiquetas em todos os temas; em Sinais e alto contraste, faixa listrada no marcado (`.is-marked`), borda tracejada no frágil (`.is-fragile`) e borda dupla no preenchido (`.is-filled`)
+- **Persistência**: `chrome.storage.local.appearance` = `{ theme, custom, textSize, spacing, motion }` (`services/appearance-repository.js`, callbacks + `runtime.lastError`), sincronizado entre visões por `storage.onChanged`. Migração: `localStorage.fakedata-theme` (light/dark) vira `appearance.theme` e é apagado
+- **Primeira pintura**: `src/scripts/theme-boot.js` (script clássico no `<head>`, como o `view-mode.js`) lê a cópia `localStorage.fakedata-appearance` e marca `<html data-theme data-text-size data-spacing data-motion>`; vale no popup, painel, aba e privacidade
+- **Página testada**: o content script importa `domain/appearance.js` (em `web_accessible_resources`), lê `appearance` e escuta `storage.onChanged` e `matchMedia`, sem action nova. Marcação e Localizar: contorno `--mark` com anel `--on-mark` (box-shadow), ambos `!important`, 4 px no alto contraste; botão flutuante em `--accent`/`--on-accent`; campos já marcados mudam junto
 
 ## Acessibilidade
 - ARIA labels em todos botões/icon-only
@@ -178,7 +186,7 @@ Atributo para os testes automatizados da própria extensão (Playwright, Cypress
 
 - **Nome**: exatamente `qa-selector` (não `data-qa`). Só os testes leem o atributo: nenhum CSS e nenhuma lógica da aplicação busca elementos por ele (`tests/qa-selector-static.test.js` confere). Mudar o comportamento ou o visual nunca depende dele.
 - **Formato**: kebab-case em inglês, com ao menos três partes, `<area>-<elemento>-<ação/nome>`; regex `^[a-z0-9]+(-[a-z0-9]+){2,}$` (`QA_SELECTOR_PATTERN` em `src/scripts/domain/qa-selector.js`).
-  - Áreas: `header`, `app` (abas principais), `mapping` (página, mapeamento salvo, subabas), `fields` (subaba Campos), `playground` (Testar seletor), `selector-editor` (Editar seletores), `endpoints` (Mapeamento de endpoints), `generator`, `result`, `history`, `name-modal` (modal de nome, também usado para renomear marca), `vehicle-catalog`, `shortcuts-modal`, `footer`, `privacy`.
+  - Áreas: `header`, `app` (abas principais), `mapping` (página, mapeamento salvo, subabas), `fields` (subaba Campos), `playground` (Testar seletor), `selector-editor` (Editar seletores), `endpoints` (Mapeamento de endpoints), `generator`, `result`, `history`, `name-modal` (modal de nome, também usado para renomear marca), `vehicle-catalog`, `shortcuts-modal`, `appearance` (menu Aparência), `custom-theme-modal` (editor do tema personalizado), `footer`, `privacy`.
   - Elementos: `button`, `input`, `select`, `checkbox`, `link`, `tab`, `panel`, `menu`, `menuitem`, `summary`, `list`, `item`, `option`, `text` (status, mensagens, contagens), `chip`, `form`, `overlay`/`backdrop`/`dialog` (modais).
   - Exemplos: `generator-button-generate`, `fields-button-fill-all`, `app-tab-mapping`, `mapping-tab-selector-editor`, `result-list-fields`, `shortcuts-modal-dialog`.
 - **O que recebe**: todo `input`, `select`, `textarea`, `button`, `a[href]`, `summary` e `[role=button|tab|menuitem|switch|checkbox|radio|option|combobox]`, mais os contêineres úteis para asserção (`tablist`, `tabpanel`, `menu`, `dialog`, `listbox`, `status`, `alert`, `aria-live`, fundos dos modais, listas e mensagens de status). `<option>` nativo fica de fora: escolha pelo valor do `select` (exceção: as entradas do histórico, abaixo). Os botões flutuantes que o content script injeta na página testada **não** recebem o atributo: eles moram no DOM do site testado, onde um `qa-selector` poderia colidir com o do próprio site; já têm classes próprias (`.fakedata-page-fill`).
@@ -212,7 +220,8 @@ Atributo para os testes automatizados da própria extensão (Playwright, Cypress
 - `src/scripts/domain/result-search.js` - Normalização e correspondência da busca do resultado
 - `src/scripts/ui/selector-editor.js` - Subaba Editar seletores (edição de mapeamentos salvos)
 - `src/scripts/ui/profile-controls.js` - Perfis e modal de mapeamento
-- `src/scripts/ui/navigation-controls.js` - Tema, navegação, atalhos e modos popup/aba/painel
+- `src/scripts/ui/navigation-controls.js` - Navegação, atalhos e modos popup/aba/painel
+- `src/scripts/ui/appearance-menu.js`, `appearance-controller.js`, `custom-theme-editor.js` - Menu Aparência, aplicação do tema e editor do personalizado
 - `src/scripts/ui/shortcuts-modal.js` - Modal de atalhos de teclado editáveis
 - `src/scripts/domain/keyboard-shortcuts.js` - Regras dos atalhos (formatar, validar, mesclar com os padrões)
 - `src/scripts/ui/page-fields-panel.js` - Lista, scan, preenchimento e ações dos campos

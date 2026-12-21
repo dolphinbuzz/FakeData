@@ -100,7 +100,8 @@ Só em memória: o navegador apaga ao fechar. Nada do mapeamento vai para `chrom
 
 | Chave | Tipo | Default | Descrição |
 |-------|------|---------|-----------|
-| `fakedata-theme` | `"light"\|"dark"` | `"dark"` | Tema visual |
+| `fakedata-appearance` | objeto (JSON) | ausente | Cópia da aparência só para a primeira pintura (`theme-boot.js`); a fonte é `chrome.storage.local.appearance` = `{ theme, custom, textSize, spacing, motion }` (padrão: `theme: "system"`, ADR 014) |
+| `fakedata-theme` | `"light"\|"dark"` | ausente | Escolha do antigo botão sol/lua; migrada para `appearance.theme` e apagada |
 | `fakedata-uf` | string | `"ALL"` | UF selecionada |
 | `fakedata-floating-controls` | `"true"\|"false"` | `"true"` | Sync com storage |
 

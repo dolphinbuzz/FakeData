@@ -35,24 +35,34 @@
   // Cada "Preencher todos" recebe um número; "Limpar" troca o número e o
   // preenchimento em andamento para no próximo campo em vez de repreencher a página.
   let fillAllRun = 0;
+  // Cores do tema escolhido no menu Aparência da extensão ("appearance" em chrome.storage.local,
+  // resolvido por domain/appearance.js). Até ler o storage valem as do tema Claro.
+  const FALLBACK_TOKENS = Object.freeze({
+    accent: "#2450e0", "on-accent": "#ffffff", mark: "#f2d531", "on-mark": "#1b1a10",
+    surface: "#ffffff", text: "#1a1d22", "control-border": "#8a93a1"
+  });
+  let pageTokens = FALLBACK_TOKENS;
+  let pageHighContrast = false;
   const controlStyle = document.createElement("style");
   controlStyle.id = "fakedata-page-control-style";
-  controlStyle.textContent = `
+  // Botão flutuante na cor de ação do tema; a borda clara/escura o separa de qualquer fundo.
+  const controlCss = () => `
     .fakedata-page-fill {
       position: absolute;
       z-index: 2147483647;
       width: 28px;
       height: 28px;
       padding: 0;
-      border: 1px solid #2563eb;
+      border: ${pageHighContrast ? 2 : 1}px solid ${pageTokens["on-accent"]};
       border-radius: 6px;
-      background: #ffffff;
-      color: #1d4ed8;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, .25);
+      background: ${pageTokens.accent};
+      color: ${pageTokens["on-accent"]};
+      box-shadow: 0 0 0 1px ${pageTokens.accent}, 0 2px 8px rgba(15, 23, 42, .25);
       cursor: pointer;
       font: 16px/26px sans-serif;
     }
-    .fakedata-page-fill:hover { background: #dbeafe; }
+    .fakedata-page-fill:hover { filter: brightness(.9); }
+    .fakedata-page-fill:focus-visible { outline: 3px solid ${pageTokens.mark}; outline-offset: 2px; }
     .fakedata-page-fill:disabled { opacity: .6; cursor: wait; }
     .fakedata-page-fill svg {
       width: 17px;
@@ -64,6 +74,7 @@
       stroke-width: 1.7;
     }
   `;
+  controlStyle.textContent = controlCss();
   document.documentElement.appendChild(controlStyle);
   modulesReady.then(([engine, messages]) => {
     selectorEngine = engine;
@@ -390,26 +401,26 @@
   // primeiro clique, para que cliques seguidos só reiniciem o tempo.
   const activeHighlights = new Map();
   const HIGHLIGHT_DURATION_MS = 1400;
-  const MARK_OUTLINE = "3px solid #ef4444";
+  // Marca-texto da Ficha: contorno amarelo por fora e anel escuro por dentro, visível em
+  // fundo claro ou escuro. Nos temas de alto contraste o contorno passa de 3 para 4 px.
+  const STYLE_PROPERTIES = ["outline", "outline-offset", "box-shadow"];
 
   function readOutline(target) {
-    return {
-      outline: target.style.getPropertyValue("outline"),
-      outlinePriority: target.style.getPropertyPriority("outline"),
-      offset: target.style.getPropertyValue("outline-offset"),
-      offsetPriority: target.style.getPropertyPriority("outline-offset")
-    };
+    return Object.fromEntries(STYLE_PROPERTIES.map((property) => [property, {
+      value: target.style.getPropertyValue(property),
+      priority: target.style.getPropertyPriority(property)
+    }]));
   }
 
   function writeOutline(target, saved) {
-    target.style.setProperty("outline", saved.outline, saved.outlinePriority);
-    target.style.setProperty("outline-offset", saved.offset, saved.offsetPriority);
+    STYLE_PROPERTIES.forEach((property) => target.style.setProperty(property, saved[property].value, saved[property].priority));
   }
 
   // `!important` vence páginas que zeram o contorno (ex.: `.form-control { outline: none !important }`).
-  function applyRedOutline(target) {
-    target.style.setProperty("outline", MARK_OUTLINE, "important");
+  function applyMarkOutline(target) {
+    target.style.setProperty("outline", `${pageHighContrast ? 4 : 3}px solid ${pageTokens.mark}`, "important");
     target.style.setProperty("outline-offset", "2px", "important");
+    target.style.setProperty("box-shadow", `0 0 0 2px ${pageTokens["on-mark"]}`, "important");
   }
 
   function isMarkedTarget(target) {
@@ -429,11 +440,11 @@
       state = { saved: readOutline(target) };
       activeHighlights.set(target, state);
     }
-    applyRedOutline(target);
+    applyMarkOutline(target);
     state.timer = setTimeout(() => {
       activeHighlights.delete(target);
       // Se o campo foi marcado durante o destaque, a marcação continua.
-      if (isMarkedTarget(target)) applyRedOutline(target);
+      if (isMarkedTarget(target)) applyMarkOutline(target);
       else writeOutline(target, state.saved);
     }, HIGHLIGHT_DURATION_MS);
     return true;
@@ -454,16 +465,10 @@
       markedFields.set(key, existing);
       return true;
     }
-    // Durante um destaque do Localizar, o estilo "de antes" é o guardado por ele, não o vermelho.
+    // Durante um destaque do Localizar, o estilo "de antes" é o guardado por ele, não o do destaque.
     const original = activeHighlights.get(target)?.saved || readOutline(target);
-    applyRedOutline(target);
-    markedFields.set(key, {
-      target,
-      previousOutline: original.outline,
-      previousOffset: original.offset,
-      previousOutlinePriority: original.outlinePriority,
-      previousOffsetPriority: original.offsetPriority
-    });
+    applyMarkOutline(target);
+    markedFields.set(key, { target, saved: original });
     return true;
   }
 
@@ -496,10 +501,7 @@
     if (marked) {
       markedFields.delete(selector);
       const stillMarked = Array.from(markedFields.values()).some((item) => item.target === marked.target);
-      if (!stillMarked) {
-        marked.target.style.setProperty("outline", marked.previousOutline, marked.previousOutlinePriority);
-        marked.target.style.setProperty("outline-offset", marked.previousOffset, marked.previousOffsetPriority);
-      }
+      if (!stillMarked) writeOutline(marked.target, marked.saved);
       return true;
     }
     const element = find(selector);
@@ -507,16 +509,15 @@
     if (target) {
       target.style.removeProperty("outline");
       target.style.removeProperty("outline-offset");
+      // O anel da marcação é sempre "important"; sombra da própria página fica.
+      if (target.style.getPropertyPriority("box-shadow") === "important") target.style.removeProperty("box-shadow");
     }
     return true;
   }
 
   function clearMarks() {
     const uniqueMarks = new Set(markedFields.values());
-    uniqueMarks.forEach((marked) => {
-      marked.target.style.setProperty("outline", marked.previousOutline, marked.previousOutlinePriority);
-      marked.target.style.setProperty("outline-offset", marked.previousOffset, marked.previousOffsetPriority);
-    });
+    uniqueMarks.forEach((marked) => writeOutline(marked.target, marked.saved));
     markedFields.clear();
   }
 
@@ -540,6 +541,7 @@
     if (disposed) return;
     disposed = true;
     disposePageShortcuts();
+    disposePageAppearance();
     disposeNavigationObserver();
     clearMarks();
     removePageControls();
@@ -622,8 +624,9 @@
         "max-width": "320px",
         padding: "10px 14px",
         "border-radius": "8px",
-        background: "#1e293b",
-        color: "#ffffff",
+        background: pageTokens.surface,
+        color: pageTokens.text,
+        border: `1px solid ${pageTokens["control-border"]}`,
         "box-shadow": "0 4px 14px rgba(15, 23, 42, .35)",
         font: "14px/1.4 sans-serif",
         "pointer-events": "none"
@@ -690,6 +693,84 @@
       }
       window.addEventListener("keydown", onPageKeydown, true);
     })
+    .catch(() => undefined);
+
+  // Aparência: lê "appearance" do storage, resolve o tema (inclusive Seguir o sistema, pelas
+  // preferências desta janela) e acompanha as mudanças por storage.onChanged e matchMedia.
+  // Sem action nova em messages.js. Carregado à parte: se falhar, ficam as cores do Claro.
+  const APPEARANCE_STORAGE_KEY = "appearance";
+  let appearanceModule = null;
+  let storedAppearance = null;
+  const systemMediaLists = [];
+
+  function applyPageAppearance() {
+    if (!appearanceModule || disposed) return;
+    const resolved = appearanceModule.resolvePageTokens(storedAppearance, appearanceModule.readSystemPreferences(window));
+    pageTokens = resolved.tokens;
+    pageHighContrast = resolved.highContrast;
+    controlStyle.textContent = controlCss();
+    // Campos já marcados e destaques em andamento passam para as cores novas.
+    new Set(Array.from(markedFields.values()).map((marked) => marked.target)).forEach(applyMarkOutline);
+    activeHighlights.forEach((_state, target) => applyMarkOutline(target));
+  }
+
+  function loadPageAppearance(done) {
+    const storage = chrome.storage && chrome.storage.local;
+    if (!storage || typeof storage.get !== "function") {
+      applyPageAppearance();
+      done();
+      return;
+    }
+    try {
+      storage.get({ [APPEARANCE_STORAGE_KEY]: null }, (result) => {
+        const error = chrome.runtime.lastError;
+        storedAppearance = error || !result ? null : result[APPEARANCE_STORAGE_KEY];
+        applyPageAppearance();
+        done();
+      });
+    } catch (_error) {
+      // Contexto invalidado: ficam as cores atuais.
+      done();
+    }
+  }
+
+  function onAppearanceChanged(changes, areaName) {
+    if (disposed || areaName !== "local" || !changes || !changes[APPEARANCE_STORAGE_KEY]) return;
+    storedAppearance = changes[APPEARANCE_STORAGE_KEY].newValue;
+    applyPageAppearance();
+  }
+
+  function disposePageAppearance() {
+    systemMediaLists.forEach((list) => list.removeEventListener("change", applyPageAppearance));
+    systemMediaLists.length = 0;
+    try {
+      chrome.storage?.onChanged?.removeListener?.(onAppearanceChanged);
+    } catch (_error) {
+      // O runtime anterior pode já ter sido invalidado.
+    }
+  }
+
+  installationProbe.appearanceReady = import(chrome.runtime.getURL("src/scripts/domain/appearance.js"))
+    .then((module) => new Promise((done) => {
+      if (disposed) {
+        done();
+        return;
+      }
+      appearanceModule = module;
+      loadPageAppearance(done);
+      if (chrome.storage?.onChanged && typeof chrome.storage.onChanged.addListener === "function") {
+        chrome.storage.onChanged.addListener(onAppearanceChanged);
+      }
+      if (typeof window.matchMedia === "function") {
+        module.SYSTEM_QUERIES.forEach((query) => {
+          const list = window.matchMedia(query);
+          if (list && typeof list.addEventListener === "function") {
+            list.addEventListener("change", applyPageAppearance);
+            systemMediaLists.push(list);
+          }
+        });
+      }
+    }))
     .catch(() => undefined);
 
   function updatePageControls(fields) {

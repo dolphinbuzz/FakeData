@@ -51,7 +51,7 @@ describe("qa-selector - privacy.html", () => {
     expect(findMissingQaSelectors(doc)).toEqual([]);
     expect(findDuplicates(qaValues(doc))).toEqual([]);
     expect(findInvalidQaValues(doc)).toEqual([]);
-    expect(qaValues(doc)).toEqual(["privacy-button-theme", "privacy-link-brasilapi", "privacy-link-repository"]);
+    expect(qaValues(doc)).toEqual(["privacy-link-brasilapi", "privacy-link-repository"]);
   });
 });
 

@@ -1,9 +1,11 @@
 // Menu de ações aberto por um botão (⋯): abre e fecha pelo botão, fecha com Escape,
-// com clique fora ou depois de escolher um item, e navega pelos itens com as setas.
+// com clique fora ou depois de escolher um item, e navega pelos itens com as setas, Home e End.
+// Itens de opção (menuitemradio/menuitemcheckbox, como no menu Aparência) não fecham o menu:
+// a pessoa vê a mudança na hora e pode ajustar outra opção.
 export function initActionMenu(button, menu) {
   if (!button || !menu) return { open() {}, close() {} };
 
-  const visibleItems = () => [...menu.querySelectorAll('[role="menuitem"]')]
+  const visibleItems = () => [...menu.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]')]
     .filter((item) => !item.hidden && !item.disabled);
 
   function onDocumentClick(event) {
@@ -48,6 +50,9 @@ export function initActionMenu(button, menu) {
       if (!items.length) return;
       const step = event.key === "ArrowDown" ? 1 : -1;
       items[(index + step + items.length) % items.length].focus();
+    } else if (event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      if (items.length) items[event.key === "Home" ? 0 : items.length - 1].focus();
     } else if (event.key === "Tab") {
       close();
     }

@@ -50,15 +50,16 @@ export function createChromeMock(overrides = {}) {
   } = overrides;
 
   const sentMessages = [];
+  // Ouvintes de chrome.storage.onChanged; o teste dispara mudanças com emitStorageChange.
+  const storageListeners = new Set();
   let appMessageListener = null;
   // chrome.storage.session (mapeamento de endpoints) e ouvintes de storage.onChanged.
   const sessionData = {};
-  const storageChangeListeners = [];
   const registeredScripts = [];
   let sessionAccessLevel = "TRUSTED_CONTEXTS";
 
   function notifyStorageChange(changes, areaName) {
-    storageChangeListeners.forEach((listener) => listener(changes, areaName));
+    storageListeners.forEach((listener) => listener(changes, areaName));
   }
 
   const storageData = {
@@ -163,7 +164,8 @@ export function createChromeMock(overrides = {}) {
         }),
       },
       onChanged: {
-        addListener: vi.fn((listener) => storageChangeListeners.push(listener)),
+        addListener: vi.fn((listener) => { storageListeners.add(listener); }),
+        removeListener: vi.fn((listener) => { storageListeners.delete(listener); }),
       },
     },
     sidePanel: {
@@ -215,6 +217,15 @@ export function createChromeMock(overrides = {}) {
     getRegisteredScripts: () => clone(registeredScripts),
     notifyStorageChange,
     setStorageData: (data) => { Object.assign(storageData, data); },
+    // Simula uma gravação feita em outra visão da extensão (popup, painel lateral ou aba).
+    emitStorageChange: (items, areaName = "local") => {
+      const changes = {};
+      Object.entries(items).forEach(([key, newValue]) => {
+        changes[key] = { oldValue: clone(storageData[key] ?? null), newValue: clone(newValue) };
+        storageData[key] = clone(newValue);
+      });
+      storageListeners.forEach((listener) => listener(changes, areaName));
+    },
     simulatePageChange: (changeType, url = activeTab.url) => {
       if (appMessageListener) {
         appMessageListener(
