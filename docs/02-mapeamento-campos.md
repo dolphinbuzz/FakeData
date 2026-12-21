@@ -10,7 +10,7 @@ Sistema de descoberta, inferência e mapeamento de campos de formulário em pág
 - **Revisar campos**: Tipo inferido, seletor CSS, label, status
 - **Ações por campo** (todas com texto): Marcar, Localizar, Capturar, Preencher; etiquetas de estado *Marcado na página* e *Seletor frágil*
 - **Barra fixa no rodapé**: Limpar (limpa também a página), Salvar, Preencher todos
-- **Menu ⋯ (Mais ações)**: Marcar todos, Remapear todos, Desfazer preenchimento, Copiar JSON dos seletores, Opções de preenchimento…, Atalhos de teclado, Mapear automaticamente (ver abaixo)
+- **Menu ⋯ (Mais ações)**: Marcar todos, Remapear todos, Desfazer preenchimento, Copiar JSON dos seletores, Opções de preenchimento…, Atalhos de teclado. O **Mapear automaticamente** fica na barra, ao lado de Escanear (ver abaixo)
 
 ### Testar seletor (antes "Playground")
 - **Verificar seletor CSS**: Conta matches em tempo real
@@ -84,7 +84,7 @@ Formato: `rota-contexto-tipo` (ex: `cadastro-email-email`)
 
 Com a função ativa, o usuário navega normalmente pelo site e a extensão salva sozinha os elementos de cada tela (campos e botões). Cada estado vira um **mapeamento normal** no grupo do site (`fakedata-field-mappings[baseUrl].pages`), que aparece no select Mapeamento, em Campos e em Editar seletores.
 
-- **Iniciar**: menu ⋯ > Mapear automaticamente, com a página do site aberta. Vale só para a **origem** (protocolo + host + porta) da página monitorada naquele momento.
+- **Iniciar**: botão **Automático** (Mapear automaticamente) na barra de Campos, ao lado de Escanear, com a página do site aberta. Vale só para a **origem** (protocolo + host + porta) da página monitorada naquele momento.
 - **Indicador**: na extensão, uma barra abaixo da barra de ferramentas ("Mapeando *host* automaticamente", com **Pausar/Retomar** e **Finalizar**); na página, uma pílula discreta no canto inferior esquerdo ("FakeData mapeando · estado N · M elementos") com os mesmos botões. Pausar ou finalizar por um lado reflete no outro (via `storage.onChanged`).
 - **Finalizar**: tira o registro do content script e mostra quantos estados e caminhos foram gravados durante a sessão.
 
