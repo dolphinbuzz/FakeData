@@ -711,6 +711,59 @@ h2 {
   white-space: nowrap;
 }
 
+/* Linha do cartão: [abrir/fechar][lixeira] como irmãos; o nome longo encolhe com reticências. */
+.selector-editor-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding-right: 6px;
+}
+
+.selector-editor-head .selector-editor-toggle {
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.selector-editor-head .selector-editor-name {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.selector-editor-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selector-editor-trash {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.selector-editor-trash:hover,
+.selector-editor-trash:focus-visible {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.selector-editor-trash .button-icon {
+  width: 16px;
+  height: 16px;
+}
+
 .selector-editor-fields {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

@@ -23,8 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Gerar dados: campo **Buscar dado** no resultado de Pessoa, Veículo e Empresa. Filtra enquanto você digita os campos cujo nome contém o texto em qualquer posição, sem diferenciar maiúsculas nem acentos ("agencia" encontra Agência). Em Pessoa, abre as seções com resultado e esconde as demais; ao limpar a busca (apagando, no X ou com Esc), as seções voltam como estavam. Sem resultado, mostra "Nenhum dado encontrado para …". O texto continua ao gerar de novo, trocar de tipo ou restaurar do histórico, e o filtro é reaplicado ao novo resultado
 - Endereços reais e coerentes em Gerar dados (Pessoa e Empresa) e em Preencher todos: CEP, rua, bairro, cidade, UF e latitude/longitude saem do mesmo lugar. A extensão sorteia um CEP de uma lista local de 84 CEPs conferidos (todas as cidades da lista de UFs) e, ao clicar em Gerar, consulta a BrasilAPI para ter os dados atualizados; sem rede, com a API fora do ar ou com seed, usa os dados guardados na lista. Lotes consultam no máximo 5 CEPs, com 1 s entre chamadas e pausa de 5 min depois de 429/5xx. Enquanto consulta, o botão Gerar mostra que está carregando, sem travar a tela
 
+- Mapear campos > Editar seletores: **lixeira em cada mapeamento** da lista, para excluir sem abrir o cartão. Pede a mesma confirmação do Excluir mapeamento, citando o nome, e remove o mapeamento da lista, do select Mapeamento e da subaba Campos. Não abre nem fecha cartões e leva o foco ao próximo mapeamento; nomes longos (como os do mapeamento automático) terminam em reticências sem empurrar a lixeira
+
 ### Fixed
 
+- Editar seletores: os cartões recolhidos anunciavam `aria-expanded="null"` quando nenhum estava aberto; agora anunciam `false`
 - Sete pares de contraste abaixo do mínimo da WCAG nos temas Claro e Escuro: borda do campo marcado e etiqueta Preenchido no Claro, etiqueta Seletor frágil, Excluir no menu e texto de ação no Escuro, e o contorno dos campos de texto nos dois
 
 - A política de privacidade dizia que a extensão não usava APIs externas; agora descreve a consulta de CEP e de municípios na BrasilAPI
