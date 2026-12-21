@@ -25,7 +25,7 @@ arquivos, para o bash não quebrar no Windows com `core.autocrlf=true`.
 | `pre-commit/01-lint.sh` | `npm run lint`; bloqueia o commit se o ESLint falhar. |
 | `pre-commit/02-test-changed.sh` | `vitest run --changed` quando há `src/*.js` ou `tests/*.js` no stage. |
 | `pre-push/00-confirm-push.sh` | Só libera com `CONFIRM_PUSH=true` ou resposta `y` no terminal. |
-| `pre-push/005-audit.sh` | `npm audit`; tenta `npm audit fix` (e `--force`) e bloqueia se sobrar vulnerabilidade ou correção sem commit. |
+| `pre-push/005-audit.sh` | `npm audit`; tenta `npm audit fix` (e `--force`) e bloqueia se sobrar vulnerabilidade ou se `package.json`/`package-lock.json` tiverem mudanças fora de commit, mesmo com o audit limpo. |
 | `pre-push/01-full-test.sh` | `npm run test:coverage` (falha se a cobertura ficar abaixo dos limites). |
 | `pre-push/02-version-check.sh` | Falha se a versão do `manifest.json` diferir da do `package.json`. |
 | `post-merge/01-install-deps.sh` | `npm ci` quando o merge alterou o `package.json`. |
