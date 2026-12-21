@@ -184,6 +184,19 @@ npm run test:mutation
 
 Os testes de interface usam o `src/popup.html` real e mocks explícitos das Chrome APIs em `tests/fixtures/`. O CI usa Node.js 22.x, executa `npm ci` e `npm run test:coverage` em cada push e pull request para `main`; em pushes para `main`, também executa o mutation testing. Os relatórios são publicados como artefatos do workflow.
 
+### Automatizar testes da extensão (`qa-selector`)
+
+Botões, campos, abas, menus, modais e listas da interface têm o atributo `qa-selector`, estável e independente de visual e textos. Use-o nos seus testes em vez de classes ou textos:
+
+```js
+await page.click("[qa-selector='generator-button-generate']");
+const cpf = await page.textContent("[qa-selector='result-field-value-cpf']");
+const linhas = page.locator("[qa-selector='fields-item-row']");
+await linhas.first().locator("[qa-selector='fields-item-button-fill']").click();
+```
+
+Formato `<area>-<elemento>-<ação/nome>` em kebab-case. Itens repetidos têm um valor base comum (`fields-item-row`, `result-field-row`) e, quando há chave estável, controles com a chave (`result-field-copy-cpf`, `shortcuts-modal-button-key-scan`). Convenção completa e tabela das listas em `docs/05-interface-usuario.md` (ADR 017).
+
 ## Solução de problemas
 
 ### Nenhum campo foi encontrado

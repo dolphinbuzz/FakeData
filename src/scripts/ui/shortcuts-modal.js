@@ -9,6 +9,7 @@ import {
   shortcutFromEvent,
   validateShortcut
 } from "../domain/keyboard-shortcuts.js";
+import { qaSelector } from "../domain/qa-selector.js";
 
 export const SHORTCUTS_STORAGE_KEY = "fakedata-shortcuts";
 const CAPTURE_TEXT = "Pressione as teclas…";
@@ -53,6 +54,7 @@ export function initShortcutsModal({ refs }) {
     list.replaceChildren(...SHORTCUT_ACTIONS.map(({ id, label }) => {
       const row = document.createElement("li");
       row.className = "shortcut-row";
+      row.setAttribute("qa-selector", "shortcuts-modal-item-row");
       const name = document.createElement("span");
       name.className = "shortcut-action";
       name.textContent = label;
@@ -60,6 +62,7 @@ export function initShortcutsModal({ refs }) {
       button.type = "button";
       button.className = "shortcut-key";
       button.dataset.shortcutId = id;
+      button.setAttribute("qa-selector", qaSelector("shortcuts-modal-button-key", id));
       button.setAttribute("aria-pressed", "false");
       describeKey(button, id);
       button.addEventListener("click", () => {

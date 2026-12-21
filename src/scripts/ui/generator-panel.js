@@ -1,6 +1,7 @@
 import { createGeneratorData, generateMappedValue as generateMappedValuePure, parseAgeRange, pick } from "../generators.js";
 import { DDDS, ESTADOS } from "../data/estados.js";
 import { escapeHtml } from "../domain/html-utils.js";
+import { qaSelectorAttr } from "../domain/qa-selector.js";
 import { parseBatchSize, serializeRecordsAsCsv, serializeRecordsAsJson, serializeRecordsAsSql, serializeRecordsAsXml } from "../domain/batch-export.js";
 import { formatHistoryLabel, getHistoryEntry, pushHistory, removeHistoryEntry } from "../domain/generation-history.js";
 import { normalizeSeed, withSeed } from "../domain/random-source.js";
@@ -154,9 +155,9 @@ export function initGeneratorPanel({ state, refs, copyText }) {
   function renderHistory() {
     if (!generationHistory) return;
     generationHistory.innerHTML = [
-      `<option value="">Histórico${history.length ? ` (${history.length})` : ""}</option>`,
+      `<option value="" qa-selector="history-option-placeholder">Histórico${history.length ? ` (${history.length})` : ""}</option>`,
       ...history.map((entry) =>
-        `<option value="${escapeHtml(entry.id)}">${escapeHtml(formatHistoryLabel(entry))}</option>`)
+        `<option value="${escapeHtml(entry.id)}" qa-selector="history-option-entry">${escapeHtml(formatHistoryLabel(entry))}</option>`)
     ].join("");
   }
 
@@ -210,10 +211,10 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     const value = escapeHtml(state.currentResult[label]);
     const shownLabel = escapeHtml(displayResultLabel(label));
     return `
-      <div class="result-field">
-        <span class="field-label">${shownLabel}</span>
-        <span class="field-value" title="${value}">${value}</span>
-        <button class="copy-field-button" type="button" aria-label="Copiar ${shownLabel}" data-value="${value}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"></path></svg></button>
+      <div class="result-field" qa-selector="result-field-row">
+        <span class="field-label"${qaSelectorAttr("result-field-label", label)}>${shownLabel}</span>
+        <span class="field-value"${qaSelectorAttr("result-field-value", label)} title="${value}">${value}</span>
+        <button class="copy-field-button"${qaSelectorAttr("result-field-copy", label)} type="button" aria-label="Copiar ${shownLabel}" data-value="${value}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"></path></svg></button>
       </div>`;
   }
 
@@ -227,8 +228,8 @@ export function initGeneratorPanel({ state, refs, copyText }) {
       const rows = group.labels.map(resultFieldMarkup).join("");
       if (!group.title) return rows;
       return `
-        <details class="result-group" data-group="${escapeHtml(group.title)}" ${openResultGroups.has(group.title) ? "open" : ""}>
-          <summary><span>${escapeHtml(group.title)}</span><span class="result-group-count">${group.labels.length} ${group.labels.length === 1 ? "campo" : "campos"}</span></summary>
+        <details class="result-group" qa-selector="result-group-section" data-group="${escapeHtml(group.title)}" ${openResultGroups.has(group.title) ? "open" : ""}>
+          <summary${qaSelectorAttr("result-group-summary", group.title)}><span>${escapeHtml(group.title)}</span><span class="result-group-count">${group.labels.length} ${group.labels.length === 1 ? "campo" : "campos"}</span></summary>
           <div class="result-group-fields">${rows}</div>
         </details>`;
     }).join("");

@@ -84,7 +84,7 @@ export function initEndpointMappingPanel({ refs, getSelectedTab, downloadFile, c
     if (!list) return;
     if (!groups.length) {
       list.innerHTML = requests.length
-        ? '<p class="endpoint-empty">Nenhuma requisição passa nos filtros atuais.</p>'
+        ? '<p class="endpoint-empty" qa-selector="endpoints-text-empty">Nenhuma requisição passa nos filtros atuais.</p>'
         : "";
       return;
     }
@@ -94,19 +94,19 @@ export function initEndpointMappingPanel({ refs, getSelectedTab, downloadFile, c
       hosts.get(group.host).push({ group, index });
     });
     list.innerHTML = [...hosts.entries()].map(([host, items]) => `
-      <section class="endpoint-host">
+      <section class="endpoint-host" qa-selector="endpoints-group-host">
         <h3 class="endpoint-host-title">${escapeHtml(host)}</h3>
         <ul class="endpoint-items">
           ${items.map(({ group, index }) => {
             const label = `${group.method} ${group.pathTemplate}`;
-            return `<li class="endpoint-item">
+            return `<li class="endpoint-item" qa-selector="endpoints-item-row">
               <span class="endpoint-method" data-method="${escapeHtml(group.method)}">${escapeHtml(group.method)}</span>
               <code class="endpoint-path" title="${escapeHtml(group.sample.url)}">${escapeHtml(group.pathTemplate)}</code>
               ${group.sample.bodyTruncated ? '<span class="endpoint-flag" title="O corpo passou do limite de captura e foi cortado">corpo cortado</span>' : ""}
               ${group.count > 1 ? `<span class="endpoint-repeat" title="Capturada ${group.count} vezes">×${group.count}</span>` : ""}
               <span class="endpoint-item-actions">
-                <button class="endpoint-item-button" type="button" data-endpoint-curl="${index}" aria-label="Copiar cURL de ${escapeHtml(label)}">cURL</button>
-                <button class="endpoint-item-button danger-item" type="button" data-endpoint-remove="${index}" aria-label="Remover ${escapeHtml(label)}" title="Remover da collection">
+                <button class="endpoint-item-button" qa-selector="endpoints-item-button-curl" type="button" data-endpoint-curl="${index}" aria-label="Copiar cURL de ${escapeHtml(label)}">cURL</button>
+                <button class="endpoint-item-button danger-item" qa-selector="endpoints-item-button-remove" type="button" data-endpoint-remove="${index}" aria-label="Remover ${escapeHtml(label)}" title="Remover da collection">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
                 </button>
               </span>

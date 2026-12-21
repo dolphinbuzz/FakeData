@@ -3,6 +3,7 @@
 import { ACTIONS } from "../messages.js";
 import { MAPPING_TYPES } from "../data/mapping-types.js";
 import { escapeHtml } from "../domain/html-utils.js";
+import { qaSelectorAttr } from "../domain/qa-selector.js";
 import { getMappingAudit } from "../domain/mapping-audit.js";
 import { readAllProfiles, writeProfiles } from "../services/profiles-repository.js";
 
@@ -104,29 +105,29 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     const text = markButtonText(selector);
     // Marcado = marca-texto amarelo, a mesma cor do destaque na página.
     const markedClass = text === "Desmarcar" ? " is-marked" : "";
-    return `<button class="selector-editor-mark${markedClass}" type="button" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}"${enabled ? "" : " disabled"}>${icon("mark")}<span>${text}</span></button>`;
+    return `<button class="selector-editor-mark${markedClass}" qa-selector="selector-editor-button-mark" type="button" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}"${enabled ? "" : " disabled"}>${icon("mark")}<span>${text}</span></button>`;
   }
 
   // Formulário de "Adicionar seletor": começa escondido e vazio, logo abaixo da linha de botões.
   function addFormMarkup() {
     return `
-      <div class="selector-editor-add-form" hidden>
+      <div class="selector-editor-add-form" qa-selector="selector-editor-form-add" hidden>
         <label class="selector-editor-add-field">
           <span class="selector-editor-field-label">Nome do campo</span>
-          <input class="selector-editor-add-name" type="text" autocomplete="off" placeholder="Ex.: Telefone celular">
+          <input class="selector-editor-add-name" qa-selector="selector-editor-input-add-name" type="text" autocomplete="off" placeholder="Ex.: Telefone celular">
         </label>
         <label class="selector-editor-add-field">
           <span class="selector-editor-field-label">Seletor</span>
-          <input class="selector-editor-add-selector" type="text" spellcheck="false" autocomplete="off" placeholder="#id, [data-cy='campo'] ou //input[@name='campo']">
+          <input class="selector-editor-add-selector" qa-selector="selector-editor-input-add-selector" type="text" spellcheck="false" autocomplete="off" placeholder="#id, [data-cy='campo'] ou //input[@name='campo']">
         </label>
         <label class="selector-editor-add-field">
           <span class="selector-editor-field-label">Tipo de dado</span>
-          <select class="selector-editor-add-type"><option value="" selected>Selecione o tipo</option>${typeOptionsMarkup("")}</select>
+          <select class="selector-editor-add-type" qa-selector="selector-editor-select-add-type"><option value="" selected>Selecione o tipo</option>${typeOptionsMarkup("")}</select>
         </label>
-        <p class="selector-editor-add-error" role="alert"></p>
+        <p class="selector-editor-add-error" qa-selector="selector-editor-text-add-error" role="alert"></p>
         <div class="selector-editor-add-buttons">
-          <button class="generate-button compact-button selector-editor-add-insert" type="button" disabled>Inserir</button>
-          <button class="selector-editor-add-cancel" type="button">Cancelar</button>
+          <button class="generate-button compact-button selector-editor-add-insert" qa-selector="selector-editor-button-add-insert" type="button" disabled>Inserir</button>
+          <button class="selector-editor-add-cancel" qa-selector="selector-editor-button-add-cancel" type="button">Cancelar</button>
         </div>
       </div>`;
   }
@@ -135,14 +136,14 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     const rows = (profile.fields || []).map((field, index) => {
       const label = field.label || field.selector || `Campo ${index + 1}`;
       return `
-        <div class="selector-editor-field" data-index="${index}">
+        <div class="selector-editor-field" data-index="${index}" qa-selector="selector-editor-item-field">
           <div class="selector-editor-field-head">
             <span class="selector-editor-field-label" title="${escapeHtml(label)}">${escapeHtml(label)}</span>
-            <button class="selector-editor-remove-field danger-link" type="button" title="Excluir seletor" aria-label="Excluir o seletor do campo ${escapeHtml(label)}">${icon("trash")}<span>Excluir</span></button>
+            <button class="selector-editor-remove-field danger-link" qa-selector="selector-editor-button-remove-field" type="button" title="Excluir seletor" aria-label="Excluir o seletor do campo ${escapeHtml(label)}">${icon("trash")}<span>Excluir</span></button>
           </div>
           <div class="selector-editor-field-controls">
-            <input class="selector-editor-selector" type="text" value="${escapeHtml(field.selector || "")}" spellcheck="false" autocomplete="off" aria-label="Seletor CSS de ${escapeHtml(label)}">
-            <select class="selector-editor-type" aria-label="Tipo de dado de ${escapeHtml(label)}">${typeOptionsMarkup(field.dataType || "auto")}</select>
+            <input class="selector-editor-selector" qa-selector="selector-editor-input-selector" type="text" value="${escapeHtml(field.selector || "")}" spellcheck="false" autocomplete="off" aria-label="Seletor CSS de ${escapeHtml(label)}">
+            <select class="selector-editor-type" qa-selector="selector-editor-select-type" aria-label="Tipo de dado de ${escapeHtml(label)}">${typeOptionsMarkup(field.dataType || "auto")}</select>
             ${markButtonMarkup(baseUrl, (field.selector || "").trim(), label)}
           </div>
         </div>`;
@@ -151,20 +152,20 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     // quando algo muda. Excluir fica no fim do cartão, longe do Salvar, para não ser clicado por engano.
     return `
       <div class="selector-editor-actions">
-        <button class="generate-button compact-button selector-editor-save" type="button" disabled>${icon("save")}<span>Salvar alterações</span></button>
-        <button class="copy-all-button selector-editor-copy-json" type="button">${icon("copy")}<span>Copiar JSON</span></button>
-        <button class="copy-all-button selector-editor-add" type="button" aria-expanded="false">${icon("plus")}<span>Adicionar seletor</span></button>
+        <button class="generate-button compact-button selector-editor-save" qa-selector="selector-editor-button-save" type="button" disabled>${icon("save")}<span>Salvar alterações</span></button>
+        <button class="copy-all-button selector-editor-copy-json" qa-selector="selector-editor-button-copy-json" type="button">${icon("copy")}<span>Copiar JSON</span></button>
+        <button class="copy-all-button selector-editor-add" qa-selector="selector-editor-button-add" type="button" aria-expanded="false">${icon("plus")}<span>Adicionar seletor</span></button>
       </div>${addFormMarkup()}
       <label class="selector-editor-name-field">
         <span class="selector-editor-field-label">Nome do mapeamento</span>
-        <input class="selector-editor-name-input" type="text" value="${escapeHtml(profile.name || "")}" autocomplete="off">
+        <input class="selector-editor-name-input" qa-selector="selector-editor-input-name" type="text" value="${escapeHtml(profile.name || "")}" autocomplete="off">
       </label>
-      ${rows ? `<div class="selector-editor-fields">${rows}</div>` : '<p class="selector-editor-empty">Este mapeamento não tem campos. Use "Adicionar seletor" para incluir o primeiro.</p>'}
-      <p class="selector-editor-error" role="alert"></p>
-      <p class="selector-editor-feedback" aria-live="polite"></p>
+      ${rows ? `<div class="selector-editor-fields">${rows}</div>` : '<p class="selector-editor-empty" qa-selector="selector-editor-text-empty">Este mapeamento não tem campos. Use "Adicionar seletor" para incluir o primeiro.</p>'}
+      <p class="selector-editor-error" qa-selector="selector-editor-text-error" role="alert"></p>
+      <p class="selector-editor-feedback" qa-selector="selector-editor-text-feedback" aria-live="polite"></p>
       <div class="selector-editor-footer">
         <span class="selector-editor-hint">Salvar fica desativado até haver alteração.</span>
-        <button class="selector-editor-discard danger-link" type="button" title="Excluir este mapeamento">${icon("trash")}<span>Excluir mapeamento</span></button>
+        <button class="selector-editor-discard danger-link" qa-selector="selector-editor-button-delete-profile" type="button" title="Excluir este mapeamento">${icon("trash")}<span>Excluir mapeamento</span></button>
       </div>`;
   }
 
@@ -178,14 +179,14 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, o
     const total = groups.reduce((sum, group) => sum + group.profiles.length, 0);
     setStatus(`${total} mapeamento(s) salvo(s). Clique em um para editar os seletores.`);
     list.innerHTML = groups.map((group) => `
-      <section class="selector-editor-group">
+      <section class="selector-editor-group" qa-selector="selector-editor-item-site">
         <h3 class="selector-editor-site">${escapeHtml(group.baseUrl)}</h3>
         ${group.profiles.map((profile) => {
           const isOpen = openProfile && openProfile.baseUrl === group.baseUrl && openProfile.id === profile.id;
           const count = (profile.fields || []).length;
           return `
-            <article class="selector-editor-profile${isOpen ? " is-open" : ""}" data-base-url="${escapeHtml(group.baseUrl)}" data-profile-id="${escapeHtml(profile.id)}">
-              <button class="selector-editor-toggle" type="button" aria-expanded="${isOpen}">
+            <article class="selector-editor-profile${isOpen ? " is-open" : ""}" data-base-url="${escapeHtml(group.baseUrl)}" data-profile-id="${escapeHtml(profile.id)}" qa-selector="selector-editor-item-profile">
+              <button class="selector-editor-toggle"${qaSelectorAttr("selector-editor-button-toggle", profile.id)} type="button" aria-expanded="${isOpen}">
                 <span class="selector-editor-name">${icon("chevron", "selector-editor-chevron")}${escapeHtml(profile.name || "Sem nome")}</span>
                 <span class="selector-editor-meta">${count} campo(s) · ${escapeHtml(profile.pageUrl || "")}</span>
               </button>

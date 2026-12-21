@@ -5,10 +5,11 @@
 // `.page-field-type-search` e opções `.page-field-type-option`.
 import { filterMappingTypes, MAPPING_TYPES } from "../data/mapping-types.js";
 import { escapeHtml } from "../domain/html-utils.js";
+import { qaSelectorAttr } from "../domain/qa-selector.js";
 
 export function getTypeOptionsMarkup(field, query = "") {
   return filterMappingTypes(query).map(([value, label]) =>
-    `<button type="button" class="page-field-type-option" role="option" aria-selected="${field.dataType === value}" value="${escapeHtml(value)}">${escapeHtml(label)}</button>`
+    `<button type="button" class="page-field-type-option"${qaSelectorAttr("fields-item-option-type", value)} role="option" aria-selected="${field.dataType === value}" value="${escapeHtml(value)}">${escapeHtml(label)}</button>`
   ).join("");
 }
 
