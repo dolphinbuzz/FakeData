@@ -168,7 +168,11 @@ Na subaba **Endpoints** (painel lateral e aba; o popup fecha ao clicar na págin
 1. Escolha a página em **Página** e clique em **Iniciar mapeamento**. Navegue normalmente: as requisições XHR/fetch da origem da página entram na lista, mesmo trocando de página dentro do mesmo site.
 2. A lista agrupa por domínio e evita duplicatas: a mesma chamada com IDs diferentes (`/api/users/42` e `/api/users/7`) vira `GET /api/users/:userId ×2`. **cURL** copia o cURL daquele endpoint e **×** tira o endpoint da collection. "corpo cortado" indica corpo acima de 16 KB.
 3. Em **Filtros e credenciais**: por padrão ficam de fora arquivos estáticos (JS, CSS, imagens, fontes) e serviços de métricas/anúncios; marque para incluí-los ou para ver só o domínio da página. Tokens, cookies e senhas são trocados por variáveis (`Bearer {{authToken}}`, `{{cookie}}`, `{{apiKey}}`…) já na captura; ao exportar, escolha mantê-los como variáveis ou removê-los.
-4. Clique em **Finalizar** e em **Exportar Postman** (Collection v2.1, `.postman_collection.json`) ou **Exportar Bruno** (ZIP com a pasta da collection em `.bru`: descompacte e abra/importe a pasta no Bruno). As collections trazem `{{baseUrl}}`, testes de status e tempo de resposta e, no login, um script que guarda o token na variável `authToken`.
+4. Clique em **Finalizar** e em **Exportar Postman** ou **Exportar Bruno**. Os dois baixam um ZIP já com o **ambiente** pronto para importar:
+   - **Postman**: `.postman_collection.json` (Collection v2.1) e `.postman_environment.json`. Descompacte e, no Postman, use **Import** e selecione (ou arraste) os dois arquivos juntos; depois escolha o ambiente com o nome do site no seletor de ambientes.
+   - **Bruno**: a pasta da collection em `.bru`, com `environments/<site>.bru`. Descompacte e use **Open Collection**; o ambiente aparece com o nome do site.
+
+   O ambiente tem uma URL base por origem (`{{baseUrl}}` para o site mapeado e `{{baseUrl<Host>}}` para as outras, ex.: `{{baseUrlApiExemploCom}}`), os IDs do path com o valor capturado (`{{userId}}` = `42`) e, **vazias e marcadas como secretas**, as credenciais (`authToken`, `cookie`, `apiKey`…). Preencha os segredos no Postman/Bruno; o token do login é preenchido sozinho pelo script de pós-resposta. No modo **Remover da collection**, as credenciais capturadas não entram no ambiente. As collections também trazem testes de status e tempo de resposta.
 5. Depois de exportar (ou em **Descartar**), a captura é apagada da extensão. Fechar a aba mapeada para a captura e mantém a lista para exportar; fechar o navegador apaga tudo.
 
 Limites: 200 requisições por página carregada e 500 por mapeamento. Requisições feitas antes de iniciar, imagens, scripts e cookies que o navegador envia sozinho não aparecem. Detalhes em `docs/11-registro-decisoes.md` (ADR 015).
@@ -268,7 +272,7 @@ FakeData/
 │   │   │   └── vehicle-catalog.js
 │   │   ├── domain/
 │   │   │   ├── endpoint-capture.js  # mascaramento, filtro, agrupamento e cURL
-│   │   │   ├── endpoint-export.js   # Postman v2.1, Bruno (.bru) e ZIP
+│   │   │   ├── endpoint-export.js   # Postman v2.1, Bruno (.bru), ambientes e ZIP
 │   │   │   ├── appearance.js    # aparência salva, migração e Seguir o sistema
 │   │   │   ├── contrast.js      # contraste WCAG
 │   │   │   ├── custom-theme.js  # tema personalizado

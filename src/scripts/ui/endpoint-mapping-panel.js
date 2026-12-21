@@ -1,9 +1,9 @@
 // Subaba Endpoints: liga/desliga o mapeamento de endpoints da página monitorada, lista o que
-// foi capturado (agrupado e sem duplicatas) e exporta para Postman ou Bruno. Depois de
-// exportar, tudo é apagado da extensão.
+// foi capturado (agrupado e sem duplicatas) e exporta para Postman ou Bruno, sempre com o
+// ambiente pronto para importar. Depois de exportar, tudo é apagado da extensão.
 import { escapeHtml } from "../domain/html-utils.js";
 import { buildCurl, filterRequests, groupRequests } from "../domain/endpoint-capture.js";
-import { buildBrunoFiles, buildPostmanCollection, createZip } from "../domain/endpoint-export.js";
+import { buildBrunoFiles, buildPostmanFiles, createZip } from "../domain/endpoint-export.js";
 import { ENDPOINT_COUNT_KEY, ENDPOINT_REQUEST_PREFIX, ENDPOINT_SESSION_KEY, MAX_TOTAL_REQUESTS } from "../domain/endpoint-capture.js";
 import {
   checkTabExists,
@@ -245,16 +245,17 @@ export function initEndpointMappingPanel({ refs, getSelectedTab, downloadFile, c
   function exportCollection(format) {
     if (!groups.length) return;
     const options = exportOptions();
+    // Um download só por formato (ZIP): o navegador não pede permissão para baixar vários
+    // arquivos e collection e ambiente chegam juntos.
     if (format === "postman") {
-      const collection = buildPostmanCollection(groups, options);
-      downloadFile(JSON.stringify(collection, null, 2), `${options.fileBase}.postman_collection.json`, "application/json");
+      downloadFile(createZip(buildPostmanFiles(groups, options)), `${options.fileBase}-postman.zip`, "application/zip");
     } else {
       downloadFile(createZip(buildBrunoFiles(groups, options)), `${options.fileBase}-bruno.zip`, "application/zip");
     }
     // Por segurança o mapeamento não fica salvo depois da exportação.
     discard(format === "postman"
-      ? "Collection do Postman exportada. A captura foi apagada da extensão."
-      : "Collection do Bruno exportada (descompacte e use Open Collection). A captura foi apagada da extensão.");
+      ? "Collection e ambiente do Postman exportados (descompacte e importe os dois arquivos juntos). A captura foi apagada da extensão."
+      : "Collection e ambiente do Bruno exportados (descompacte e use Open Collection). A captura foi apagada da extensão.");
   }
 
   if (toggleButton) toggleButton.addEventListener("click", () => (session && session.active ? stop() : start()));

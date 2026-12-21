@@ -108,7 +108,7 @@ chrome.windows.getCurrent((win) => {
 - Contagem `N endpoints · M requisições`; status (`role="status"`) explica captura ativa, aba fechada, teto de 500 requisições atingido, finalizado ou exportado
 - **Filtros e credenciais** (`<details>`): ignorar estáticos (padrão), ignorar analytics (padrão), só o domínio da página; credenciais Mascarar (padrão) ou Remover. Mudar filtro rerrenderiza sem reler o storage
 - Lista por host (`.endpoint-host`): método, path normalizado (title com a URL de exemplo), `×N` repetições, etiqueta "corpo cortado", **cURL** (copia com `copyText`) e **×** (remove os ids do grupo do storage). Tudo que vem da página passa por `escapeHtml`
-- **Descartar**, **Exportar Postman**, **Exportar Bruno**: exportar baixa pelo `ui/download.js` e em seguida apaga a captura
+- **Descartar**, **Exportar Postman**, **Exportar Bruno**: exportar baixa pelo `ui/download.js` e em seguida apaga a captura. Cada formato é **um ZIP** (um download só, sem o aviso de "vários downloads" do navegador): Postman com `<base>.postman_collection.json` e `<base>.postman_environment.json` (`buildPostmanFiles`), Bruno com a pasta da collection e `environments/<site>.bru` (`buildBrunoFiles`). As variáveis do ambiente vêm de `buildEnvironmentVariables` (`domain/endpoint-export.js`); regras no ADR 015
 - Atualiza por `storage.onChanged` (área `session`, chaves do mapeamento) com debounce de 150 ms; `tabs.onRemoved` da aba mapeada para a captura
 - Abaixo de 440 px as quatro subabas quebram em duas linhas
 

@@ -3,6 +3,7 @@ import { createChromeMock } from "./fixtures/chrome-mock.js";
 import { createPopupDOM } from "./fixtures/dom-factory.js";
 import { advanceTimers, loadApp, nextTick } from "./helpers/app-loader.js";
 import { click } from "./helpers/interaction.js";
+import { readZipText } from "./helpers/zip-reader.js";
 import {
   BODY_LIMIT,
   ENDPOINT_COUNT_KEY,
@@ -136,7 +137,7 @@ describe("popup app - mapeamento de endpoints", () => {
     expect(document.querySelectorAll(".endpoint-item")).toHaveLength(1);
   });
 
-  it("exporta a collection do Postman e apaga a captura da extensão", async () => {
+  it("exporta collection e ambiente do Postman num ZIP e apaga a captura da extensão", async () => {
     await setup();
     await startMapping();
     await capture({
@@ -152,17 +153,30 @@ describe("popup app - mapeamento de endpoints", () => {
     await settle();
 
     expect(downloads).toHaveLength(1);
-    expect(downloads[0].type).toBe("application/json");
-    expect(downloads[0].filename).toMatch(/^fakedata-endpoints-sistema\.example\.test-\d{4}-\d{2}-\d{2}\.postman_collection\.json$/);
-    const collection = JSON.parse(await downloads[0].text());
+    expect(downloads[0].type).toBe("application/zip");
+    expect(downloads[0].filename).toMatch(/^fakedata-endpoints-sistema\.example\.test-\d{4}-\d{2}-\d{2}-postman\.zip$/);
+    const files = readZipText(new Uint8Array(await downloads[0].arrayBuffer()));
+    const fileBase = downloads[0].filename.replace(/-postman\.zip$/, "");
+    expect(Object.keys(files)).toEqual([`${fileBase}.postman_collection.json`, `${fileBase}.postman_environment.json`]);
+    const collection = JSON.parse(files[`${fileBase}.postman_collection.json`]);
     expect(collection.info.schema).toBe("https://schema.getpostman.com/json/collection/v2.1.0/collection.json");
     expect(collection.variable.map((variable) => variable.key)).toEqual(["baseUrl", "authToken", "senha"]);
-    expect(JSON.stringify(collection)).not.toContain("abc.def");
+    const environment = JSON.parse(files[`${fileBase}.postman_environment.json`]);
+    expect(environment).toEqual({
+      name: "sistema.example.test",
+      values: [
+        { key: "baseUrl", value: "https://sistema.example.test", type: "default", enabled: true },
+        { key: "authToken", value: "", type: "secret", enabled: true },
+        { key: "senha", value: "", type: "secret", enabled: true }
+      ],
+      _postman_variable_scope: "environment"
+    });
+    expect(JSON.stringify(files)).not.toContain("abc.def");
 
     const session = chromeMock.__testUtils.getSessionData();
     expect(Object.keys(session)).toEqual([]);
     expect(chromeMock.__testUtils.getRegisteredScripts()).toEqual([]);
-    expect($("#endpoint-status").textContent).toBe("Collection do Postman exportada. A captura foi apagada da extensão.");
+    expect($("#endpoint-status").textContent).toBe("Collection e ambiente do Postman exportados (descompacte e importe os dois arquivos juntos). A captura foi apagada da extensão.");
     expect(document.querySelectorAll(".endpoint-item")).toHaveLength(0);
   });
 
@@ -176,12 +190,13 @@ describe("popup app - mapeamento de endpoints", () => {
 
     expect(downloads[0].type).toBe("application/zip");
     expect(downloads[0].filename).toMatch(/-bruno\.zip$/);
-    const bytes = new Uint8Array(await downloads[0].arrayBuffer());
-    const text = new TextDecoder().decode(bytes);
-    expect(text).toContain("FakeData - sistema.example.test/bruno.json");
-    expect(text).toContain("url: {{baseUrl}}/api/me");
-    expect(text).not.toContain("Authorization");
-    expect($("#endpoint-status").textContent).toContain("Collection do Bruno exportada");
+    const files = readZipText(new Uint8Array(await downloads[0].arrayBuffer()));
+    expect(Object.keys(files)).toContain("FakeData - sistema.example.test/bruno.json");
+    expect(files["FakeData - sistema.example.test/sistema.example.test/GET api me.bru"]).toContain("url: {{baseUrl}}/api/me");
+    // No modo remover a credencial não entra nem no request nem no ambiente.
+    expect(files["FakeData - sistema.example.test/environments/sistema.example.test.bru"]).toBe("vars {\n  baseUrl: https://sistema.example.test\n}\n");
+    expect(JSON.stringify(files)).not.toContain("Authorization");
+    expect($("#endpoint-status").textContent).toBe("Collection e ambiente do Bruno exportados (descompacte e use Open Collection). A captura foi apagada da extensão.");
   });
 
   it("filtra estáticos e analytics por padrão e permite ver tudo ou só o domínio", async () => {
