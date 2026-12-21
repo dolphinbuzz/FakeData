@@ -1,7 +1,8 @@
-// Exportadores do mapeamento de endpoints: Postman Collection v2.1 (JSON) e collection nativa
-// do Bruno (pasta com bruno.json + arquivos .bru, empacotada num ZIP sem compressão).
-// Recebem os grupos de groupRequests() e não acessam chrome.* nem o DOM.
-import { applyCredentialMode } from "./endpoint-capture.js";
+// Exportadores do mapeamento de endpoints: Postman Collection v2.1 (JSON) com o ambiente do
+// Postman e collection nativa do Bruno (pasta com bruno.json, ambiente e arquivos .bru), cada
+// uma empacotada num ZIP sem compressão. Recebem os grupos de groupRequests() e não acessam
+// chrome.* nem o DOM.
+import { applyCredentialMode, toVariableName } from "./endpoint-capture.js";
 
 export const POSTMAN_SCHEMA_URL = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json";
 const MIN_RESPONSE_TIME_MS = 1000;
@@ -54,30 +55,87 @@ function prettyJson(body) {
   }
 }
 
-// Prepara cada grupo: aplica o modo de credenciais e define URL base, query e token.
+// Uma variável de URL base por origem: a origem da página é sempre {{baseUrl}}; as demais
+// levam o host no nome ({{baseUrlApiExemploCom}}), que não muda de uma exportação para outra.
+// O mesmo host com outro protocolo ganha sufixo numérico.
+function originVariableNames(groups, baseOrigin) {
+  const origins = [...new Set(groups.map((group) => group.origin))].sort();
+  const names = new Map();
+  const used = new Set();
+  if (baseOrigin && origins.includes(baseOrigin)) {
+    names.set(baseOrigin, "baseUrl");
+    used.add("baseUrl");
+  }
+  origins.filter((origin) => !names.has(origin)).forEach((origin) => {
+    const hostName = toVariableName(new URL(origin).host);
+    const base = `baseUrl${hostName.charAt(0).toUpperCase()}${hostName.slice(1)}`;
+    let name = base;
+    for (let suffix = 2; used.has(name); suffix += 1) name = `${base}${suffix}`;
+    used.add(name);
+    names.set(origin, name);
+  });
+  return names;
+}
+
+// Prepara cada grupo: aplica o modo de credenciais e define URL base, query, token e as
+// variáveis do ambiente (URLs base, IDs do path e segredos).
 function prepareGroups(groups, { credentialMode = "mask", baseOrigin = "" }) {
-  const variables = new Set();
-  let usesBaseUrl = false;
+  const secrets = new Set();
+  const pathValues = new Map();
+  const originNames = originVariableNames(groups, baseOrigin);
   const prepared = groups.map((group) => {
     const request = applyCredentialMode(group.sample, credentialMode);
-    (request.sensitive || []).forEach((item) => variables.add(item.variable));
-    const useBaseUrl = Boolean(baseOrigin) && group.origin === baseOrigin;
-    if (useBaseUrl) usesBaseUrl = true;
+    (request.sensitive || []).forEach((item) => secrets.add(item.variable));
+    group.pathVariables.forEach(({ key, value }) => {
+      if (!pathValues.has(key)) pathValues.set(key, value);
+    });
     const { query } = splitUrl(request.url);
     const tokenPath = request.tokenPaths && request.tokenPaths[0];
     const token = tokenPath ? { path: tokenPath, variable: tokenVariable(tokenPath) } : null;
-    if (token) variables.add(token.variable);
+    if (token) secrets.add(token.variable);
+    const baseVariable = originNames.get(group.origin);
     return {
       group,
       request,
-      base: useBaseUrl ? "{{baseUrl}}" : group.origin,
-      useBaseUrl,
+      base: `{{${baseVariable}}}`,
+      baseVariable,
       query,
       queryParams: parseQuery(query),
       token
     };
   });
-  return { prepared, variables: [...variables].sort(), usesBaseUrl };
+  // Ordem: URLs base (a da página primeiro), IDs do path e segredos, em ordem alfabética.
+  // Um segredo com o mesmo nome de um ID do path vence: fica secreto e vazio.
+  const environment = [
+    ...[...originNames.entries()]
+      .sort(([, a], [, b]) => (a === "baseUrl" ? -1 : b === "baseUrl" ? 1 : a.localeCompare(b)))
+      .map(([origin, key]) => ({ key, value: origin, secret: false })),
+    ...[...pathValues.keys()].filter((key) => !secrets.has(key)).sort()
+      .map((key) => ({ key, value: pathValues.get(key), secret: false })),
+    ...[...secrets].sort().map((key) => ({ key, value: "", secret: true }))
+  ];
+  return { prepared, environment };
+}
+
+/**
+ * Variáveis do ambiente da exportação, as mesmas no Postman e no Bruno: URL base de cada
+ * origem, IDs dinâmicos do path com o valor capturado e, vazias e secretas, as credenciais
+ * mascaradas e as variáveis que os scripts de pós-resposta preenchem (token do login). No modo
+ * "remove" as credenciais capturadas não entram.
+ * @returns {Array<{key: string, value: string, secret: boolean}>}
+ */
+export function buildEnvironmentVariables(groups, options) {
+  return prepareGroups(groups, options).environment;
+}
+
+// Nome do ambiente: o site mapeado (host com porta), ou o informado em environmentName.
+function environmentName(options) {
+  if (options.environmentName) return options.environmentName;
+  try {
+    return new URL(options.baseOrigin).host || options.name;
+  } catch (_error) {
+    return options.name;
+  }
 }
 
 function rawUrl(item) {
@@ -137,19 +195,15 @@ function tokenScriptLines(token, setter) {
 
 // ---------- Postman ----------
 
+// Os IDs do path apontam para as variáveis do ambiente (o valor capturado fica lá).
+function pathVariableValues(group) {
+  return group.pathVariables.map(({ key }) => ({ key, value: `{{${key}}}` }));
+}
+
 function postmanUrl(item) {
-  const url = { raw: rawUrl(item) };
-  if (item.useBaseUrl) {
-    url.host = ["{{baseUrl}}"];
-  } else {
-    const parsed = new URL(item.group.origin);
-    url.protocol = parsed.protocol.replace(":", "");
-    url.host = parsed.hostname.split(".");
-    if (parsed.port) url.port = parsed.port;
-  }
-  url.path = pathSegments(item.group.pathTemplate);
+  const url = { raw: rawUrl(item), host: [item.base], path: pathSegments(item.group.pathTemplate) };
   if (item.queryParams.length) url.query = item.queryParams;
-  if (item.group.pathVariables.length) url.variable = item.group.pathVariables;
+  if (item.group.pathVariables.length) url.variable = pathVariableValues(item.group);
   return url;
 }
 
@@ -222,7 +276,7 @@ function postmanItem(item) {
  * @param {{name: string, baseOrigin?: string, credentialMode?: "mask"|"remove"}} options
  */
 export function buildPostmanCollection(groups, options) {
-  const { prepared, variables, usesBaseUrl } = prepareGroups(groups, options);
+  const { prepared, environment } = prepareGroups(groups, options);
   const item = byHost(prepared).map(([host, items]) => {
     const { loose, folders } = splitByResource(items);
     return {
@@ -233,10 +287,8 @@ export function buildPostmanCollection(groups, options) {
       ]
     };
   });
-  const variable = [
-    ...(usesBaseUrl ? [{ key: "baseUrl", value: options.baseOrigin }] : []),
-    ...variables.map((key) => ({ key, value: "" }))
-  ];
+  // As mesmas variáveis do ambiente (segredos vazios), para a collection rodar sem ele.
+  const variable = environment.map(({ key, value }) => ({ key, value }));
   return {
     info: {
       name: options.name,
@@ -246,6 +298,36 @@ export function buildPostmanCollection(groups, options) {
     item,
     variable
   };
+}
+
+/**
+ * Ambiente no formato de exportação do Postman, com as variáveis de buildEnvironmentVariables().
+ * Segredos saem vazios com type "secret" (o Postman mascara o valor que o usuário preencher).
+ */
+export function buildPostmanEnvironment(groups, options) {
+  return {
+    name: environmentName(options),
+    values: buildEnvironmentVariables(groups, options).map(({ key, value, secret }) => ({
+      key,
+      value,
+      type: secret ? "secret" : "default",
+      enabled: true
+    })),
+    _postman_variable_scope: "environment"
+  };
+}
+
+/**
+ * Arquivos do ZIP do Postman: collection e ambiente, com os sufixos que o Postman usa nas
+ * próprias exportações. No Import do Postman dá para soltar os dois de uma vez (ou a pasta).
+ * @param {{fileBase: string}} options além das opções de buildPostmanCollection
+ * @returns {Array<{path: string, content: string}>}
+ */
+export function buildPostmanFiles(groups, options) {
+  return [
+    { path: `${options.fileBase}.postman_collection.json`, content: `${JSON.stringify(buildPostmanCollection(groups, options), null, 2)}\n` },
+    { path: `${options.fileBase}.postman_environment.json`, content: `${JSON.stringify(buildPostmanEnvironment(groups, options), null, 2)}\n` }
+  ];
 }
 
 // ---------- Bruno ----------
@@ -296,7 +378,7 @@ function bruRequest(item, seq) {
     bruBlock(request.method.toLowerCase(), [`url: ${oneLine(rawUrl(item))}`, `body: ${BRU_BODY_MODES[bodyMode] || "none"}`, "auth: none"])
   ];
   if (item.queryParams.length) blocks.push(bruDictionary("params:query", item.queryParams.map(({ key, value }) => [key, value])));
-  if (group.pathVariables.length) blocks.push(bruDictionary("params:path", group.pathVariables.map(({ key, value }) => [key, value])));
+  if (group.pathVariables.length) blocks.push(bruDictionary("params:path", pathVariableValues(group).map(({ key, value }) => [key, value])));
   if (request.headers.length) blocks.push(bruDictionary("headers", request.headers));
   if (bodyMode === "json") blocks.push(bruBlock("body:json", prettyJson(request.body).split("\n")));
   if (bodyMode === "text") blocks.push(bruBlock("body:text", request.body.split(/\r?\n/)));
@@ -326,13 +408,13 @@ function bruFiles(items, folder) {
 }
 
 /**
- * Collection nativa do Bruno: pasta com bruno.json, environments/FakeData.bru e um .bru por
+ * Collection nativa do Bruno: pasta com bruno.json, environments/<site>.bru e um .bru por
  * endpoint (pasta por domínio e subpasta por recurso). Para abrir: descompactar e usar
  * "Open Collection" no Bruno.
  * @returns {Array<{path: string, content: string}>}
  */
 export function buildBrunoFiles(groups, options) {
-  const { prepared, variables, usesBaseUrl } = prepareGroups(groups, options);
+  const { prepared, environment } = prepareGroups(groups, options);
   const root = safeFileName(options.name);
   const files = [
     {
@@ -340,11 +422,15 @@ export function buildBrunoFiles(groups, options) {
       content: `${JSON.stringify({ version: "1", name: options.name, type: "collection", ignore: ["node_modules", ".git"] }, null, 2)}\n`
     }
   ];
-  const environment = [bruDictionary("vars", usesBaseUrl ? [["baseUrl", options.baseOrigin]] : [])];
-  if (variables.length) {
-    environment.push(["vars:secret [", variables.map((name) => `  ${name}`).join(",\n"), "]"].join("\n"));
+  // O Bruno usa o nome do arquivo como nome do ambiente. Segredos vão em vars:secret, só com
+  // o nome: o valor que o usuário preencher fica guardado no Bruno, fora da pasta.
+  const plain = environment.filter((variable) => !variable.secret);
+  const secret = environment.filter((variable) => variable.secret);
+  const environmentBlocks = [bruDictionary("vars", plain.map(({ key, value }) => [key, value]))];
+  if (secret.length) {
+    environmentBlocks.push(["vars:secret [", secret.map(({ key }) => `  ${key}`).join(",\n"), "]"].join("\n"));
   }
-  files.push({ path: `${root}/environments/FakeData.bru`, content: `${environment.join("\n")}\n` });
+  files.push({ path: `${root}/environments/${safeFileName(environmentName(options))}.bru`, content: `${environmentBlocks.join("\n")}\n` });
 
   byHost(prepared).forEach(([host, items]) => {
     const hostFolder = `${root}/${safeFileName(host)}`;

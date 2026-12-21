@@ -1,10 +1,14 @@
 import { crc32 } from "node:zlib";
 import { describe, expect, it } from "vitest";
+import { readZip } from "./helpers/zip-reader.js";
 import { groupRequests, sanitizeCapturedRequest } from "../src/scripts/domain/endpoint-capture.js";
 import {
   POSTMAN_SCHEMA_URL,
   buildBrunoFiles,
+  buildEnvironmentVariables,
   buildPostmanCollection,
+  buildPostmanEnvironment,
+  buildPostmanFiles,
   createZip
 } from "../src/scripts/domain/endpoint-export.js";
 
@@ -129,7 +133,7 @@ describe("buildPostmanCollection", () => {
       host: ["{{baseUrl}}"],
       path: ["api", "users", ":userId"],
       query: [{ key: "page", value: "2" }, { key: "token", value: "{{token}}" }],
-      variable: [{ key: "userId", value: "42" }]
+      variable: [{ key: "userId", value: "{{userId}}" }]
     });
     expect(item.request.header).toEqual([
       { key: "Authorization", value: "Bearer {{authToken}}", type: "text" },
@@ -141,6 +145,8 @@ describe("buildPostmanCollection", () => {
   it("declara as variáveis usadas sem nenhum valor real", () => {
     expect(collection.variable).toEqual([
       { key: "baseUrl", value: "https://app.example.test" },
+      { key: "baseUrlCdnOutraTest8443", value: "https://cdn.outra.test:8443" },
+      { key: "userId", value: "42" },
       { key: "authToken", value: "" },
       { key: "password", value: "" },
       { key: "token", value: "" }
@@ -164,9 +170,9 @@ describe("buildPostmanCollection", () => {
     });
   });
 
-  it("usa a URL completa em outras origens, omite teste de status sem status e exporta multipart", () => {
+  it("usa uma variável de URL base por origem, omite teste de status sem status e exporta multipart", () => {
     const upload = findItem(collection.item, "POST /upload");
-    expect(upload.request.url).toMatchObject({ raw: "https://cdn.outra.test:8443/upload", protocol: "https", host: ["cdn", "outra", "test"], port: "8443" });
+    expect(upload.request.url).toEqual({ raw: "{{baseUrlCdnOutraTest8443}}/upload", host: ["{{baseUrlCdnOutraTest8443}}"], path: ["upload"] });
     const code = upload.event[0].script.exec.join("\n");
     expect(code).not.toContain("have.status");
     expect(code).toContain("below(2700)");
@@ -181,7 +187,8 @@ describe("buildPostmanCollection", () => {
     const item = findItem(removed.item, "GET /api/users/:userId");
     expect(item.request.header.map((header) => header.key)).toEqual(["Accept"]);
     expect(item.request.url.raw).toBe("{{baseUrl}}/api/users/:userId?page=2");
-    expect(removed.variable.map((variable) => variable.key)).toEqual(["baseUrl", "authToken"]);
+    // authToken continua: é a variável que o script do login preenche, não um valor capturado.
+    expect(removed.variable.map((variable) => variable.key)).toEqual(["baseUrl", "baseUrlCdnOutraTest8443", "userId", "authToken"]);
   });
 });
 
@@ -195,7 +202,7 @@ describe("buildBrunoFiles", () => {
       "FakeData - app.example.test/app.example.test/users/GET api users userId.bru",
       "FakeData - app.example.test/bruno.json",
       "FakeData - app.example.test/cdn.outra.test-8443/POST upload.bru",
-      "FakeData - app.example.test/environments/FakeData.bru"
+      "FakeData - app.example.test/environments/app.example.test.bru"
     ]);
     expect(JSON.parse(byPath["FakeData - app.example.test/bruno.json"])).toEqual({
       version: "1",
@@ -205,10 +212,12 @@ describe("buildBrunoFiles", () => {
     });
   });
 
-  it("ambiente com baseUrl e as credenciais como variáveis secretas vazias", () => {
-    expect(byPath["FakeData - app.example.test/environments/FakeData.bru"]).toBe([
+  it("ambiente com as URLs base, os IDs do path e as credenciais como variáveis secretas vazias", () => {
+    expect(byPath["FakeData - app.example.test/environments/app.example.test.bru"]).toBe([
       "vars {",
       "  baseUrl: https://app.example.test",
+      "  baseUrlCdnOutraTest8443: https://cdn.outra.test:8443",
+      "  userId: 42",
       "}",
       "vars:secret [",
       "  authToken,",
@@ -239,7 +248,7 @@ describe("buildBrunoFiles", () => {
       "}",
       "",
       "params:path {",
-      "  userId: 42",
+      "  userId: {{userId}}",
       "}",
       "",
       "headers {",
@@ -275,47 +284,176 @@ describe("buildBrunoFiles", () => {
 
   it("multipart usa body:multipart-form com @file()", () => {
     const upload = byPath["FakeData - app.example.test/cdn.outra.test-8443/POST upload.bru"];
-    expect(upload).toContain("url: https://cdn.outra.test:8443/upload\n  body: multipartForm");
+    expect(upload).toContain("url: {{baseUrlCdnOutraTest8443}}/upload\n  body: multipartForm");
     expect(upload).toContain("body:multipart-form {\n  nome: Ana\n  arquivo: @file()\n}");
   });
 
   it("não quebra o .bru com quebras de linha em headers", () => {
     const [group] = groupRequests([captured({ url: "https://x.test/a", headers: [["X-Info", "linha1\nlinha2"]] })]);
-    const [, , file] = buildBrunoFiles([group], { name: "C", baseOrigin: "https://x.test" });
+    const file = buildBrunoFiles([group], { name: "C", baseOrigin: "https://x.test" }).find((entry) => entry.path.endsWith("GET a.bru"));
     expect(file.content).toContain("  X-Info: linha1 linha2");
   });
 });
 
-function readZip(bytes) {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const decoder = new TextDecoder();
-  const entries = [];
-  let offset = 0;
-  while (view.getUint32(offset, true) === 0x04034b50) {
-    const crc = view.getUint32(offset + 14, true);
-    const size = view.getUint32(offset + 18, true);
-    const nameLength = view.getUint16(offset + 26, true);
-    const extraLength = view.getUint16(offset + 28, true);
-    const flags = view.getUint16(offset + 6, true);
-    const method = view.getUint16(offset + 8, true);
-    const name = decoder.decode(bytes.subarray(offset + 30, offset + 30 + nameLength));
-    const start = offset + 30 + nameLength + extraLength;
-    const data = bytes.subarray(start, start + size);
-    entries.push({ name, crc, data, flags, method });
-    offset = start + size;
-  }
-  const centralCount = [];
-  while (view.getUint32(offset, true) === 0x02014b50) {
-    const nameLength = view.getUint16(offset + 28, true);
-    const extra = view.getUint16(offset + 30, true);
-    const comment = view.getUint16(offset + 32, true);
-    centralCount.push(view.getUint32(offset + 42, true));
-    offset += 46 + nameLength + extra + comment;
-  }
-  expect(view.getUint32(offset, true)).toBe(0x06054b50);
-  expect(view.getUint16(offset + 10, true)).toBe(entries.length);
-  return { entries, localOffsets: centralCount };
+// ---------- Ambientes ----------
+
+// Massa com várias origens, credenciais de tipos diferentes, ids no path e refresh token.
+const richRequests = [
+  ...requests,
+  captured({
+    method: "POST",
+    url: "https://app.example.test/api/auth/refresh",
+    headers: [["Cookie", "sid=real-cookie"], ["X-API-Key", "real-key"]],
+    body: "refresh_token=real-refresh&grant=1",
+    tokenPaths: ["refreshToken"]
+  }),
+  captured({ url: "https://app.example.test/api/users/42/orders/9001?apiKey=real-query" }),
+  captured({ method: "DELETE", url: "http://api.terceira.test/v1/items/123e4567-e89b-12d3-a456-426614174000" })
+];
+const richGroups = groupRequests(richRequests);
+const REAL_SECRETS = /real-cookie|real-key|real-refresh|real-query|Bearer real|token=abc|"123"/;
+
+// Variáveis {{x}} usadas e variáveis gravadas por scripts (set/setEnvVar).
+function usedVariables(text) {
+  const used = new Set([...text.matchAll(/\{\{([^{}]+)\}\}/g)].map((match) => match[1]));
+  [...text.matchAll(/\.set\(\\?"([^"\\]+)\\?"|bru\.setEnvVar\("([^"]+)"/g)].forEach((match) => used.add(match[1] || match[2]));
+  return used;
 }
+
+// Lê o ambiente .bru: bloco vars (chave: valor) e lista vars:secret.
+function parseBruEnvironment(content) {
+  const vars = {};
+  const secret = [];
+  const varsBlock = content.match(/^vars \{\n([\s\S]*?)^\}/m);
+  if (varsBlock) {
+    varsBlock[1].split("\n").filter(Boolean).forEach((line) => {
+      const match = line.match(/^ {2}([^\s:]+): (.*)$/);
+      if (!match) throw new Error(`linha inválida no vars: ${JSON.stringify(line)}`);
+      vars[match[1]] = match[2];
+    });
+  }
+  const secretBlock = content.match(/^vars:secret \[\n([\s\S]*?)^\]/m);
+  if (secretBlock) {
+    secretBlock[1].split("\n").filter(Boolean).forEach((line) => {
+      const match = line.match(/^ {2}([\w-]+),?$/);
+      if (!match) throw new Error(`linha inválida no vars:secret: ${JSON.stringify(line)}`);
+      secret.push(match[1]);
+    });
+  }
+  return { vars, secret };
+}
+
+describe("buildEnvironmentVariables", () => {
+  it("lista URLs base (página primeiro), IDs do path (ordem alfabética) com o valor capturado e segredos vazios", () => {
+    expect(buildEnvironmentVariables(richGroups, options)).toEqual([
+      { key: "baseUrl", value: "https://app.example.test", secret: false },
+      { key: "baseUrlApiTerceiraTest", value: "http://api.terceira.test", secret: false },
+      { key: "baseUrlCdnOutraTest8443", value: "https://cdn.outra.test:8443", secret: false },
+      { key: "itemId", value: "123e4567-e89b-12d3-a456-426614174000", secret: false },
+      { key: "orderId", value: "9001", secret: false },
+      { key: "userId", value: "42", secret: false },
+      { key: "apiKey", value: "", secret: true },
+      { key: "authToken", value: "", secret: true },
+      { key: "cookie", value: "", secret: true },
+      { key: "password", value: "", secret: true },
+      { key: "refreshToken", value: "", secret: true },
+      { key: "token", value: "", secret: true }
+    ]);
+  });
+
+  it("no modo remover deixa de fora as credenciais capturadas, mas mantém as que os scripts preenchem", () => {
+    const keys = buildEnvironmentVariables(richGroups, { ...options, credentialMode: "remove" }).map((variable) => variable.key);
+    expect(keys).toEqual(["baseUrl", "baseUrlApiTerceiraTest", "baseUrlCdnOutraTest8443", "itemId", "orderId", "userId", "authToken", "refreshToken"]);
+  });
+
+  it("dá nome pelo host a todas as origens quando a página não aparece e desempata o mesmo host", () => {
+    const mixed = groupRequests([
+      captured({ url: "https://api.x.test/a" }),
+      captured({ url: "http://api.x.test/b" })
+    ]);
+    expect(buildEnvironmentVariables(mixed, { name: "C", baseOrigin: "https://app.x.test" }).map(({ key, value }) => [key, value])).toEqual([
+      ["baseUrlApiXTest", "http://api.x.test"],
+      ["baseUrlApiXTest2", "https://api.x.test"]
+    ]);
+  });
+
+  it("um segredo com o mesmo nome de um ID do path continua secreto e vazio", () => {
+    const clash = groupRequests([captured({ url: "https://app.example.test/sessions/77?sessionId=real-query" })]);
+    expect(buildEnvironmentVariables(clash, options)).toEqual([
+      { key: "baseUrl", value: "https://app.example.test", secret: false },
+      { key: "sessionId", value: "", secret: true }
+    ]);
+  });
+});
+
+describe("buildPostmanEnvironment e buildPostmanFiles", () => {
+  it("gera o ambiente no formato do Postman com o nome do site e segredos vazios do tipo secret", () => {
+    const environment = buildPostmanEnvironment(groups, options);
+    expect(environment).toEqual({
+      name: "app.example.test",
+      values: [
+        { key: "baseUrl", value: "https://app.example.test", type: "default", enabled: true },
+        { key: "baseUrlCdnOutraTest8443", value: "https://cdn.outra.test:8443", type: "default", enabled: true },
+        { key: "userId", value: "42", type: "default", enabled: true },
+        { key: "authToken", value: "", type: "secret", enabled: true },
+        { key: "password", value: "", type: "secret", enabled: true },
+        { key: "token", value: "", type: "secret", enabled: true }
+      ],
+      _postman_variable_scope: "environment"
+    });
+  });
+
+  it("empacota collection e ambiente com os nomes que o Postman reconhece, em JSON válido", () => {
+    const files = buildPostmanFiles(groups, { ...options, fileBase: "fakedata-endpoints-app" });
+    expect(files.map((file) => file.path)).toEqual([
+      "fakedata-endpoints-app.postman_collection.json",
+      "fakedata-endpoints-app.postman_environment.json"
+    ]);
+    expect(JSON.parse(files[0].content)).toEqual(buildPostmanCollection(groups, options));
+    expect(JSON.parse(files[1].content)).toEqual(buildPostmanEnvironment(groups, options));
+  });
+});
+
+describe("consistência entre collection e ambiente", () => {
+  const cases = [
+    ["massa simples, mascarar", groups, options],
+    ["massa simples, remover", groups, { ...options, credentialMode: "remove" }],
+    ["várias origens e credenciais, mascarar", richGroups, options],
+    ["várias origens e credenciais, remover", richGroups, { ...options, credentialMode: "remove" }]
+  ];
+
+  it.each(cases)("Postman (%s): toda variável usada existe no ambiente e vice-versa", (_label, input, exportOptions) => {
+    const collection = buildPostmanCollection(input, exportOptions);
+    const environment = buildPostmanEnvironment(input, exportOptions);
+    const keys = environment.values.map((variable) => variable.key);
+    expect([...usedVariables(JSON.stringify(collection))].sort()).toEqual([...keys].sort());
+    expect(collection.variable.map((variable) => variable.key)).toEqual(keys);
+    expect(JSON.stringify(environment)).not.toMatch(REAL_SECRETS);
+    environment.values.filter((variable) => variable.type === "secret").forEach((variable) => expect(variable.value).toBe(""));
+  });
+
+  it.each(cases)("Bruno (%s): toda variável usada existe no ambiente e vice-versa", (_label, input, exportOptions) => {
+    const files = buildBrunoFiles(input, exportOptions);
+    const environmentFiles = files.filter((file) => file.path.includes("/environments/"));
+    expect(environmentFiles).toHaveLength(1);
+    const { vars, secret } = parseBruEnvironment(environmentFiles[0].content);
+    const requestText = files.filter((file) => file.path.endsWith(".bru") && !file.path.includes("/environments/")).map((file) => file.content).join("\n");
+    expect([...usedVariables(requestText)].sort()).toEqual([...Object.keys(vars), ...secret].sort());
+    expect(environmentFiles[0].content).not.toMatch(REAL_SECRETS);
+    expect(secret.filter((name) => name in vars)).toEqual([]);
+  });
+
+  it("o ambiente do Bruno não quebra com valores especiais e o nome do arquivo é o do site", () => {
+    const special = groupRequests([captured({ url: "https://localhost:3001/api/x" })]);
+    const files = buildBrunoFiles(special, { name: "C", baseOrigin: "https://localhost:3001", environmentName: "loc}al\n:host" });
+    const environment = files.find((file) => file.path.includes("/environments/"));
+    expect(environment.path).toBe("C/environments/loc}al -host.bru");
+    expect(parseBruEnvironment(environment.content).vars).toEqual({ baseUrl: "https://localhost:3001" });
+    expect(buildPostmanEnvironment(special, { name: "C", baseOrigin: "https://localhost:3001" }).name).toBe("localhost:3001");
+    // Sem origem da página, o ambiente leva o nome da collection.
+    expect(buildPostmanEnvironment(special, { name: "C" }).name).toBe("C");
+  });
+});
 
 describe("createZip", () => {
   it("empacota os arquivos sem compressão, com CRC32 correto e nomes UTF-8", () => {
