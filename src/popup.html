@@ -73,6 +73,7 @@
           <button id="automatic-mapping-tab" class="mapping-subtab active" type="button" role="tab" aria-selected="true" aria-controls="automatic-mapping-panel">Campos</button>
           <button id="playground-mapping-tab" class="mapping-subtab" type="button" role="tab" aria-selected="false" aria-controls="playground-mapping-panel" tabindex="-1">Testar seletor</button>
           <button id="selector-edition-mapping-tab" class="mapping-subtab" type="button" role="tab" aria-selected="false" aria-controls="selector-edition-mapping-panel" tabindex="-1">Editar seletores</button>
+          <button id="endpoint-mapping-tab" class="mapping-subtab" type="button" role="tab" aria-selected="false" aria-controls="endpoint-mapping-panel" tabindex="-1">Endpoints</button>
         </div>
         <div id="automatic-mapping-panel" class="mapping-subpanel" role="tabpanel" aria-labelledby="automatic-mapping-tab">
           <div class="mapping-toolbar">
@@ -167,6 +168,39 @@
         <div id="selector-edition-mapping-panel" class="mapping-subpanel" role="tabpanel" aria-labelledby="selector-edition-mapping-tab" hidden>
           <p id="selector-editor-status" class="page-fields-status" aria-live="polite">Carregando seletores salvos…</p>
           <div id="selector-editor-list" class="selector-editor-list"></div>
+        </div>
+        <div id="endpoint-mapping-panel" class="mapping-subpanel endpoint-panel" role="tabpanel" aria-labelledby="endpoint-mapping-tab" hidden>
+          <div class="mapping-toolbar">
+            <span id="endpoint-count" class="mapping-count" aria-live="polite">Nenhuma requisição</span>
+            <div class="mapping-toolbar-actions">
+              <button id="endpoint-toggle-button" class="toolbar-button endpoint-toggle" type="button" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"></circle><circle cx="12" cy="12" r="2.5"></circle></svg>
+                <span>Iniciar mapeamento</span>
+              </button>
+            </div>
+          </div>
+          <p id="endpoint-status" class="page-fields-status" role="status" aria-live="polite">Clique em Iniciar mapeamento e navegue na página. A extensão anota as requisições XHR/fetch da página monitorada.</p>
+          <details class="endpoint-options">
+            <summary class="options-label">Filtros e credenciais</summary>
+            <div class="endpoint-options-body">
+              <label class="checkbox-option"><input id="endpoint-ignore-static" type="checkbox" checked><span>Ignorar arquivos estáticos (JS, CSS, imagens, fontes)</span></label>
+              <label class="checkbox-option"><input id="endpoint-ignore-analytics" type="checkbox" checked><span>Ignorar serviços de métricas e anúncios</span></label>
+              <label class="checkbox-option"><input id="endpoint-same-origin" type="checkbox"><span>Só o domínio da página</span></label>
+              <fieldset class="endpoint-credentials">
+                <legend class="options-label">Tokens, cookies e senhas</legend>
+                <label class="checkbox-option"><input type="radio" name="endpoint-credential-mode" value="mask" checked><span>Mascarar como variáveis ({{authToken}})</span></label>
+                <label class="checkbox-option"><input type="radio" name="endpoint-credential-mode" value="remove"><span>Remover da collection</span></label>
+              </fieldset>
+              <p class="options-hint">Os valores reais nunca são guardados: já na captura, credenciais viram variáveis vazias.</p>
+            </div>
+          </details>
+          <div id="endpoint-list" class="endpoint-list"></div>
+          <div class="endpoint-actions">
+            <button id="endpoint-discard-button" class="copy-all-button history-delete-button" type="button" disabled>Descartar</button>
+            <button id="endpoint-export-postman-button" class="copy-all-button" type="button" disabled>Exportar Postman</button>
+            <button id="endpoint-export-bruno-button" class="copy-all-button" type="button" disabled>Exportar Bruno</button>
+          </div>
+          <p class="endpoint-note">Ao exportar, a captura é apagada da extensão. Fechar o navegador também apaga tudo.</p>
         </div>
         </div>
       </section>

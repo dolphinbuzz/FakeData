@@ -357,7 +357,10 @@ describe("modal de atalhos - textos, padrões e storage", () => {
     let onChangedListener = null;
     await setup({
       configure: (mock) => {
-        mock.storage.onChanged = { addListener: vi.fn((listener) => { onChangedListener = listener; }) };
+        // Como no Chrome, vários módulos podem ouvir storage.onChanged.
+        const listeners = [];
+        onChangedListener = (...args) => listeners.forEach((listener) => listener(...args));
+        mock.storage.onChanged = { addListener: vi.fn((listener) => listeners.push(listener)) };
       }
     });
     onChangedListener({ [STORAGE_KEY]: { newValue: { mark: "Alt+K" } } }, "local");

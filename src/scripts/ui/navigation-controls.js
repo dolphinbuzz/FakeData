@@ -5,7 +5,7 @@ const SUN_ICON = '<svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true"
 const MOON_ICON = '<svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10z"></path></svg>';
 
 // getShortcuts devolve os atalhos configurados (ação → "Alt+Shift+S"); sem ele valem os padrões.
-export function initNavigationControls({ refs, onSelectorEditionOpen, getShortcuts = () => DEFAULT_SHORTCUTS }) {
+export function initNavigationControls({ refs, onSelectorEditionOpen, onEndpointsOpen, getShortcuts = () => DEFAULT_SHORTCUTS }) {
   const {
     themeToggle,
     openSidepanelButton,
@@ -20,6 +20,8 @@ export function initNavigationControls({ refs, onSelectorEditionOpen, getShortcu
     playgroundMappingPanel,
     selectorEditionMappingTab,
     selectorEditionMappingPanel,
+    endpointMappingTab,
+    endpointMappingPanel,
     popupHiddenElements,
     shortcuts
   } = refs;
@@ -49,12 +51,13 @@ export function initNavigationControls({ refs, onSelectorEditionOpen, getShortcu
     mappingPanel.hidden = isGenerator;
   }
 
-  // Subabas do mapeamento: Campos, Testar seletor e Editar seletores.
+  // Subabas do mapeamento: Campos, Testar seletor, Editar seletores e Endpoints.
   function activateMappingSubtab(tabName) {
     const subtabs = [
       ["automatic", automaticMappingTab, automaticMappingPanel],
       ["playground", playgroundMappingTab, playgroundMappingPanel],
-      ["selector-edition", selectorEditionMappingTab, selectorEditionMappingPanel]
+      ["selector-edition", selectorEditionMappingTab, selectorEditionMappingPanel],
+      ["endpoints", endpointMappingTab, endpointMappingPanel]
     ].filter(([, tab, panel]) => tab && panel);
     if (!subtabs.some(([name]) => name === tabName)) return;
     subtabs.forEach(([name, tab, panel]) => {
@@ -65,6 +68,7 @@ export function initNavigationControls({ refs, onSelectorEditionOpen, getShortcu
       panel.hidden = !active;
     });
     if (tabName === "selector-edition" && onSelectorEditionOpen) onSelectorEditionOpen();
+    if (tabName === "endpoints" && onEndpointsOpen) onEndpointsOpen();
   }
 
   function applyPopupMode(isPopup) {
@@ -167,6 +171,7 @@ export function initNavigationControls({ refs, onSelectorEditionOpen, getShortcu
   if (automaticMappingTab) automaticMappingTab.addEventListener("click", () => activateMappingSubtab("automatic"));
   if (playgroundMappingTab) playgroundMappingTab.addEventListener("click", () => activateMappingSubtab("playground"));
   if (selectorEditionMappingTab) selectorEditionMappingTab.addEventListener("click", () => activateMappingSubtab("selector-edition"));
+  if (endpointMappingTab) endpointMappingTab.addEventListener("click", () => activateMappingSubtab("endpoints"));
   document.addEventListener("keydown", handleShortcut);
 
   return { applyPopupMode, detectPopupMode, activateTab, activateMappingSubtab, closeCurrentSidePanel, runShortcutAction };

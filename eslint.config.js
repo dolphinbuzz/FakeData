@@ -23,7 +23,7 @@ export default [
     }
   },
   {
-    files: ["src/scripts/content.js"],
+    files: ["src/scripts/content.js", "src/scripts/endpoint-recorder.js", "src/scripts/endpoint-collector.js"],
     languageOptions: { sourceType: "script" }
   },
   {

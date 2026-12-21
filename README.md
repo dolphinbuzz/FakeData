@@ -140,15 +140,27 @@ Na subaba **Editar seletores** (antes chamada Selector Edition, ao lado de Testa
 
 Seletores vazios ou com sintaxe CSS inválida não são salvos. Um seletor editado à mão passa a ter a regra `manual`. Se o mapeamento editado estiver carregado na subaba Campos, ele é atualizado na hora. Como a edição não depende da página aberta, a validação é só de sintaxe: use a subaba Testar seletor para conferir se o seletor encontra o elemento.
 
+### Subaba Endpoints (mapeamento de endpoints)
+
+Na subaba **Endpoints** (painel lateral e aba; o popup fecha ao clicar na página):
+
+1. Escolha a página em **Página** e clique em **Iniciar mapeamento**. Navegue normalmente: as requisições XHR/fetch da origem da página entram na lista, mesmo trocando de página dentro do mesmo site.
+2. A lista agrupa por domínio e evita duplicatas: a mesma chamada com IDs diferentes (`/api/users/42` e `/api/users/7`) vira `GET /api/users/:userId ×2`. **cURL** copia o cURL daquele endpoint e **×** tira o endpoint da collection. "corpo cortado" indica corpo acima de 16 KB.
+3. Em **Filtros e credenciais**: por padrão ficam de fora arquivos estáticos (JS, CSS, imagens, fontes) e serviços de métricas/anúncios; marque para incluí-los ou para ver só o domínio da página. Tokens, cookies e senhas são trocados por variáveis (`Bearer {{authToken}}`, `{{cookie}}`, `{{apiKey}}`…) já na captura; ao exportar, escolha mantê-los como variáveis ou removê-los.
+4. Clique em **Finalizar** e em **Exportar Postman** (Collection v2.1, `.postman_collection.json`) ou **Exportar Bruno** (ZIP com a pasta da collection em `.bru`: descompacte e abra/importe a pasta no Bruno). As collections trazem `{{baseUrl}}`, testes de status e tempo de resposta e, no login, um script que guarda o token na variável `authToken`.
+5. Depois de exportar (ou em **Descartar**), a captura é apagada da extensão. Fechar a aba mapeada para a captura e mantém a lista para exportar; fechar o navegador apaga tudo.
+
+Limites: 200 requisições por página carregada e 500 por mapeamento. Requisições feitas antes de iniciar, imagens, scripts e cookies que o navegador envia sozinho não aparecem. Detalhes em `docs/11-registro-decisoes.md` (ADR 015).
+
 Seletores inválidos são sinalizados no próprio campo. O gerador prioriza `id` único, atributos de teste, ARIA/semânticos, `value`, `ng-model`, `name` e `type`; classes e estilos não são usados. Fallbacks estruturais ficam marcados como frágeis. **Copiar JSON dos seletores**, no menu **⋯** da subaba Campos, copia somente os pares `locatorName: selector`.
 
 ## Armazenamento e privacidade
 
-Perfis, valores fixos, valores usados, catálogo de veículos e preferência de UF são salvos apenas no armazenamento local do navegador. A extensão não possui backend nem envia os dados para a internet. Consulte `PRIVACY_POLICY.md` ou o link **Privacidade** no rodapé para detalhes.
+Perfis, valores fixos, valores usados, catálogo de veículos e preferência de UF são salvos apenas no armazenamento local do navegador. O mapeamento de endpoints fica só em memória (`chrome.storage.session`), com credenciais já mascaradas, e é apagado ao exportar, descartar ou fechar o navegador. A extensão não possui backend nem envia os dados para a internet. Consulte `PRIVACY_POLICY.md` ou o link **Privacidade** no rodapé para detalhes.
 
 ## Segurança
 
-- **Zero rede**: a extensão não faz nenhuma requisição HTTP externa. Toda a lógica roda localmente no navegador.
+- **Zero rede**: a única requisição externa é a consulta de CEP/municípios na BrasilAPI. O mapeamento de endpoints só observa as requisições que a própria página faz e nunca envia nada; a collection sai apenas como arquivo baixado ou cURL copiado.
 - **CSP restrita**: `script-src 'self'; object-src 'self'` — sem `unsafe-eval`, sem `unsafe-inline`.
 - **Permissões mínimas**: apenas `storage`, `activeTab`, `scripting` e `sidePanel`.
 - **Sanitização de saída**: todo conteúdo do usuário é escapado via `escapeHtml()` antes de ser injetado no DOM (previne XSS).
@@ -208,6 +220,8 @@ FakeData/
 │   ├── scripts/
 │   │   ├── app.js
 │   │   ├── content.js
+│   │   ├── endpoint-recorder.js # captura fetch/XHR no mundo MAIN (mapeamento de endpoints)
+│   │   ├── endpoint-collector.js # content script que valida e grava a captura
 │   │   ├── generators.js        # barrel da API pública
 │   │   ├── generators/          # implementação por domínio
 │   │   ├── messages.js
@@ -218,6 +232,8 @@ FakeData/
 │   │   │   ├── mapping-types.js
 │   │   │   └── vehicle-catalog.js
 │   │   ├── domain/
+│   │   │   ├── endpoint-capture.js  # mascaramento, filtro, agrupamento e cURL
+│   │   │   ├── endpoint-export.js   # Postman v2.1, Bruno (.bru) e ZIP
 │   │   │   ├── field-merge.js
 │   │   │   ├── field-value.js
 │   │   │   ├── html-utils.js
@@ -226,11 +242,13 @@ FakeData/
 │   │   │   ├── vehicle-context.js
 │   │   │   └── batch-export.js
 │   │   ├── services/
+│   │   │   ├── endpoint-mapping-service.js
 │   │   │   ├── profiles-repository.js
 │   │   │   └── tabs-service.js
 │   │   ├── state/
 │   │   │   └── app-store.js
 │   │   └── ui/
+│   │       ├── endpoint-mapping-panel.js
 │   │       ├── generator-panel.js
 │   │       ├── navigation-controls.js
 │   │       ├── page-fields-panel.js

@@ -14,6 +14,8 @@ import { initProfileControls } from "./ui/profile-controls.js";
 import { initNavigationControls } from "./ui/navigation-controls.js";
 import { initActionMenu, initFillOptionsPanel } from "./ui/action-menu.js";
 import { initShortcutsModal } from "./ui/shortcuts-modal.js";
+import { initEndpointMappingPanel } from "./ui/endpoint-mapping-panel.js";
+import { downloadFile } from "./ui/download.js";
 
 import { state } from "./state/app-store.js";
 
@@ -180,8 +182,29 @@ const shortcutsModal = initShortcutsModal({
   }
 });
 
+// Subaba Endpoints: mapeamento de endpoints com exportação para Postman e Bruno.
+const endpointMappingPanel = initEndpointMappingPanel({
+  refs: {
+    toggleButton: document.querySelector("#endpoint-toggle-button"),
+    status: document.querySelector("#endpoint-status"),
+    count: document.querySelector("#endpoint-count"),
+    list: document.querySelector("#endpoint-list"),
+    discardButton: document.querySelector("#endpoint-discard-button"),
+    exportPostmanButton: document.querySelector("#endpoint-export-postman-button"),
+    exportBrunoButton: document.querySelector("#endpoint-export-bruno-button"),
+    ignoreStatic: document.querySelector("#endpoint-ignore-static"),
+    ignoreAnalytics: document.querySelector("#endpoint-ignore-analytics"),
+    sameOrigin: document.querySelector("#endpoint-same-origin"),
+    credentialInputs: [...document.querySelectorAll('input[name="endpoint-credential-mode"]')]
+  },
+  getSelectedTab,
+  downloadFile,
+  copyText
+});
+
 const navigationControls = initNavigationControls({
   onSelectorEditionOpen: selectorEditor.refresh,
+  onEndpointsOpen: () => endpointMappingPanel.refresh(),
   getShortcuts: shortcutsModal.getShortcuts,
   refs: {
     themeToggle: document.querySelector("#theme-toggle"),
@@ -197,6 +220,8 @@ const navigationControls = initNavigationControls({
     playgroundMappingPanel: document.querySelector("#playground-mapping-panel"),
     selectorEditionMappingTab: document.querySelector("#selector-edition-mapping-tab"),
     selectorEditionMappingPanel: document.querySelector("#selector-edition-mapping-panel"),
+    endpointMappingTab: document.querySelector("#endpoint-mapping-tab"),
+    endpointMappingPanel: document.querySelector("#endpoint-mapping-panel"),
     popupHiddenElements: [
       document.querySelector("#generator-tab"),
       document.querySelector("#generator-panel"),
@@ -204,6 +229,9 @@ const navigationControls = initNavigationControls({
       document.querySelector("#playground-mapping-panel"),
       document.querySelector("#selector-edition-mapping-tab"),
       document.querySelector("#selector-edition-mapping-panel"),
+      // O popup fecha ao clicar na página: o mapeamento de endpoints fica no painel e na aba.
+      document.querySelector("#endpoint-mapping-tab"),
+      document.querySelector("#endpoint-mapping-panel"),
       addSelectorButton,
       markAllButton,
       saveMappingsButton,
@@ -274,6 +302,7 @@ initFillOptionsPanel({
 
 vehicleCatalogPanel.load();
 shortcutsModal.load();
+endpointMappingPanel.load();
 migrateLegacyProfiles(() => {
   loadFloatingControlsPreference(() => {
     navigationControls.detectPopupMode((isPopup) => {
@@ -304,6 +333,7 @@ if (chrome.tabs && chrome.tabs.onUpdated) {
 if (chrome.tabs && chrome.tabs.onRemoved) {
   chrome.tabs.onRemoved.addListener((tabId) => {
     forgetFilledFields(tabId);
+    endpointMappingPanel.handleTabRemoved(tabId);
     const selectedTabRemoved = state.selectedTabId === tabId;
     if (selectedTabRemoved) {
       state.selectedTabId = null;
