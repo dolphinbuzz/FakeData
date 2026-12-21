@@ -2,11 +2,13 @@
 # Pre-push: gate de vulnerabilidades de dependencia.
 #
 # O comando correto e `npm audit` (nao existe `git audit`). Fluxo:
-#   1. `npm audit` sem vulnerabilidades        -> libera o push (exit 0).
+#   1. `npm audit` sem vulnerabilidades        -> libera o push (exit 0), desde que
+#      package.json e o lockfile nao tenham mudancas fora de commit (passo 5).
 #   2. Com vulnerabilidades                    -> `npm audit fix` (correcao dentro dos ranges).
 #   3. Reaudita; se ainda houver               -> `npm audit fix --force` (pode subir major).
 #   4. Reaudita; se ainda houver               -> lista as dependencias vulneraveis e bloqueia.
-#   5. Correcoes aplicadas alteraram arquivos versionados? -> bloqueia para que o
+#   5. Arquivos de dependencia com mudancas fora de commit (vindas das correcoes
+#      acima ou de uma tentativa anterior)?      -> bloqueia para que o
 #      lockfile corrigido seja commitado antes do push: o push envia commits, nao a
 #      working tree, entao sem commit a correcao nao sobe junto com o codigo.
 #
@@ -97,6 +99,18 @@ if [ "$status" -eq 2 ]; then
 fi
 
 if [ "$status" -eq 0 ]; then
+  # Audit limpo sobre a working tree nao basta: o push envia commits. Se package.json
+  # ou o lockfile tem mudancas fora de commit (por exemplo, um `npm audit fix` de uma
+  # tentativa anterior), o audit local passa mas o lockfile commitado continua
+  # vulneravel e o CI falha. Bloqueia ate commitar ou descartar essas mudancas.
+  if pkg_changed; then
+    echo "" >&2
+    echo "PUSH BLOQUEADO: npm audit passou na working tree, mas ha mudancas fora de commit em:" >&2
+    git status --porcelain -- "${PKG_FILES[@]}" >&2
+    echo "O push envia commits, nao a working tree: o CI audita o lockfile commitado." >&2
+    echo "Investigue com 'git diff -- package.json package-lock.json', faca commit (ou descarte) e rode o push novamente." >&2
+    exit 1
+  fi
   echo "npm audit: nenhuma vulnerabilidade encontrada."
   exit 0
 fi
