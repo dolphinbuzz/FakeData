@@ -8,6 +8,10 @@ import { escapeHtml } from "../domain/html-utils.js";
 import { mergeScannedFields } from "../domain/field-merge.js";
 import { normalizePageUrl, getBaseUrl } from "../domain/url-utils.js";
 
+// Ícones das etiquetas: o estado nunca é dito só pela cor (marca-texto e triângulo de alerta).
+const MARK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5-8 8H6v-5z"></path><path d="M4 21h9"></path></svg>';
+const WARNING_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19z"></path><path d="M12 10v4M12 17v.5"></path></svg>';
+
 /**
  * Cria o painel de campos e registra seus listeners.
  *
@@ -211,7 +215,7 @@ export function initPageFieldsPanel({
       // Mapeamentos antigos podem ter selectorStatus "template" (funcionalidade removida): caem em "Seletor frágil".
       const warningLabel = "Seletor frágil";
       return `
-        <div class="page-field${marked ? " is-marked" : ""}${field.filled ? " is-filled" : ""}" data-index="${index}">
+        <div class="page-field${marked ? " is-marked" : ""}${field.filled ? " is-filled" : ""}${hasWarning ? " is-fragile" : ""}" data-index="${index}">
           <div class="page-field-heading">
             <span class="page-field-label" title="${escapeHtml(field.label)}">${escapeHtml(field.label)}</span>
             <input class="page-field-label-editor" type="text" aria-label="Nome do campo mapeado" value="${escapeHtml(field.label)}" hidden>
@@ -222,8 +226,8 @@ export function initPageFieldsPanel({
           </div>
           <div class="page-field-chips">
             <span class="field-chip chip-filled" ${field.filled ? "" : "hidden"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Preenchido</span>
-            <span class="field-chip chip-marked" ${marked ? "" : "hidden"}>Marcado na página</span>
-            ${hasWarning ? `<span class="field-chip chip-warning field-warning" title="${escapeHtml(warningText)}" aria-label="${escapeHtml(`${warningLabel}: ${warningText}`)}">${warningLabel}</span>` : ""}
+            <span class="field-chip chip-marked" ${marked ? "" : "hidden"}>${MARK_ICON}Marcado na página</span>
+            ${hasWarning ? `<span class="field-chip chip-warning field-warning" title="${escapeHtml(warningText)}" aria-label="${escapeHtml(`${warningLabel}: ${warningText}`)}">${WARNING_ICON}${warningLabel}</span>` : ""}
             ${field.required ? `<span class="field-chip chip-required field-required" title="Campo obrigatório">obrigatório</span>` : ""}
           </div>
           <div class="page-field-type-control">

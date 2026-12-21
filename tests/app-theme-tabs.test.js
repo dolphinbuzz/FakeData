@@ -18,13 +18,9 @@ afterEach(() => {
   appUtils.cleanup();
 });
 
-describe("popup app - tema, abas e clipboard", () => {
-  it("altera tema, abas e copia um resultado gerado", async () => {
-    expect(document.documentElement.dataset.theme).toBe("dark");
-    click("#theme-toggle");
-    expect(document.documentElement.dataset.theme).toBe("light");
-    expect(localStorage.getItem("fakedata-theme")).toBe("light");
-
+describe("popup app - abas e clipboard", () => {
+  // A troca de tema virou o menu Aparência: ver tests/app-appearance.test.js.
+  it("alterna as abas e copia um resultado gerado", async () => {
     click("#mapping-tab");
     expect(document.querySelector("#mapping-panel").hidden).toBe(false);
     click("#generator-tab");

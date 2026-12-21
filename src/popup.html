@@ -4,8 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>FakeData</title>
+    <link rel="stylesheet" href="styles/themes.css">
     <link rel="stylesheet" href="styles/popup.css">
     <script src="scripts/view-mode.js"></script>
+    <script src="scripts/theme-boot.js"></script>
   </head>
   <body>
     <main class="app">
@@ -16,9 +18,36 @@
           <p>Dados falsos para seus testes</p>
         </div>
         <div class="hero-actions">
-          <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Ativar tema claro">
-            <svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
-          </button>
+          <div class="menu-anchor appearance-anchor">
+            <button id="appearance-button" class="theme-toggle appearance-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="appearance-menu" aria-label="Aparência" title="Aparência">
+              <svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path class="theme-icon-half" d="M12 4a8 8 0 0 1 0 16z"></path></svg>
+            </button>
+            <div id="appearance-menu" class="action-menu appearance-menu" role="menu" aria-label="Aparência" hidden>
+              <div class="appearance-group" role="group" aria-label="Tema">
+                <span class="appearance-group-label" aria-hidden="true">Tema</span>
+                <div id="appearance-theme-options" class="appearance-theme-options"></div>
+                <button id="edit-custom-theme-button" class="appearance-edit" type="button" role="menuitem" aria-haspopup="dialog" aria-controls="custom-theme-modal"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg><span>Editar tema personalizado</span></button>
+              </div>
+              <div class="appearance-group" role="group" aria-label="Tamanho do texto">
+                <span class="appearance-group-label" aria-hidden="true">Tamanho do texto</span>
+                <div class="appearance-segmented">
+                  <button type="button" role="menuitemradio" aria-checked="true" data-text-size-choice="normal">Normal</button>
+                  <button type="button" role="menuitemradio" aria-checked="false" data-text-size-choice="large">Grande</button>
+                  <button type="button" role="menuitemradio" aria-checked="false" data-text-size-choice="larger">Maior</button>
+                </div>
+              </div>
+              <div class="appearance-group" role="group" aria-label="Leitura">
+                <button id="appearance-spacing" class="appearance-check" type="button" role="menuitemcheckbox" aria-checked="false"><span class="appearance-checkbox" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span>Mais espaço entre linhas e botões</span></button>
+              </div>
+              <div class="appearance-group" role="group" aria-label="Animações">
+                <span class="appearance-group-label" aria-hidden="true">Animações</span>
+                <div class="appearance-segmented">
+                  <button type="button" role="menuitemradio" aria-checked="true" data-motion-choice="system">Seguir o sistema</button>
+                  <button type="button" role="menuitemradio" aria-checked="false" data-motion-choice="reduce">Reduzir</button>
+                </div>
+              </div>
+            </div>
+          </div>
           <button id="maximize-button" class="maximize-button" type="button" title="Abrir em uma nova aba" aria-label="Abrir extensão em uma nova aba">
             <svg class="maximize-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M9 4H4v5M15 4h5v5M20 15v5h-5M9 20H4v-5"></path>
@@ -384,6 +413,74 @@
         <p id="shortcuts-status" class="shortcuts-status" role="status" aria-live="polite"></p>
         <div class="mapping-modal-actions">
           <button id="restore-shortcuts-button" class="copy-all-button" type="button">Restaurar padrões</button>
+        </div>
+      </section>
+    </div>
+    <div id="custom-theme-modal" class="mapping-modal custom-theme-modal" hidden>
+      <div class="mapping-modal-backdrop" data-custom-theme-close></div>
+      <section class="mapping-modal-dialog custom-theme-dialog" role="dialog" aria-modal="true" aria-labelledby="custom-theme-title" aria-describedby="custom-theme-hint">
+        <div class="vehicle-catalog-modal-heading">
+          <h2 id="custom-theme-title">Tema personalizado</h2>
+          <button id="close-custom-theme-button" class="icon-button" type="button" aria-label="Fechar sem salvar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+          </button>
+        </div>
+        <p id="custom-theme-hint" class="shortcuts-hint">Escolha quatro cores. Cartões, bordas e texto secundário são calculados a partir delas e ajustados para continuar legíveis. O editor fica no tema de base; só a prévia muda.</p>
+        <div class="custom-theme-layout">
+          <div class="custom-theme-controls">
+            <label class="custom-theme-base" for="custom-theme-base">Começar de</label>
+            <select id="custom-theme-base"></select>
+            <div class="custom-color-row">
+              <label for="custom-color-background" class="custom-color-name">Fundo<small>Janela, cartões e campos</small></label>
+              <div class="custom-color-inputs"><input id="custom-color-background" type="color" data-color-key="background"><input id="custom-hex-background" class="custom-color-hex" type="text" data-color-key="background" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Fundo: código hexadecimal"></div>
+              <span class="custom-color-ratio" data-ratio-for="background"></span>
+            </div>
+            <div class="custom-color-row">
+              <label for="custom-color-text" class="custom-color-name">Texto<small>O texto secundário é calculado a partir dele</small></label>
+              <div class="custom-color-inputs"><input id="custom-color-text" type="color" data-color-key="text"><input id="custom-hex-text" class="custom-color-hex" type="text" data-color-key="text" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Texto: código hexadecimal"></div>
+              <span class="custom-color-ratio" data-ratio-for="text"></span>
+            </div>
+            <div class="custom-color-row">
+              <label for="custom-color-accent" class="custom-color-name">Ação<small>Preencher todos, aba ativa e foco</small></label>
+              <div class="custom-color-inputs"><input id="custom-color-accent" type="color" data-color-key="accent"><input id="custom-hex-accent" class="custom-color-hex" type="text" data-color-key="accent" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Ação: código hexadecimal"></div>
+              <span class="custom-color-ratio" data-ratio-for="accent"></span>
+            </div>
+            <div class="custom-color-row">
+              <label for="custom-color-mark" class="custom-color-name">Marca-texto<small>Campo marcado, aqui e na página</small></label>
+              <div class="custom-color-inputs"><input id="custom-color-mark" type="color" data-color-key="mark"><input id="custom-hex-mark" class="custom-color-hex" type="text" data-color-key="mark" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Marca-texto: código hexadecimal"></div>
+              <span class="custom-color-ratio" data-ratio-for="mark"></span>
+            </div>
+            <div id="custom-theme-alert" class="custom-theme-alert" role="status" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19z"></path><path d="M12 10v4M12 17v.5"></path></svg>
+              <div>
+                <p id="custom-theme-alert-text"></p>
+                <button id="custom-theme-fix" class="copy-all-button" type="button"></button>
+              </div>
+            </div>
+            <p class="custom-theme-note">As cores de erro e de “Preenchido” vêm do tema de base e são ajustadas para ficar legíveis no seu fundo.</p>
+          </div>
+          <div class="custom-theme-preview-wrap">
+            <span id="custom-theme-preview-label" class="custom-theme-base">Prévia</span>
+            <div id="custom-theme-preview" class="custom-theme-preview" data-theme="custom" inert role="img" aria-labelledby="custom-theme-preview-label">
+              <div class="preview-tabs"><span class="preview-tab is-active">Mapear campos</span><span class="preview-tab">Gerar dados</span></div>
+              <div class="preview-card is-marked">
+                <div class="preview-card-head"><b>CPF</b><span>texto</span></div>
+                <div class="preview-chips"><span class="field-chip chip-marked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5-8 8H6v-5z"></path><path d="M4 21h9"></path></svg>Marcado na página</span><span class="field-chip chip-warning"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19z"></path><path d="M12 10v4M12 17v.5"></path></svg>Seletor frágil</span></div>
+                <span class="preview-input">#cpf</span>
+                <span class="preview-muted">Gerado ao preencher</span>
+              </div>
+              <div class="preview-card is-filled">
+                <div class="preview-card-head"><b>Nome completo</b><span>texto</span></div>
+                <div class="preview-chips"><span class="field-chip chip-filled"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Preenchido</span></div>
+                <span class="preview-input">Davi Gomes Martins</span>
+              </div>
+              <div class="preview-bar"><span class="preview-button is-ghost">Limpar</span><span class="preview-button">Salvar</span><span class="preview-button is-primary">Preencher todos</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="mapping-modal-actions custom-theme-actions">
+          <button id="custom-theme-reset" class="copy-all-button" type="button">Restaurar padrão</button>
+          <button id="custom-theme-save" class="generate-button compact-button" type="button">Salvar tema</button>
         </div>
       </section>
     </div>
