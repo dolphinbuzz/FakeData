@@ -145,7 +145,7 @@ Formato: `rota-contexto-tipo` (ex: `cadastro-email-email`)
 
 Com a função ativa, o usuário navega normalmente pelo site e a extensão salva sozinha os elementos de cada tela (campos e botões). Cada estado vira um **mapeamento normal** no grupo do site (`fakedata-field-mappings[baseUrl].pages`), que aparece no select Mapeamento, em Campos e em Editar seletores.
 
-- **Iniciar**: botão **Automático** (Mapear automaticamente) na barra de Campos, ao lado de Escanear, com a página do site aberta. Vale só para a **origem** (protocolo + host + porta) da página monitorada naquele momento.
+- **Iniciar**: botão **Mapear automaticamente** na barra de Campos, ao lado de Escanear (um balão explica a função ao passar o mouse ou focar com o teclado), com a página do site aberta. Vale só para a **origem** (protocolo + host + porta) da página monitorada naquele momento.
 - **Indicador**: na extensão, uma barra abaixo da barra de ferramentas ("Mapeando *host* automaticamente", com **Pausar/Retomar** e **Finalizar**); na página, uma pílula discreta no canto inferior esquerdo ("FakeData mapeando · estado N · M elementos") com os mesmos botões. Pausar ou finalizar por um lado reflete no outro (via `storage.onChanged`).
 - **Finalizar**: tira o registro do content script e mostra quantos estados e caminhos foram gravados durante a sessão.
 

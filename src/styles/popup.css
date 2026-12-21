@@ -1693,6 +1693,57 @@ footer {
   margin-top: 14px;
 }
 
+/* Balão explicativo (botão Mapear automaticamente): aparece no hover e no foco do teclado e
+   some com Esc (classe is-tooltip-dismissed) até o ponteiro ou o foco saírem. Cores invertidas
+   a partir dos tokens do tema, então acompanha todos os temas. */
+.tooltip-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+.tooltip {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 32px));
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--surface);
+  box-shadow: 0 6px 18px var(--shadow-color);
+  font-size: calc(12px * var(--font-scale));
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.12s ease, visibility 0.12s ease;
+}
+
+.tooltip::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  right: 16px;
+  border: 6px solid transparent;
+  border-bottom-color: var(--text);
+}
+
+.tooltip-anchor:hover .tooltip,
+.tooltip-anchor:has(:focus-visible) .tooltip {
+  opacity: 1;
+  visibility: visible;
+}
+
+.tooltip-anchor.is-tooltip-dismissed .tooltip {
+  opacity: 0;
+  visibility: hidden;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -2242,7 +2293,30 @@ footer {
   }
 
   .mapping-toolbar-actions .toolbar-button {
-    padding: 0 7px;
+    padding: 0 6px;
+  }
+
+  /* A barra ocupa a linha toda e os botões quebram linha; o balão se alinha à barra (não ao
+     botão) para caber na largura do painel. */
+  .mapping-toolbar-actions {
+    position: relative;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+
+  .auto-map-anchor {
+    position: static;
+  }
+
+  .auto-map-anchor .tooltip {
+    right: 0;
+    left: 0;
+    width: auto;
+    max-width: none;
+  }
+
+  .auto-map-anchor .tooltip::before {
+    display: none;
   }
 
   #add-selector-button span {
