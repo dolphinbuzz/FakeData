@@ -9,6 +9,7 @@ import { auditJson } from "../src/scripts/domain/mapping-audit.js";
 import { formatLocalDate } from "../src/scripts/domain/selector-export.js";
 import { readZipArchive } from "./helpers/zip-reader.js";
 import { toQaSlug } from "../src/scripts/domain/qa-selector.js";
+import { answerConfirm, confirmTexts } from "./helpers/confirm-dialog.js";
 
 const SITE = "https://sistema.example.test";
 const OTHER_SITE = "https://outro.example.test";
@@ -316,15 +317,14 @@ describe("popup app - Editar seletores", () => {
     await openSelectorEdition();
     click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
 
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
     click(".selector-editor-discard");
     await nextTick();
-    expect(confirmSpy).toHaveBeenCalledWith('Excluir o mapeamento "Cadastro de cliente"? Esta ação não pode ser desfeita.');
+    expect(confirmTexts().message).toBe('Excluir o mapeamento "Cadastro de cliente"? Esta ação não pode ser desfeita.');
+    await answerConfirm(false);
     expect(storedProfile(SITE, "perfil-cadastro")).toBeDefined();
 
-    confirmSpy.mockReturnValue(true);
     click(".selector-editor-discard");
-    await nextTick();
+    await answerConfirm(true);
     expect(appUtils.getStorageData()["fakedata-field-mappings"][SITE].pages).toEqual([]);
     expect(storedProfile(OTHER_SITE, "perfil-outro")).toEqual(otherProfile);
     expect(profileArticle("perfil-cadastro")).toBeNull();
@@ -779,11 +779,11 @@ describe("popup app - Selector Edition: Excluir seletor", () => {
   it("pede confirmação citando campo e seletor; cancelar não exclui nada", async () => {
     await setup();
     await openProfile();
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
     removeButton(1).click();
     await nextTick();
 
-    expect(confirmSpy).toHaveBeenCalledWith('Excluir o seletor "#cpf" do campo "CPF"? Esta ação não pode ser desfeita.');
+    expect(confirmTexts().message).toBe('Excluir o seletor "#cpf" do campo "CPF"? Esta ação não pode ser desfeita.');
+    await answerConfirm(false);
     expect(storedProfile(SITE, "perfil-cadastro")).toEqual(profile);
     expect(rowSelectors()).toEqual(["#email", "#cpf"]);
   });
@@ -791,9 +791,8 @@ describe("popup app - Selector Edition: Excluir seletor", () => {
   it("ao confirmar, apaga só aquele seletor do mapeamento certo e atualiza lista, contagem e Copiar JSON", async () => {
     await setup({ profiles: [profile, sameSiteProfile], extraSites: { [OTHER_SITE]: { pages: [otherProfile] } } });
     await openProfile();
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     removeButton(1).click();
-    await nextTick();
+    await answerConfirm(true);
 
     const saved = storedProfile(SITE, "perfil-cadastro");
     expect(saved.name).toBe("Cadastro de cliente");
@@ -821,9 +820,8 @@ describe("popup app - Selector Edition: Excluir seletor", () => {
     select.value = "perfil-cadastro";
     select.dispatchEvent(new Event("change"));
     await openProfile();
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     removeButton(0).click();
-    await nextTick();
+    await answerConfirm(true);
 
     expect([...document.querySelectorAll(".page-field-selector")].map((input) => input.value)).toEqual(["#cpf"]);
     expect(select.value).toBe("perfil-cadastro");
@@ -839,9 +837,8 @@ describe("popup app - Selector Edition: Excluir seletor", () => {
     await nextTick();
     expect(getLastSentMessage(chromeMock, ACTIONS.MARK_FIELD)).toMatchObject({ selector: "#cpf" });
 
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     removeButton(1).click();
-    await nextTick();
+    await answerConfirm(true);
     expect(getLastSentMessage(chromeMock, ACTIONS.UNMARK_FIELD)).toMatchObject({ selector: "#cpf" });
 
     // Nada fica marcado: o botão Marcar/Desmarcar tudo da subaba Campos volta ao estado inicial.
@@ -853,9 +850,8 @@ describe("popup app - Selector Edition: Excluir seletor", () => {
   it("não manda desmarcar quando o campo excluído não estava marcado", async () => {
     await setup();
     await openProfile();
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     removeButton(1).click();
-    await nextTick();
+    await answerConfirm(true);
     expect(getLastSentMessage(chromeMock, ACTIONS.UNMARK_FIELD)).toBeUndefined();
   });
 
@@ -865,9 +861,8 @@ describe("popup app - Selector Edition: Excluir seletor", () => {
     type('.selector-editor-field[data-index="1"] .selector-editor-selector', "#cpf-novo");
     type('.selector-editor-field[data-index="1"] .selector-editor-type', "text");
     type(".selector-editor-name-input", "Nome em edição");
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     removeButton(0).click();
-    await nextTick();
+    await answerConfirm(true);
 
     // No storage sai só o e-mail; o CPF e o nome continuam como estavam salvos.
     const saved = storedProfile(SITE, "perfil-cadastro");
@@ -886,19 +881,18 @@ describe("popup app - Selector Edition: Excluir seletor", () => {
     await setup();
     await openProfile();
     type('.selector-editor-field[data-index="1"] .selector-editor-selector', "#cpf-digitado");
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
     removeButton(1).click();
     await nextTick();
-    expect(confirmSpy).toHaveBeenCalledWith('Excluir o seletor "#cpf" do campo "CPF"? Esta ação não pode ser desfeita.');
+    expect(confirmTexts().message).toBe('Excluir o seletor "#cpf" do campo "CPF"? Esta ação não pode ser desfeita.');
+    await answerConfirm(true);
     expect(storedProfile(SITE, "perfil-cadastro").fields).toEqual([profile.fields[0]]);
   });
 
   it("excluir o último seletor deixa o mapeamento vazio, com Adicionar seletor disponível", async () => {
     await setup({ profiles: [sameSiteProfile] });
     await openProfile("perfil-contato");
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     removeButton(0).click();
-    await nextTick();
+    await answerConfirm(true);
 
     const saved = storedProfile(SITE, "perfil-contato");
     expect(saved).toBeDefined();
@@ -977,11 +971,10 @@ describe("popup app - Selector Edition: lixeira em cada mapeamento", () => {
   it("cancelar a confirmação não exclui nem abre o cartão", async () => {
     await setup({ profiles: [profile, secondProfile] });
     await openSelectorEdition();
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
-
     trashButton("perfil-automatico").click();
     await nextTick();
-    expect(confirmSpy).toHaveBeenCalledWith('Excluir o mapeamento "Automático /cadastro · estado 1"? Esta ação não pode ser desfeita.');
+    expect(confirmTexts().message).toBe('Excluir o mapeamento "Automático /cadastro · estado 1"? Esta ação não pode ser desfeita.');
+    await answerConfirm(false);
     expect(storedProfile(SITE, "perfil-automatico")).toEqual(secondProfile);
     expect(profileArticle("perfil-automatico")).not.toBeNull();
     expect(profileArticle("perfil-automatico").classList.contains("is-open")).toBe(false);
@@ -995,10 +988,9 @@ describe("popup app - Selector Edition: lixeira em cada mapeamento", () => {
     select.dispatchEvent(new Event("change"));
     await openSelectorEdition();
     expect([...select.options].map((option) => option.value)).toEqual(["", "perfil-cadastro", "perfil-automatico"]);
-    vi.spyOn(window, "confirm").mockReturnValue(true);
 
     trashButton("perfil-cadastro").click();
-    await nextTick();
+    await answerConfirm(true);
 
     expect(storedProfile(SITE, "perfil-cadastro")).toBeUndefined();
     expect(storedProfile(SITE, "perfil-automatico")).toEqual(secondProfile);
@@ -1019,10 +1011,9 @@ describe("popup app - Selector Edition: lixeira em cada mapeamento", () => {
     await openSelectorEdition();
     click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
     type('.selector-editor-field[data-index="0"] .selector-editor-selector', "input[type='email']");
-    vi.spyOn(window, "confirm").mockReturnValue(true);
 
     trashButton("perfil-automatico").click();
-    await nextTick();
+    await answerConfirm(true);
 
     expect(profileArticle("perfil-automatico")).toBeNull();
     const article = profileArticle("perfil-cadastro");
@@ -1034,10 +1025,9 @@ describe("popup app - Selector Edition: lixeira em cada mapeamento", () => {
   it("excluir o último mapeamento leva o foco para a lista e mostra a orientação de lista vazia", async () => {
     await setup();
     await openSelectorEdition();
-    vi.spyOn(window, "confirm").mockReturnValue(true);
 
     trashButton("perfil-cadastro").click();
-    await nextTick();
+    await answerConfirm(true);
 
     expect(document.querySelectorAll(".selector-editor-profile")).toHaveLength(0);
     expect(document.querySelector("#selector-editor-status").textContent).toBe(
@@ -1049,10 +1039,9 @@ describe("popup app - Selector Edition: lixeira em cada mapeamento", () => {
   it("sem próximo item, o foco vai para o mapeamento anterior", async () => {
     await setup({ profiles: [profile, secondProfile] });
     await openSelectorEdition();
-    vi.spyOn(window, "confirm").mockReturnValue(true);
 
     trashButton("perfil-automatico").click();
-    await nextTick();
+    await answerConfirm(true);
     expect(document.activeElement).toBe(profileArticle("perfil-cadastro").querySelector(".selector-editor-toggle"));
   });
 
@@ -1201,13 +1190,12 @@ describe("popup app - Editar seletores: Exportar todos os seletores", () => {
 
   it("atualiza a contagem e desativa o botão ao excluir pela lixeira, com outro site na lista", async () => {
     await setupExport({ profiles: [profile, autoProfile], extraSites: { [OTHER_SITE]: { pages: [otherProfile] } } });
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     document.querySelector(`[qa-selector="selector-editor-button-trash-${toQaSlug(autoProfile.id)}"]`).click();
-    await nextTick();
+    await answerConfirm(true);
     expect(button().disabled).toBe(false);
     expect(hint()).toBe(`Baixa um ZIP com os 1 mapeamento(s) de ${SITE}, um arquivo JSON por página.`);
     document.querySelector('[qa-selector="selector-editor-button-trash-perfil-cadastro"]').click();
-    await nextTick();
+    await answerConfirm(true);
     // O outro site continua na lista, mas o site monitorado ficou sem mapeamento.
     expect(document.querySelector('.selector-editor-profile[data-profile-id="perfil-outro"]')).not.toBeNull();
     expect(button().disabled).toBe(true);
@@ -1216,10 +1204,9 @@ describe("popup app - Editar seletores: Exportar todos os seletores", () => {
 
   it("desativa o botão ao excluir o último mapeamento do site", async () => {
     await setupExport();
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
     click(".selector-editor-discard");
-    await nextTick();
+    await answerConfirm(true);
     expect(button().disabled).toBe(true);
   });
 });

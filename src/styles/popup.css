@@ -4432,3 +4432,56 @@ h1 {
 :root:is([data-text-size="large"], [data-text-size="larger"]) .bar-credits > * {
   white-space: nowrap;
 }
+
+/* ===== Modal de confirmação (#confirm-modal, ui/confirm-dialog.js) =====
+   Substitui o window.confirm nas exclusões. Usa a base de .mapping-modal (véu, cartão e
+   z-index) e só acrescenta texto, botões e o vermelho de excluir. Cabe no painel de 300 px:
+   o cartão encolhe com a tela e os botões descem de linha se faltar espaço. */
+.confirm-dialog {
+  width: min(360px, calc(100% - 24px));
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  animation: confirm-dialog-in .14s ease-out;
+}
+
+.confirm-dialog h2 {
+  margin: 0 0 8px;
+}
+
+.confirm-modal-message {
+  margin: 0;
+  color: var(--text);
+  font-size: calc(13px * var(--font-scale));
+  line-height: 1.45;
+  /* Nomes e seletores longos (XPath) quebram em qualquer ponto em vez de vazar do cartão. */
+  overflow-wrap: anywhere;
+}
+
+.confirm-modal-actions {
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.confirm-modal-actions button {
+  min-width: 88px;
+}
+
+/* Excluir: o vermelho do tema (--danger) como fundo e a cor do cartão no texto, que mantém
+   o mesmo contraste do texto de erro sobre o cartão em todos os temas. */
+.confirm-modal-confirm.is-danger {
+  background: var(--danger);
+  color: var(--surface);
+}
+
+/* No hover o vermelho anda em direção à cor do texto, o que só aumenta o contraste com o
+   texto do botão (no claro escurece, no escuro clareia). */
+.confirm-modal-confirm.is-danger:hover {
+  background: color-mix(in srgb, var(--danger) 86%, var(--text));
+}
+
+@keyframes confirm-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(.98);
+  }
+}

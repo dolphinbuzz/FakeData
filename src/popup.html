@@ -535,6 +535,17 @@
         </div>
       </section>
     </div>
+    <div id="confirm-modal" qa-selector="confirm-modal-overlay" class="mapping-modal confirm-modal" hidden>
+      <div class="mapping-modal-backdrop" data-confirm-modal-close qa-selector="confirm-modal-backdrop"></div>
+      <section class="mapping-modal-dialog confirm-dialog" qa-selector="confirm-modal-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-modal-title" aria-describedby="confirm-modal-message">
+        <h2 id="confirm-modal-title" qa-selector="confirm-modal-text-title"></h2>
+        <p id="confirm-modal-message" qa-selector="confirm-modal-text-message" class="confirm-modal-message"></p>
+        <div class="mapping-modal-actions confirm-modal-actions">
+          <button id="confirm-modal-cancel" qa-selector="confirm-modal-button-cancel" class="copy-all-button" type="button">Cancelar</button>
+          <button id="confirm-modal-confirm" qa-selector="confirm-modal-button-confirm" class="generate-button compact-button confirm-modal-confirm is-danger" type="button">Excluir</button>
+        </div>
+      </section>
+    </div>
     <script type="module" src="scripts/app.js"></script>
   </body>
 </html>

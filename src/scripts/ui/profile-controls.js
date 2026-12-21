@@ -3,7 +3,7 @@ import { escapeHtml } from "../domain/html-utils.js";
 import { profileMatchesPage } from "../domain/auto-map.js";
 import { readProfiles, writeProfiles } from "../services/profiles-repository.js";
 
-export function initProfileControls({ state, refs, renderPageFields }) {
+export function initProfileControls({ state, refs, renderPageFields, confirmDialog = () => Promise.resolve(false) }) {
   const {
     savedMappingsSelect,
     renameMappingButton,
@@ -13,7 +13,8 @@ export function initProfileControls({ state, refs, renderPageFields }) {
     mappingNameInput,
     mappingModalError,
     mappingModalConfirm,
-    mappingModalCancel
+    mappingModalCancel,
+    mappingOptionsButton
   } = refs;
 
   function profileId() {
@@ -134,9 +135,18 @@ export function initProfileControls({ state, refs, renderPageFields }) {
     });
   }
 
-  function deleteSavedProfile() {
+  // Pede confirmação no modal da extensão. O item do menu some ao fechar o menu, então o
+  // foco volta ao botão ⋯ que abre o menu.
+  async function deleteSavedProfile() {
     const profile = state.savedProfiles.find((item) => item.id === state.selectedProfileId);
-    if (!profile || !window.confirm(`Excluir "${profile.name}"?`)) return;
+    if (!profile) return;
+    const confirmed = await confirmDialog({
+      title: "Excluir mapeamento?",
+      message: `Excluir o mapeamento "${profile.name || "Sem nome"}"? Esta ação não pode ser desfeita.`,
+      confirmLabel: "Excluir",
+      returnFocusTo: mappingOptionsButton
+    });
+    if (!confirmed) return;
     readProfiles(state.activeBaseUrl, (profiles) => {
       writeProfiles(state.activeBaseUrl, profiles.filter((item) => item.id !== profile.id), () => {
         state.selectedProfileId = "";
