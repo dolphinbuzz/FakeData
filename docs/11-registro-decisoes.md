@@ -95,11 +95,11 @@ que também traz os ADRs 009 e 010. Os módulos citados aqui são anteriores à 
 **Status**: Accepted
 **Date**: 2026-12-19
 **Context**: Os botões tinham todos o mesmo peso e não diziam o que faziam; a proposta de UX aprovada ("Ficha": ficha cadastral preenchida a caneta azul e conferida com marca-texto) define cores com uma função cada e uma fonte legível para telas densas.
-**Decision**: Tokens em `src/styles/popup.css` (`:root` e `[data-theme="light"]`): caneta `--accent` = ação principal, marca-texto `--mark` = campo marcado, carimbo `--danger` = excluir/erro/seletor frágil, visto `--success` = preenchido. Atkinson Hyperlegible na interface e JetBrains Mono só em código (seletores, seed, atalhos), empacotadas em `src/fonts/` (woff2 + licenças SIL OFL 1.1) e carregadas por `@font-face` relativo. A página de privacidade usa os mesmos tokens.
+**Decision**: Tokens em `src/styles/popup.css` (`:root` e `[data-theme="light"]`; desde o ADR 014, em `src/styles/themes.css`, um bloco por tema): caneta `--accent` = ação principal, marca-texto `--mark` = campo marcado, carimbo `--danger` = excluir/erro/seletor frágil, visto `--success` = preenchido. Atkinson Hyperlegible na interface e JetBrains Mono só em código (seletores, seed, atalhos), empacotadas em `src/fonts/` (woff2 + licenças SIL OFL 1.1) e carregadas por `@font-face` relativo. A página de privacidade usa os mesmos tokens.
 **Consequences**:
 - Nenhuma chamada de rede para fontes; continua valendo "a única chamada externa é a BrasilAPI"
 - ~66 KB a mais no pacote
-- Novos componentes usam os tokens, nunca cores fixas
+- Novos componentes usam os tokens, nunca cores fixas (desde o ADR 014, `tests/themes.test.js` falha se `popup.css` ou `privacy.css` tiverem cor fixa)
 **Alternatives Considered**: Google Fonts por CDN - rejeitado (rede e privacidade). Fonte do sistema - rejeitado (não diferencia Il1/O0 em todos os sistemas).
 ## ADR 010: Modal de veículos mostra o catálogo padrão junto do personalizado
 **Status**: Accepted
@@ -147,3 +147,22 @@ que também traz os ADRs 009 e 010. Os módulos citados aqui são anteriores à 
 - Mapeamentos salvos abrem e preenchem como antes, já mostrando "Rua"
 - A seção "Endereço" de Pessoa, "Endereço IP", "Endereço MAC" e a inferência de tipo ao escanear não mudam
 **Alternatives Considered**: Renomear também a chave para `Rua` - rejeitado: quebraria o formato dos arquivos exportados (mudança incompatível para quem automatiza a leitura) e deixaria o histórico com duas chaves para o mesmo dado. Um campo "Endereço completo" (rua, número, bairro, cidade, UF numa linha) fica para um card separado.
+
+## ADR 014: Sete temas, tema personalizado e aparência em chrome.storage.local
+**Status**: Accepted
+**Date**: 2026-12-21
+**Context**: Só havia Claro e Escuro, num botão de sol e lua, salvos em `localStorage` e aplicados quando o `app.js` carregava (podia piscar). A proposta aprovada ("Sete fichas") mediu sete falhas de contraste no popup.css de então e pediu temas acessíveis (alto contraste AAA e um para daltonismo), dois com personalidade, um personalizado e opções de leitura. A marcação na página usava vermelho (`#ef4444`), que na Ficha é a cor de erro, e o botão flutuante um azul fixo.
+**Decision**:
+- Cores só em `src/styles/themes.css` (um bloco `[data-theme]` por tema, 20 tokens, dois novos: `--mark-edge` e `--control-border`) e as mesmas em `domain/themes.js`; um teste confere que batem, que os 15 pares de contraste passam em cada tema (7:1 de texto nos de alto contraste) e que `popup.css`/`privacy.css` não têm cor fixa.
+- Fonte da verdade: `chrome.storage.local.appearance` (`{ theme, custom, textSize, spacing, motion }`). Cópia síncrona em `localStorage.fakedata-appearance` lida por `theme-boot.js` (script clássico externo no `<head>`, sem inline, CSP do MV3) só para a primeira pintura; depois `ui/appearance-controller.js` sincroniza com o storage e com `storage.onChanged`.
+- Padrão "Seguir o sistema" (`prefers-color-scheme`, `prefers-contrast: more` → alto contraste); a escolha antiga (`fakedata-theme`) é migrada e apagada. `forced-colors` sempre vence no CSS.
+- Personalizado com quatro cores; os demais tokens são calculados e empurrados até o mínimo (`domain/contrast.js`, busca binária em direção ao preto ou branco). Aviso abaixo de 4,5:1, bloqueio abaixo de 3:1. O diálogo fica no tema de base; a prévia recebe as cores por `style.setProperty` (CSSOM, permitido pela CSP).
+- Na página testada, o content script importa `domain/appearance.js` (com `themes.js`, `custom-theme.js` e `contrast.js` em `web_accessible_resources`), lê o storage e escuta `storage.onChanged`, sem action nova em `messages.js`. Marcação: contorno amarelo com anel escuro (`box-shadow`), ambos `!important` e restaurados ao desmarcar.
+**Consequences**:
+- Sete temas multiplicam a manutenção; o teste de tokens e contraste segura regressões
+- A paleta existe em dois arquivos (CSS e JS) porque o CSS precisa dela sem JavaScript e o content script e o editor precisam dela em JS
+- A resolução de "Seguir o sistema" é repetida, resumida, no `theme-boot.js` (não pode importar módulos); um teste confere que concorda com `domain/appearance.js`
+- A marcação passa a mexer também no `box-shadow` inline do campo enquanto ele está marcado
+- O botão de tema da página de privacidade saiu: ela segue a aparência da extensão
+- Sem atalho para trocar de tema (Alt+Shift+T é do Chrome) e sem exportar o tema com os mapeamentos: ficaram para depois
+**Alternatives Considered**: Gerar as variáveis só por JavaScript - rejeitado (sem JS não haveria tema e a primeira pintura dependeria de módulo). `zoom` para o tamanho do texto - rejeitado (aumenta também larguras e estoura o painel de 300 px). Ler o tema em `localStorage` no content script - impossível (é o armazenamento do site testado).
