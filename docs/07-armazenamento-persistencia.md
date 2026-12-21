@@ -88,6 +88,14 @@ chrome.storage.local.get({ "fakedata-floating-controls": true }, (r) => {
 chrome.storage.local.set({ "fakedata-floating-controls": visible });
 ```
 
+## Chrome Storage (chrome.storage.session) — mapeamento de endpoints
+Só em memória: o navegador apaga ao fechar. Nada do mapeamento vai para `chrome.storage.local` (ADR 015).
+- `fakedata-endpoint-mapping`: `{ active, tabId, origin, startedAt, tabClosed? }`
+- `fakedata-endpoint-request:<id>`: uma requisição já validada e mascarada (`method`, `url`, `headers`, `body`/`formData`, `bodyMode`, `bodyTruncated`, `status`, `durationMs`, `tokenPaths`, `sensitive` com nome/variável — nunca o valor —, `capturedAt`)
+- `fakedata-endpoint-count`: requisições gravadas na sessão (teto de 500)
+- Acesso `TRUSTED_AND_UNTRUSTED_CONTEXTS` só enquanto o mapeamento está ativo (o content script coletor grava); volta a `TRUSTED_CONTEXTS` ao finalizar
+- Exportar ou Descartar remove as três famílias de chaves e desregistra os scripts de captura
+
 ## LocalStorage (Preferências UI)
 
 | Chave | Tipo | Default | Descrição |
@@ -158,7 +166,7 @@ chrome.storage.local.set({ key: value }, () => { ... });
 ```
 
 ## Segurança
-- Zero dados enviados para servidores
+- Zero dados enviados para servidores (a única chamada externa é a BrasilAPI; o mapeamento de endpoints é local)
 - Tudo local no navegador
 - Permissões mínimas: `storage`, `activeTab`, `scripting`, `sidePanel`
 - CSP: `script-src 'self'; object-src 'self'`

@@ -34,6 +34,7 @@ chrome.windows.getCurrent((win) => {
 | **Campos** | `automatic-mapping-tab` | Scan, lista campos, ações |
 | **Testar seletor** | `playground-mapping-tab` | CSS selector testing |
 | **Editar seletores** | `selector-edition-mapping-tab` | Edita seletor e tipo dos mapeamentos salvos |
+| **Endpoints** | `endpoint-mapping-tab` | Mapeamento de endpoints e exportação Postman/Bruno (só painel lateral e aba) |
 
 ## Gerar Dados (Aba Generator)
 
@@ -97,6 +98,16 @@ chrome.windows.getCurrent((win) => {
 - **Adicionar seletor** (`.selector-editor-add`, à direita de Copiar JSON): mostra/esconde o formulário `.selector-editor-add-form` (Nome do campo, Seletor, Tipo de dado com as mesmas opções `MAPPING_TYPES` do select de cada linha); fechar (no próprio botão, em Cancelar ou com Esc) limpa os campos. **Inserir** habilita com os três preenchidos; valida com `isValidSelector` (CSS pelo `querySelector` ou XPath por `document.evaluate`), recusa seletor repetido e grava com `writeProfiles` no mesmo perfil, com `key` `seletor::manual-<timestamp>`, `selectorRule: "manual"` e `locatorName` no formato rota-rótulo-tipo (sem colisão). Edições ainda não salvas das outras linhas continuam na tela
 - **Excluir seletor** (`.selector-editor-remove-field.danger-link`, à direita do rótulo em `.selector-editor-field-head`): `window.confirm` citando o seletor salvo e o rótulo do campo; grava com `writeProfiles` o perfil sem aquele campo (auditoria recalculada), rerrenderiza com o mapeamento aberto e restaura as edições pendentes das outras linhas (com o índice ajustado). Se o seletor salvo ou o digitado na linha estava em `state.markedSelectors` (e nenhum outro campo do mapeamento o usa), manda `UNMARK_FIELD`. Sincroniza o select de perfis e a subaba Campos pelo mesmo `onProfilesSaved` do Salvar. Excluir o último campo mantém o mapeamento, vazio
 - **Marcar/Desmarcar** por campo (na linha `[seletor][tipo][Marcar]`): `MARK_FIELD`/`UNMARK_FIELD` com o seletor digitado; compartilha `state.markedSelectors` com a subaba Campos; desativado se o mapeamento não é do site monitorado (`state.activeBaseUrl`)
+
+### Endpoints (mapeamento de endpoints)
+- `ui/endpoint-mapping-panel.js`; escondida no popup (`popupHiddenElements`), como Testar seletor e Editar seletores
+- **Iniciar mapeamento / Finalizar** (`#endpoint-toggle-button`, `aria-pressed`, classe `is-recording`): liga a captura na aba monitorada (só `http(s)`) via `services/endpoint-mapping-service.js`
+- Contagem `N endpoints · M requisições`; status (`role="status"`) explica captura ativa, aba fechada, teto de 500 requisições atingido, finalizado ou exportado
+- **Filtros e credenciais** (`<details>`): ignorar estáticos (padrão), ignorar analytics (padrão), só o domínio da página; credenciais Mascarar (padrão) ou Remover. Mudar filtro rerrenderiza sem reler o storage
+- Lista por host (`.endpoint-host`): método, path normalizado (title com a URL de exemplo), `×N` repetições, etiqueta "corpo cortado", **cURL** (copia com `copyText`) e **×** (remove os ids do grupo do storage). Tudo que vem da página passa por `escapeHtml`
+- **Descartar**, **Exportar Postman**, **Exportar Bruno**: exportar baixa pelo `ui/download.js` e em seguida apaga a captura
+- Atualiza por `storage.onChanged` (área `session`, chaves do mapeamento) com debounce de 150 ms; `tabs.onRemoved` da aba mapeada para a captura
+- Abaixo de 440 px as quatro subabas quebram em duas linhas
 
 ## Perfis (Dropdown)
 - Agrupados por `pageUrl` normalizada (host e caminho; query string e fragmento são ignorados)

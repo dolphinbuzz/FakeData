@@ -17,6 +17,8 @@ export function createChromeMock(overrides = {}) {
     runtimeId = "test-extension-id",
     sidePanelOpen = true,
     scriptingExecuteScript = true,
+    // Abas que chrome.tabs.get encontra (padrão: as abas abertas).
+    existingTabIds = null,
     // Respostas configuráveis para tabs.sendMessage
     sendMessageResponses = {
       [ACTIONS.SCAN_FIELDS]: { fields: scanFields },
@@ -49,6 +51,15 @@ export function createChromeMock(overrides = {}) {
 
   const sentMessages = [];
   let appMessageListener = null;
+  // chrome.storage.session (mapeamento de endpoints) e ouvintes de storage.onChanged.
+  const sessionData = {};
+  const storageChangeListeners = [];
+  const registeredScripts = [];
+  let sessionAccessLevel = "TRUSTED_CONTEXTS";
+
+  function notifyStorageChange(changes, areaName) {
+    storageChangeListeners.forEach((listener) => listener(changes, areaName));
+  }
 
   const storageData = {
     "fakedata-field-mappings": profiles.length
@@ -83,6 +94,16 @@ export function createChromeMock(overrides = {}) {
       onUpdated: { addListener: vi.fn() },
       onRemoved: { addListener: vi.fn() },
       query: vi.fn((queryInfo, callback) => callback(openTabs)),
+      get: vi.fn((tabId, callback) => {
+        const ids = existingTabIds || openTabs.map((tab) => tab.id);
+        if (ids.includes(tabId)) {
+          callback(openTabs.find((tab) => tab.id === tabId) || { id: tabId });
+          return;
+        }
+        chrome.runtime.lastError = { message: `No tab with id: ${tabId}.` };
+        callback();
+        chrome.runtime.lastError = null;
+      }),
       sendMessage: vi.fn((tabId, message, callback) => {
         sentMessages.push({ tabId, message: clone(message) });
         const action = message?.action;
@@ -110,12 +131,67 @@ export function createChromeMock(overrides = {}) {
           callback();
         }),
       },
+      session: {
+        get: vi.fn((keys, callback) => {
+          let result;
+          if (keys === null || keys === undefined) result = clone(sessionData);
+          else if (typeof keys === "string") result = keys in sessionData ? { [keys]: clone(sessionData[keys]) } : {};
+          else result = Object.fromEntries(Object.keys(keys).map((key) => [key, key in sessionData ? clone(sessionData[key]) : keys[key]]));
+          callback(result);
+        }),
+        set: vi.fn((items, callback = () => {}) => {
+          const changes = {};
+          Object.entries(clone(items)).forEach(([key, value]) => {
+            changes[key] = { oldValue: sessionData[key], newValue: value };
+            sessionData[key] = value;
+          });
+          callback();
+          notifyStorageChange(changes, "session");
+        }),
+        remove: vi.fn((keys, callback = () => {}) => {
+          const changes = {};
+          [].concat(keys).forEach((key) => {
+            if (key in sessionData) changes[key] = { oldValue: sessionData[key] };
+            delete sessionData[key];
+          });
+          callback();
+          notifyStorageChange(changes, "session");
+        }),
+        setAccessLevel: vi.fn((options, callback = () => {}) => {
+          sessionAccessLevel = options.accessLevel;
+          callback();
+        }),
+      },
+      onChanged: {
+        addListener: vi.fn((listener) => storageChangeListeners.push(listener)),
+      },
     },
     sidePanel: {
       open: vi.fn(() => Promise.resolve(sidePanelOpen ? undefined : Promise.reject(new Error("unavailable")))),
       close: vi.fn(() => Promise.resolve()),
     },
     scripting: {
+      registerContentScripts: vi.fn((scripts, callback = () => {}) => {
+        const duplicated = scripts.find((script) => registeredScripts.some((item) => item.id === script.id));
+        if (duplicated) {
+          chrome.runtime.lastError = { message: `Duplicate script ID '${duplicated.id}'` };
+          callback();
+          chrome.runtime.lastError = null;
+          return;
+        }
+        registeredScripts.push(...clone(scripts));
+        callback();
+      }),
+      unregisterContentScripts: vi.fn((filter, callback = () => {}) => {
+        const ids = (filter && filter.ids) || registeredScripts.map((script) => script.id);
+        const missing = ids.find((id) => !registeredScripts.some((script) => script.id === id));
+        for (let index = registeredScripts.length - 1; index >= 0; index -= 1) {
+          if (ids.includes(registeredScripts[index].id)) registeredScripts.splice(index, 1);
+        }
+        if (missing) chrome.runtime.lastError = { message: `Nonexistent script ID '${missing}'` };
+        callback();
+        chrome.runtime.lastError = null;
+      }),
       executeScript: vi.fn((details, callback) => {
         if (scriptingExecuteScript && typeof callback === "function") callback();
         else if (!scriptingExecuteScript && typeof callback === "function") {
@@ -133,6 +209,11 @@ export function createChromeMock(overrides = {}) {
     clearSentMessages: () => { sentMessages.length = 0; },
     getAppMessageListener: () => appMessageListener,
     getStorageData: () => clone(storageData),
+    getSessionData: () => clone(sessionData),
+    setSessionData: (data) => { Object.assign(sessionData, clone(data)); },
+    getSessionAccessLevel: () => sessionAccessLevel,
+    getRegisteredScripts: () => clone(registeredScripts),
+    notifyStorageChange,
     setStorageData: (data) => { Object.assign(storageData, data); },
     simulatePageChange: (changeType, url = activeTab.url) => {
       if (appMessageListener) {

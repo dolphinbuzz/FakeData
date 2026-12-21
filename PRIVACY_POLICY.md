@@ -1,6 +1,6 @@
 # Política de Privacidade — FakeData
 
-**Última atualização:** 20 de dezembro de 2026
+**Última atualização:** 21 de dezembro de 2026
 
 ## Resumo
 
@@ -14,9 +14,13 @@ Quando o usuário solicita o mapeamento de um formulário, a extensão lê apena
 O verificador de seletor CSS consulta apenas a quantidade de elementos correspondentes na página ativa quando solicitado pelo usuário; essa contagem não é armazenada.
 O relatório de auditoria contém apenas metadados dos elementos interativos, seletores e sugestões de atributos estáveis. Ele pode ser copiado/baixado pelo usuário e salvo localmente junto ao perfil, sem enviar dados para servidores externos.
 
+### Mapeamento de endpoints
+
+Somente quando o usuário clica em **Iniciar mapeamento**, a extensão observa as requisições XHR/fetch que a própria página faz na origem escolhida (inclusive ao navegar entre páginas do mesmo site), até o usuário finalizar, exportar, descartar ou fechar a aba. São anotados método, URL, cabeçalhos definidos pela página, corpo da requisição (até 16 KB), status, tempo de resposta e apenas o **nome** dos campos de token da resposta, nunca o conteúdo da resposta. Antes de gravar, os valores de `Authorization`, `Cookie`, `Set-Cookie`, `X-API-Key`, demais cabeçalhos de autenticação e campos de senha/token na URL ou no corpo são trocados por variáveis como `{{authToken}}`: o valor real não é guardado. A captura fica só na memória do navegador (`chrome.storage.session`, apagado ao fechar o navegador), nunca em `chrome.storage.local`, e é apagada ao exportar ou descartar. Nada é enviado para servidores: a collection sai apenas como arquivo baixado pelo usuário (Postman ou Bruno) ou como cURL copiado para a área de transferência. Corpos de requisição podem conter dados que a página enviou (por exemplo, dados digitados em formulários); confira o arquivo antes de compartilhá-lo.
+
 ## Permissões
 
-A permissão `sidePanel` é utilizada para exibir o gerador no painel lateral. As permissões de armazenamento e acesso à página ativa permitem salvar os mapeamentos escolhidos e ler metadados de campos para preenchê-los sob comando do usuário. A extensão não acessa histórico de navegação, cookies, arquivos ou informações de autenticação.
+A permissão `sidePanel` é utilizada para exibir o gerador no painel lateral. As permissões de armazenamento e acesso à página ativa permitem salvar os mapeamentos escolhidos e ler metadados de campos para preenchê-los sob comando do usuário. A permissão `scripting` também injeta, só durante o mapeamento de endpoints, o script que observa as requisições da página. A extensão não acessa histórico de navegação, cookies do navegador ou arquivos; cabeçalhos de autenticação vistos no mapeamento de endpoints são mascarados antes de qualquer gravação.
 
 ## Serviços de terceiros
 

@@ -219,6 +219,13 @@ chrome.sidePanel.open({ windowId: chrome.windows.WINDOW_ID_CURRENT })
 chrome.sidePanel.close({ windowId })
 ```
 
+## Mapeamento de endpoints (fora do enum ACTIONS)
+O mapeamento de endpoints não usa `chrome.runtime`/`tabs.sendMessage` nem novas ACTIONS (ADR 015):
+- **Mundo MAIN → content script**: `endpoint-recorder.js` (envolve `fetch`/`XMLHttpRequest`) faz `window.postMessage({ source: "fakedata-endpoint-recorder", request }, location.origin)`. `endpoint-collector.js` aceita só `event.source === window` e esse `source`, e trata o `request` como entrada não confiável (`sanitizeCapturedRequest`). Sem nonce: o mundo MAIN não guarda segredo que a página não leia
+- **Content script → visão aberta**: o coletor grava em `chrome.storage.session` (uma chave por requisição) e a visão escuta `chrome.storage.onChanged` (área `session`). Funciona com a extensão fechada; ao reabrir, a subaba lê o estado
+- Injeção: `chrome.scripting.registerContentScripts` (mundo `MAIN` + isolado, `document_start`, padrão da origem, `persistAcrossSessions: false`) e `executeScript` na página já aberta; ao finalizar, `unregisterContentScripts`
+- Erros do contexto (extensão recarregada, storage sem acesso) são engolidos pelo coletor sem afetar a página; o gravador nunca impede a requisição original
+
 ## Error Handling
 - Sempre `return true` em `onMessage` listeners (async response)
 - Valida `sender.tab.id` antes de responder
@@ -232,3 +239,4 @@ chrome.sidePanel.close({ windowId })
 - `src/scripts/services/tabs-service.js` - sendMessageToTab, findSelectedTab, injectContentScript, pendingInjections
 - `src/scripts/content.js` - handleMessage, chrome.runtime.onMessage, installationProbe, dispose, disposeNavigationObserver
 - `src/scripts/selector-engine.js` - installNavigationObserver (retorna cleanup function)
+- `src/scripts/endpoint-recorder.js`, `src/scripts/endpoint-collector.js`, `src/scripts/services/endpoint-mapping-service.js` - mapeamento de endpoints

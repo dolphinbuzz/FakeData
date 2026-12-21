@@ -3310,3 +3310,207 @@ h1 {
     flex: 1;
   }
 }
+
+/* Subaba Endpoints: mapeamento de endpoints com exportação para Postman e Bruno. */
+.endpoint-toggle.is-recording {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.endpoint-toggle.is-recording svg circle:last-child {
+  fill: currentColor;
+}
+
+.endpoint-options {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.endpoint-options summary {
+  width: auto;
+  cursor: pointer;
+}
+
+.endpoint-options-body {
+  display: grid;
+  gap: 7px;
+  margin-top: 9px;
+}
+
+.endpoint-credentials {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.endpoint-credentials legend {
+  margin-bottom: 4px;
+  padding: 0;
+}
+
+.endpoint-options .options-hint {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.endpoint-list {
+  display: grid;
+  gap: 12px;
+}
+
+.endpoint-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.endpoint-host-title {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.endpoint-items {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.endpoint-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.endpoint-method {
+  flex: 0 0 auto;
+  min-width: 46px;
+  color: var(--accent-light);
+  font-family: var(--font-code);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.endpoint-method[data-method="DELETE"] {
+  color: var(--danger);
+}
+
+.endpoint-method[data-method="POST"],
+.endpoint-method[data-method="PUT"],
+.endpoint-method[data-method="PATCH"] {
+  color: var(--success);
+}
+
+.endpoint-path {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--font-code);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.endpoint-repeat {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.endpoint-flag {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--mark-soft);
+  color: var(--text);
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.endpoint-item-actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 4px;
+}
+
+.endpoint-item-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.endpoint-item-button:hover,
+.endpoint-item-button:focus-visible {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.endpoint-item-button.danger-item:hover,
+.endpoint-item-button.danger-item:focus-visible {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.endpoint-item-button svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.endpoint-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.endpoint-note {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  text-align: right;
+}
+
+/* Com a quarta subaba (Endpoints), abaixo de ~440 px as subabas ficam em duas linhas de duas
+   em vez de rolar escondidas para o lado. */
+@media (max-width: 440px) {
+  .mapping-subtabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
+  .mapping-subtab {
+    flex: 1 1 40%;
+  }
+}

@@ -57,7 +57,7 @@ describe("popup app - Editar seletores", () => {
   it("fica ao lado de Testar seletor e alterna os painéis das subabas", async () => {
     await setup();
     const tabs = [...document.querySelectorAll(".mapping-subtabs .mapping-subtab")].map((tab) => tab.textContent.trim());
-    expect(tabs).toEqual(["Campos", "Testar seletor", "Editar seletores"]);
+    expect(tabs).toEqual(["Campos", "Testar seletor", "Editar seletores", "Endpoints"]);
 
     await openSelectorEdition();
     expect(document.querySelector("#selector-edition-mapping-panel").hidden).toBe(false);
