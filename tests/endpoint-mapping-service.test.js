@@ -1,13 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createChromeMock } from "./fixtures/chrome-mock.js";
 import { ENDPOINT_COUNT_KEY, ENDPOINT_REQUEST_PREFIX, ENDPOINT_SESSION_KEY } from "../src/scripts/domain/endpoint-capture.js";
+import { ENDPOINT_EDIT_PREFIX } from "../src/scripts/domain/endpoint-edit.js";
 import {
   checkTabExists,
   clearEndpointMapping,
   isEndpointMappingSupported,
   originMatchPattern,
   readEndpointMapping,
+  removeEndpointGroup,
+  removeEndpointEdit,
   removeEndpointRequests,
+  saveEndpointEdit,
   startEndpointMapping,
   stopEndpointMapping
 } from "../src/scripts/services/endpoint-mapping-service.js";
@@ -116,13 +120,13 @@ describe("endpoint-mapping-service", () => {
       chromeMock.runtime.lastError = null;
     });
     const [data, error] = await promisify(readEndpointMapping);
-    expect(data).toEqual({ session: null, requests: [], total: 0 });
+    expect(data).toEqual({ session: null, requests: [], total: 0, edits: {} });
     expect(error.message).toBe("falhou");
   });
 
-  it("descartar apaga a sessão e todas as requisições, mas não outras chaves", async () => {
+  it("descartar apaga a sessão, as requisições e as edições de cURL, mas não outras chaves", async () => {
     await promisify(startEndpointMapping, tab);
-    chromeMock.__testUtils.setSessionData({ [`${ENDPOINT_REQUEST_PREFIX}a`]: { id: "a" }, [ENDPOINT_COUNT_KEY]: 1, outra: 1 });
+    chromeMock.__testUtils.setSessionData({ [`${ENDPOINT_REQUEST_PREFIX}a`]: { id: "a" }, [`${ENDPOINT_EDIT_PREFIX}GET x`]: { request: {} }, [ENDPOINT_COUNT_KEY]: 1, outra: 1 });
     const [error] = await promisify(clearEndpointMapping);
     expect(error).toBeNull();
     expect(chromeMock.__testUtils.getSessionData()).toEqual({ outra: 1 });
@@ -134,6 +138,38 @@ describe("endpoint-mapping-service", () => {
     await promisify(removeEndpointRequests, ["a"]);
     await promisify(removeEndpointRequests, []);
     expect(Object.keys(chromeMock.__testUtils.getSessionData())).toEqual([`${ENDPOINT_REQUEST_PREFIX}b`]);
+  });
+
+  it("lê, grava e apaga a edição do cURL de um grupo", async () => {
+    const edit = { request: { method: "PUT", url: "https://a.test/x" }, editedAt: 1 };
+    expect(await promisify(saveEndpointEdit, "PUT https://a.test/x", edit)).toEqual([null]);
+    let [data] = await promisify(readEndpointMapping);
+    expect(data.edits).toEqual({ "PUT https://a.test/x": edit });
+    expect(chromeMock.__testUtils.getSessionData()[`${ENDPOINT_EDIT_PREFIX}PUT https://a.test/x`]).toEqual(edit);
+    expect(await promisify(removeEndpointEdit, "PUT https://a.test/x")).toEqual([null]);
+    [data] = await promisify(readEndpointMapping);
+    expect(data.edits).toEqual({});
+  });
+
+  it("remover um grupo apaga as requisições e a edição dele", async () => {
+    chromeMock.__testUtils.setSessionData({
+      [`${ENDPOINT_REQUEST_PREFIX}a`]: { id: "a" },
+      [`${ENDPOINT_REQUEST_PREFIX}b`]: { id: "b" },
+      [`${ENDPOINT_EDIT_PREFIX}G`]: { request: {} },
+      [`${ENDPOINT_EDIT_PREFIX}H`]: { request: {} }
+    });
+    await promisify(removeEndpointGroup, ["a"], "G");
+    expect(Object.keys(chromeMock.__testUtils.getSessionData())).toEqual([`${ENDPOINT_REQUEST_PREFIX}b`, `${ENDPOINT_EDIT_PREFIX}H`]);
+  });
+
+  it("informa erro ao gravar a edição", async () => {
+    chromeMock.storage.session.set.mockImplementationOnce((items, callback) => {
+      chromeMock.runtime.lastError = { message: "cota" };
+      callback();
+      chromeMock.runtime.lastError = null;
+    });
+    const [error] = await promisify(saveEndpointEdit, "K", { request: {} });
+    expect(error.message).toBe("cota");
   });
 
   it("confere se a aba ainda existe", async () => {

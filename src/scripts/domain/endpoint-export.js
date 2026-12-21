@@ -77,6 +77,21 @@ function originVariableNames(groups, baseOrigin) {
   return names;
 }
 
+// {{nome}} usados na URL, headers, corpo e formulário de um item. Variáveis dinâmicas do
+// Postman/Bruno ({{$guid}}) ficam de fora: são da ferramenta, não do ambiente.
+const VARIABLE_USE = /\{\{\s*([A-Za-z_][\w.-]*)\s*\}\}/g;
+
+function usedVariableNames(item) {
+  const { request } = item;
+  const texts = [
+    rawUrl(item),
+    ...request.headers.flat(),
+    request.body || "",
+    ...(request.formData || []).map((field) => `${field.key} ${field.value}`)
+  ];
+  return texts.flatMap((text) => [...String(text).matchAll(VARIABLE_USE)].map((match) => match[1]));
+}
+
 // Prepara cada grupo: aplica o modo de credenciais e define URL base, query, token e as
 // variáveis do ambiente (URLs base, IDs do path e segredos).
 function prepareGroups(groups, { credentialMode = "mask", baseOrigin = "" }) {
@@ -104,14 +119,22 @@ function prepareGroups(groups, { credentialMode = "mask", baseOrigin = "" }) {
       token
     };
   });
-  // Ordem: URLs base (a da página primeiro), IDs do path e segredos, em ordem alfabética.
-  // Um segredo com o mesmo nome de um ID do path vence: fica secreto e vazio.
+  // Variáveis que o usuário escreveu no cURL editado ({{tenantId}}) e que não são URL base,
+  // ID do path nem segredo entram vazias, para a collection não usar variável inexistente.
+  const known = new Set([...originNames.values(), ...pathValues.keys(), ...secrets]);
+  const typed = new Set();
+  prepared.forEach((item) => usedVariableNames(item).forEach((name) => {
+    if (!known.has(name)) typed.add(name);
+  }));
+  // Ordem: URLs base (a da página primeiro), IDs do path e variáveis digitadas (juntos, em
+  // ordem alfabética) e segredos, em ordem alfabética. Um segredo com o mesmo nome de um ID
+  // do path vence: fica secreto e vazio.
   const environment = [
     ...[...originNames.entries()]
       .sort(([, a], [, b]) => (a === "baseUrl" ? -1 : b === "baseUrl" ? 1 : a.localeCompare(b)))
       .map(([origin, key]) => ({ key, value: origin, secret: false })),
-    ...[...pathValues.keys()].filter((key) => !secrets.has(key)).sort()
-      .map((key) => ({ key, value: pathValues.get(key), secret: false })),
+    ...[...pathValues.keys(), ...typed].filter((key) => !secrets.has(key)).sort()
+      .map((key) => ({ key, value: pathValues.has(key) ? pathValues.get(key) : "", secret: false })),
     ...[...secrets].sort().map((key) => ({ key, value: "", secret: true }))
   ];
   return { prepared, environment };

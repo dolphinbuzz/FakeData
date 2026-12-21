@@ -3659,19 +3659,230 @@ h1 {
   stroke-linecap: round;
 }
 
-.endpoint-actions {
+.endpoint-note {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+/* ---------------------------------------------------------------------
+   Endpoints: barra do topo com as ações, requisição expandida e edição do
+   cURL (bloco próprio; só tokens de themes.css).
+   --------------------------------------------------------------------- */
+
+/* Iniciar mapeamento, Exportar Postman, Exportar Bruno e Descartar dividem a barra do topo e
+   quebram linha quando não cabem (painel de 300 px), sem estourar a largura. */
+.endpoint-panel .mapping-toolbar {
+  flex-wrap: wrap;
+}
+
+.endpoint-panel .mapping-toolbar-actions {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.endpoint-panel .mapping-toolbar-actions .copy-all-button {
+  min-height: 32px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+/* O item da lista vira coluna: linha (alternar + ações) e, embaixo, os detalhes. */
+.endpoint-item {
+  display: block;
+  padding: 0;
+}
+
+.endpoint-item.is-open {
+  border-color: var(--accent);
+}
+
+.endpoint-item-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 8px 4px 4px;
+}
+
+.endpoint-item-toggle {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 28px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.endpoint-item-toggle:hover {
+  background: var(--surface-soft);
+}
+
+.endpoint-chevron {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.15s ease;
+}
+
+.endpoint-item-toggle[aria-expanded="true"] .endpoint-chevron {
+  transform: rotate(90deg);
+}
+
+.endpoint-edited {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.endpoint-detail {
+  display: grid;
+  gap: 8px;
+  padding: 8px 10px 10px;
+  border-top: 1px solid var(--border);
+}
+
+.endpoint-detail[hidden] {
+  display: none;
+}
+
+.endpoint-detail-fields {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.endpoint-detail-fields > div {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+}
+
+.endpoint-detail-fields dt {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.endpoint-detail-fields dd {
+  min-width: 0;
+  margin: 0;
+}
+
+.endpoint-detail-fields code,
+.endpoint-detail-body {
+  color: var(--text);
+  font-family: var(--font-code);
+  font-size: 10.5px;
+  overflow-wrap: anywhere;
+}
+
+.endpoint-detail-headers {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.endpoint-detail-body {
+  max-height: 180px;
+  margin: 0;
+  overflow: auto;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+  white-space: pre-wrap;
+}
+
+.endpoint-detail-empty {
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.endpoint-curl-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 120px;
+  padding: 8px;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--text);
+  font-family: var(--font-code);
+  font-size: 10.5px;
+  line-height: 1.45;
+  resize: vertical;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.endpoint-curl-input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.endpoint-detail-hint {
+  margin: -2px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.endpoint-curl-error,
+.endpoint-curl-notice {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.endpoint-curl-error {
+  border: 1px solid var(--danger);
+  background: var(--danger-soft);
+}
+
+.endpoint-curl-notice {
+  border: 1px solid var(--border);
+  background: var(--ok-soft);
+}
+
+.endpoint-curl-error[hidden],
+.endpoint-curl-notice[hidden] {
+  display: none;
+}
+
+.endpoint-detail-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 8px;
-  margin-top: 14px;
+  gap: 6px;
 }
 
-.endpoint-note {
-  margin: 8px 0 0;
-  color: var(--muted);
-  font-size: 10px;
-  text-align: right;
+@media (prefers-reduced-motion: reduce) {
+  .endpoint-chevron {
+    transition: none;
+  }
 }
 
 /* Com a quarta subaba (Endpoints), abaixo de ~440 px as subabas ficam em duas linhas de duas

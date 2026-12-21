@@ -21,6 +21,8 @@ export const MAX_REQUESTS_PER_PAGE = 200;
 export const MAX_TOTAL_REQUESTS = 500;
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
+// Métodos aceitos na captura e na edição do cURL.
+export const ENDPOINT_METHODS = Object.freeze([...METHODS]);
 const MAX_URL_LENGTH = 8192;
 const MAX_HEADERS = 100;
 const MAX_FORM_FIELDS = 200;
@@ -65,8 +67,22 @@ export function toVariableName(name) {
   }).join("");
 }
 
-function headerPlaceholder(name, value) {
+// Valor que já é só uma variável: "{{x}}" (campos) ou "Bearer {{x}}" (headers). Na edição do
+// cURL esse valor é mantido como o usuário escreveu; o nome da variável vai para o ambiente.
+const PLACEHOLDER_VALUE = /^\{\{\s*([A-Za-z_][\w.-]*)\s*\}\}$/;
+const PLACEHOLDER_HEADER_VALUE = /^(?:[A-Za-z][\w-]*\s+)?\{\{\s*([A-Za-z_][\w.-]*)\s*\}\}$/;
+
+function placeholderName(value, pattern = PLACEHOLDER_VALUE) {
+  const match = String(value).trim().match(pattern);
+  return match ? match[1] : "";
+}
+
+function headerPlaceholder(name, value, keepPlaceholders = false) {
   const lower = name.toLowerCase();
+  if (keepPlaceholders && (lower === "authorization" || NAMED_HEADER_VARIABLES[lower] || SENSITIVE_HEADER_PATTERN.test(lower))) {
+    const kept = placeholderName(value, PLACEHOLDER_HEADER_VALUE);
+    if (kept) return { value, variable: kept, kept: true };
+  }
   if (lower === "authorization") {
     if (/^bearer\s/i.test(value)) return { value: "Bearer {{authToken}}", variable: "authToken" };
     if (/^basic\s/i.test(value)) return { value: "Basic {{basicAuth}}", variable: "basicAuth" };
@@ -94,40 +110,56 @@ function safeDecode(value) {
 }
 
 // Mascara pares "nome=valor" (query ou urlencoded) sem reescrever a codificação original.
-function maskPairs(text, location, sensitive) {
+// Na edição (keep), um valor vazio ou que já é {{variável}} fica como está.
+function keptField(value, keep, location, name, sensitive) {
+  if (!keep) return false;
+  if (value === "") return true;
+  const kept = placeholderName(value);
+  if (!kept) return false;
+  sensitive.push({ location, name, variable: kept, kept: true });
+  return true;
+}
+
+function maskPairs(text, location, sensitive, keep = false) {
   if (!text) return text;
   return text.split("&").map((pair) => {
     const separator = pair.indexOf("=");
     const rawName = separator === -1 ? pair : pair.slice(0, separator);
     const name = safeDecode(rawName);
     if (!name || !isSensitiveField(name)) return pair;
+    if (keptField(separator === -1 ? "" : safeDecode(pair.slice(separator + 1)), keep, location, name, sensitive)) return pair;
     const variable = toVariableName(name);
     sensitive.push({ location, name, variable });
     return `${rawName}={{${variable}}}`;
   }).join("&");
 }
 
-function maskJson(value, sensitive) {
-  if (Array.isArray(value)) return value.map((item) => maskJson(item, sensitive));
+function maskJson(value, sensitive, keep = false) {
+  if (Array.isArray(value)) return value.map((item) => maskJson(item, sensitive, keep));
   if (!value || typeof value !== "object") return value;
   const result = {};
   Object.keys(value).forEach((key) => {
     const item = value[key];
     if (isSensitiveField(key) && (item === null || typeof item !== "object")) {
+      if (typeof item === "string" && keptField(item, keep, "body", key, sensitive)) {
+        result[key] = item;
+        return;
+      }
       const variable = toVariableName(key);
       sensitive.push({ location: "body", name: key, variable });
       result[key] = `{{${variable}}}`;
       return;
     }
-    result[key] = maskJson(item, sensitive);
+    result[key] = maskJson(item, sensitive, keep);
   });
   return result;
 }
 
 // Corpo que não deu para interpretar (ex.: JSON truncado): mascara "chave": "valor" por regex.
-function maskLooseText(text, sensitive) {
-  return text.replace(/"([^"\\]{1,100})"(\s*:\s*)"(?:[^"\\]|\\.)*"/g, (match, key, colon) => {
+function maskLooseText(text, sensitive, keep = false) {
+  return text.replace(/"([^"\\]{1,100})"(\s*:\s*)"((?:[^"\\]|\\.)*)"/g, (match, key, colon, value) => {
     if (!isSensitiveField(key)) return match;
+    if (keptField(value, keep, "body", key, sensitive)) return match;
     const variable = toVariableName(key);
     sensitive.push({ location: "body", name: key, variable });
     return `"${key}"${colon}"{{${variable}}}"`;
@@ -147,21 +179,21 @@ function parseJson(text) {
   }
 }
 
-function sanitizeBody(body, contentType, truncated, sensitive) {
+function sanitizeBody(body, contentType, truncated, sensitive, keep) {
   const looksJson = /json/i.test(contentType) || /^\s*[[{]/.test(body);
   if (looksJson && !truncated) {
     const parsed = parseJson(body);
     if (parsed.ok && parsed.value && typeof parsed.value === "object") {
-      return { body: JSON.stringify(maskJson(parsed.value, sensitive)), bodyMode: "json" };
+      return { body: JSON.stringify(maskJson(parsed.value, sensitive, keep)), bodyMode: "json" };
     }
   }
   if (/x-www-form-urlencoded/i.test(contentType)) {
-    return { body: maskPairs(body, "body", sensitive), bodyMode: "urlencoded" };
+    return { body: maskPairs(body, "body", sensitive, keep), bodyMode: "urlencoded" };
   }
-  return { body: maskLooseText(body, sensitive), bodyMode: "text" };
+  return { body: maskLooseText(body, sensitive, keep), bodyMode: "text" };
 }
 
-function sanitizeUrl(value, sensitive) {
+function sanitizeUrl(value, sensitive, keep = false) {
   if (!isString(value) || value.length > MAX_URL_LENGTH) return null;
   let parsed;
   try {
@@ -170,9 +202,11 @@ function sanitizeUrl(value, sensitive) {
     return null;
   }
   if (!/^https?:$/.test(parsed.protocol)) return null;
-  const query = parsed.search ? maskPairs(parsed.search.slice(1), "query", sensitive) : "";
+  const query = parsed.search ? maskPairs(parsed.search.slice(1), "query", sensitive, keep) : "";
+  // Na edição, {{variável}} no path volta a ter chaves (o URL as codifica como %7B%7B…%7D%7D).
+  const pathname = keep ? restorePathPlaceholders(parsed.pathname) : parsed.pathname;
   // Sem usuário/senha embutidos e sem fragmento (#), que não vai ao servidor.
-  return `${parsed.origin}${parsed.pathname}${query ? `?${query}` : ""}`;
+  return `${parsed.origin}${pathname}${query ? `?${query}` : ""}`;
 }
 
 function validHeaders(headers) {
@@ -194,12 +228,22 @@ function toNonNegativeInteger(value, max) {
   return Number.isFinite(number) && number >= 0 ? Math.min(Math.round(number), max) : 0;
 }
 
+/** "%7B%7BuserId%7D%7D" (como o URL codifica {{userId}} no path) → "{{userId}}". */
+export function restorePathPlaceholders(pathname) {
+  return String(pathname).replace(/%7B%7B([A-Za-z_][\w.-]*)%7D%7D/gi, "{{$1}}");
+}
+
 /**
  * Valida o registro bruto vindo da página e troca credenciais por {{variáveis}}.
  * Os valores reais de tokens, cookies e senhas nunca saem desta função.
+ * Com keepPlaceholders (edição do cURL), valores que já são {{variável}} (ou "Bearer
+ * {{variável}}" em headers) e valores vazios ficam como estão; o item em sensitive leva
+ * kept: true. O resto é mascarado como na captura.
+ * @param {object} rawRequest
+ * @param {{keepPlaceholders?: boolean}} [options]
  * @returns {object|null} registro seguro para guardar, ou null se o formato for inválido
  */
-export function sanitizeCapturedRequest(rawRequest) {
+export function sanitizeCapturedRequest(rawRequest, { keepPlaceholders = false } = {}) {
   if (!rawRequest || typeof rawRequest !== "object") return null;
   const type = rawRequest.type;
   if (type !== "fetch" && type !== "xhr") return null;
@@ -211,13 +255,13 @@ export function sanitizeCapturedRequest(rawRequest) {
   if (rawRequest.formData != null && !validFormData(rawRequest.formData)) return null;
 
   const sensitive = [];
-  const url = sanitizeUrl(rawRequest.url, sensitive);
+  const url = sanitizeUrl(rawRequest.url, sensitive, keepPlaceholders);
   if (!url) return null;
 
   const headers = rawHeaders.map(([name, value]) => {
-    const placeholder = headerPlaceholder(name, value);
+    const placeholder = headerPlaceholder(name, value, keepPlaceholders);
     if (!placeholder) return [name, value];
-    sensitive.push({ location: "header", name, variable: placeholder.variable });
+    sensitive.push({ location: "header", name, variable: placeholder.variable, ...(placeholder.kept ? { kept: true } : {}) });
     return [name, placeholder.value];
   });
 
@@ -229,6 +273,7 @@ export function sanitizeCapturedRequest(rawRequest) {
     bodyMode = "formdata";
     formData = rawRequest.formData.map(({ key, value, type: fieldType }) => {
       if (fieldType === "text" && isSensitiveField(key)) {
+        if (keptField(value, keepPlaceholders, "body", key, sensitive)) return { key, value, type: fieldType };
         const variable = toVariableName(key);
         sensitive.push({ location: "body", name: key, variable });
         return { key, value: `{{${variable}}}`, type: fieldType };
@@ -238,7 +283,7 @@ export function sanitizeCapturedRequest(rawRequest) {
   } else if (isString(rawRequest.body) && rawRequest.body.length) {
     bodyTruncated = rawRequest.body.length > BODY_LIMIT || rawRequest.bodyTruncated === true;
     const limited = rawRequest.body.slice(0, BODY_LIMIT);
-    ({ body, bodyMode } = sanitizeBody(limited, findHeader(headers, "content-type"), bodyTruncated, sensitive));
+    ({ body, bodyMode } = sanitizeBody(limited, findHeader(headers, "content-type"), bodyTruncated, sensitive, keepPlaceholders));
   }
 
   const tokenPaths = Array.isArray(rawRequest.tokenPaths)

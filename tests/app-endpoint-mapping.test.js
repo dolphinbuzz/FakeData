@@ -19,6 +19,9 @@ let chromeMock;
 let downloads;
 
 const $ = (selector) => document.querySelector(selector);
+const rows = () => [...document.querySelectorAll('[qa-selector="endpoints-item-row"]')];
+// Controle de um item da lista pelo qa-selector (itens repetidos: busca dentro da linha).
+const rowControl = (index, name) => rows()[index].querySelector(`[qa-selector="${name}"]`);
 
 async function setup({ windowType = "tab", configure, ...mockOptions } = {}) {
   chromeMock = createChromeMock({ windowType, activeTab: { id: 10, url: PAGE, active: true }, ...mockOptions });
@@ -260,11 +263,11 @@ describe("popup app - mapeamento de endpoints", () => {
     await capture({ url: "https://sistema.example.test/api/a", headers: [["Cookie", "s=1"]] });
     await capture({ url: "https://sistema.example.test/api/b" });
 
-    document.querySelector('[data-endpoint-curl="0"]').click();
+    rowControl(0, "endpoints-item-button-curl").click();
     await settle();
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith("curl 'https://sistema.example.test/api/a' \\\n  -H 'Cookie: {{cookie}}'");
 
-    document.querySelector('[data-endpoint-remove="0"]').click();
+    rowControl(0, "endpoints-item-button-remove").click();
     await settle();
     expect([...document.querySelectorAll(".endpoint-path")].map((item) => item.textContent)).toEqual(["/api/b"]);
     expect(Object.keys(chromeMock.__testUtils.getSessionData()).filter((key) => key.startsWith(ENDPOINT_REQUEST_PREFIX))).toHaveLength(1);
@@ -346,5 +349,317 @@ describe("popup app - mapeamento de endpoints", () => {
     chromeMock.__testUtils.notifyStorageChange({ [`${ENDPOINT_REQUEST_PREFIX}a`]: { newValue: {} } }, "local");
     await advanceTimers(200);
     expect(chromeMock.storage.session.get).not.toHaveBeenCalled();
+  });
+});
+
+describe("popup app - endpoints: expandir, editar o cURL e ações no topo", () => {
+  async function editCurl(index, text) {
+    const textarea = rowControl(index, "endpoints-item-input-curl");
+    textarea.value = text;
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    rowControl(index, "endpoints-item-button-save").click();
+    await settle();
+  }
+
+  function editKeys() {
+    return Object.keys(chromeMock.__testUtils.getSessionData()).filter((key) => key.startsWith("fakedata-endpoint-edit:"));
+  }
+
+  async function captureLogin() {
+    await capture({
+      method: "POST",
+      url: "https://sistema.example.test/api/login",
+      headers: [["Content-Type", "application/json"], ["Authorization", "Bearer real-token"]],
+      body: '{"usuario":"qa","senha":"123"}'
+    });
+  }
+
+  it("Descartar, Exportar Postman e Exportar Bruno ficam no topo, ao lado de Iniciar mapeamento, com os mesmos ids e qa-selector", async () => {
+    await setup();
+    await openEndpoints();
+    const actions = $("#endpoint-toggle-button").parentElement;
+    expect([...actions.querySelectorAll("button")].map((button) => [button.id, button.getAttribute("qa-selector")])).toEqual([
+      ["endpoint-toggle-button", "endpoints-button-toggle"],
+      ["endpoint-export-postman-button", "endpoints-button-export-postman"],
+      ["endpoint-export-bruno-button", "endpoints-button-export-bruno"],
+      ["endpoint-discard-button", "endpoints-button-discard"]
+    ]);
+    // Acima da lista, não mais no fim.
+    expect(actions.compareDocumentPosition($("#endpoint-list")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect($("#endpoint-discard-button").classList.contains("history-delete-button")).toBe(true);
+    expect([$("#endpoint-discard-button").disabled, $("#endpoint-export-postman-button").disabled, $("#endpoint-export-bruno-button").disabled]).toEqual([true, true, true]);
+    await startMapping();
+    await capture({ url: "https://sistema.example.test/api/a" });
+    expect([$("#endpoint-discard-button").disabled, $("#endpoint-export-postman-button").disabled, $("#endpoint-export-bruno-button").disabled]).toEqual([false, false, false]);
+  });
+
+  it("clicar no item expande a requisição (método, URL, headers, corpo e cURL) e permite vários abertos", async () => {
+    await setup();
+    await startMapping();
+    await captureLogin();
+    await capture({ url: "https://sistema.example.test/api/me" });
+
+    const toggle = rowControl(0, "endpoints-item-button-expand");
+    const detail = rowControl(0, "endpoints-item-panel-detail");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle.getAttribute("aria-controls")).toBe(detail.id);
+    expect(detail.hidden).toBe(true);
+
+    // No navegador o clique foca o botão; a nova renderização devolve o foco a ele.
+    toggle.focus();
+    toggle.click();
+    expect(rowControl(0, "endpoints-item-button-expand").getAttribute("aria-expanded")).toBe("true");
+    expect(rowControl(0, "endpoints-item-panel-detail").hidden).toBe(false);
+    expect(rowControl(0, "endpoints-item-text-method").textContent).toBe("POST");
+    expect(rowControl(0, "endpoints-item-text-url").textContent).toBe("https://sistema.example.test/api/login");
+    expect([...rowControl(0, "endpoints-item-list-headers").querySelectorAll("li")].map((li) => li.textContent))
+      .toEqual(["Content-Type: application/json", "Authorization: Bearer {{authToken}}"]);
+    expect(rowControl(0, "endpoints-item-text-body").textContent).toBe('{\n  "usuario": "qa",\n  "senha": "{{senha}}"\n}');
+    expect(rowControl(0, "endpoints-item-input-curl").value).toContain("curl -X POST 'https://sistema.example.test/api/login'");
+    expect(document.activeElement).toBe(rowControl(0, "endpoints-item-button-expand"));
+
+    rowControl(1, "endpoints-item-button-expand").click();
+    expect(rows().map((row) => row.querySelector('[qa-selector="endpoints-item-panel-detail"]').hidden)).toEqual([false, false]);
+    expect(rowControl(1, "endpoints-item-panel-detail").textContent).toContain("Sem corpo");
+
+    rowControl(0, "endpoints-item-button-expand").click();
+    expect(rows().map((row) => row.querySelector('[qa-selector="endpoints-item-panel-detail"]').hidden)).toEqual([true, false]);
+  });
+
+  it("Copiar cURL e Remover não expandem o item, e não há botão dentro de botão", async () => {
+    await setup();
+    await startMapping();
+    await capture({ url: "https://sistema.example.test/api/a" });
+    await capture({ url: "https://sistema.example.test/api/b" });
+    expect(document.querySelectorAll("#endpoint-list button button")).toHaveLength(0);
+    rowControl(0, "endpoints-item-button-curl").click();
+    await settle();
+    expect(rowControl(0, "endpoints-item-button-expand").getAttribute("aria-expanded")).toBe("false");
+    rowControl(0, "endpoints-item-button-remove").click();
+    await settle();
+    expect(rows()).toHaveLength(1);
+    expect(rowControl(0, "endpoints-item-button-expand").getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("salvar o cURL editado marca 'editado', mostra a nova requisição e vale para Copiar cURL", async () => {
+    await setup();
+    await startMapping();
+    await captureLogin();
+    rowControl(0, "endpoints-item-button-expand").click();
+    expect(rowControl(0, "endpoints-item-chip-edited")).toBeNull();
+    expect(rowControl(0, "endpoints-item-button-restore").disabled).toBe(true);
+
+    await editCurl(0, "curl -X PUT 'https://sistema.example.test/api/login' \\\n  -H 'Content-Type: application/json' \\\n  -H 'X-Ambiente: hml' \\\n  --data-raw '{\"usuario\":\"editado\"}'");
+
+    expect(rowControl(0, "endpoints-item-chip-edited").textContent).toBe("editado");
+    expect(rows()[0].querySelector(".endpoint-method").textContent).toBe("PUT");
+    expect(rowControl(0, "endpoints-item-panel-detail").hidden).toBe(false);
+    expect(rowControl(0, "endpoints-item-text-method").textContent).toBe("PUT");
+    expect([...rowControl(0, "endpoints-item-list-headers").querySelectorAll("li")].map((li) => li.textContent))
+      .toEqual(["Content-Type: application/json", "X-Ambiente: hml"]);
+    expect(rowControl(0, "endpoints-item-text-body").textContent).toContain('"usuario": "editado"');
+    expect(rowControl(0, "endpoints-item-text-notice").hidden).toBe(false);
+    expect(rowControl(0, "endpoints-item-text-notice").textContent).toContain("Edição salva");
+    expect(rowControl(0, "endpoints-item-button-restore").disabled).toBe(false);
+    expect(editKeys()).toEqual(["fakedata-endpoint-edit:POST https://sistema.example.test/api/login"]);
+
+    rowControl(0, "endpoints-item-button-curl").click();
+    await settle();
+    expect(navigator.clipboard.writeText).toHaveBeenLastCalledWith("curl -X PUT 'https://sistema.example.test/api/login' \\\n  -H 'Content-Type: application/json' \\\n  -H 'X-Ambiente: hml' \\\n  --data-raw '{\"usuario\":\"editado\"}'");
+  });
+
+  it("cURL inválido mostra o erro, mantém o texto digitado e não aplica", async () => {
+    await setup();
+    await startMapping();
+    await captureLogin();
+    rowControl(0, "endpoints-item-button-expand").click();
+    await editCurl(0, "curl -X POST 'https://sistema.example.test/api/login");
+
+    const error = rowControl(0, "endpoints-item-text-error");
+    expect(error.hidden).toBe(false);
+    expect(error.getAttribute("role")).toBe("alert");
+    expect(error.textContent).toBe("Não foi salvo: Aspas simples sem fechar.");
+    expect(rowControl(0, "endpoints-item-input-curl").getAttribute("aria-invalid")).toBe("true");
+    expect(rowControl(0, "endpoints-item-input-curl").value).toBe("curl -X POST 'https://sistema.example.test/api/login");
+    expect(document.activeElement).toBe(rowControl(0, "endpoints-item-input-curl"));
+    expect(rowControl(0, "endpoints-item-chip-edited")).toBeNull();
+    expect(editKeys()).toEqual([]);
+
+    await editCurl(0, "curl https://sistema.example.test/api/login --proxy http://p");
+    expect(rowControl(0, "endpoints-item-text-error").textContent).toBe("Não foi salvo: Opção não suportada: --proxy");
+  });
+
+  it("credencial digitada é mascarada como na captura, com aviso, e o valor real não fica guardado", async () => {
+    await setup();
+    await startMapping();
+    await capture({ url: "https://sistema.example.test/api/me" });
+    rowControl(0, "endpoints-item-button-expand").click();
+    await editCurl(0, "curl 'https://sistema.example.test/api/me?senha=digitada' -H 'Authorization: Bearer valor-real-digitado' -H 'Cookie: sid=cookie-real'");
+
+    const notice = rowControl(0, "endpoints-item-text-notice").textContent;
+    expect(notice).toContain("viraram variáveis (senha → {{senha}}, Authorization → {{authToken}}, Cookie → {{cookie}})");
+    expect(notice).toContain("não vai para o arquivo exportado");
+    expect(rowControl(0, "endpoints-item-text-url").textContent).toBe("https://sistema.example.test/api/me?senha={{senha}}");
+    expect(JSON.stringify(chromeMock.__testUtils.getSessionData())).not.toMatch(/digitada|valor-real-digitado|cookie-real/);
+    expect(rowControl(0, "endpoints-item-input-curl").value).not.toContain("valor-real-digitado");
+  });
+
+  it("no modo Remover, o aviso diz que as credenciais saem da exportação e o cURL copiado vem sem elas", async () => {
+    await setup();
+    await startMapping();
+    await capture({ url: "https://sistema.example.test/api/me" });
+    document.querySelector('input[name="endpoint-credential-mode"][value="remove"]').click();
+    rowControl(0, "endpoints-item-button-expand").click();
+    await editCurl(0, "curl 'https://sistema.example.test/api/me' -H 'Authorization: Bearer real' -H 'X-A: 1'");
+    expect(rowControl(0, "endpoints-item-text-notice").textContent).toContain("No modo Remover da collection, essas credenciais saem da exportação.");
+    rowControl(0, "endpoints-item-button-curl").click();
+    await settle();
+    expect(navigator.clipboard.writeText).toHaveBeenLastCalledWith("curl 'https://sistema.example.test/api/me' \\\n  -H 'X-A: 1'");
+  });
+
+  it("Restaurar capturado apaga a edição e volta ao cURL capturado", async () => {
+    await setup();
+    await startMapping();
+    await capture({ url: "https://sistema.example.test/api/a" });
+    rowControl(0, "endpoints-item-button-expand").click();
+    await editCurl(0, "curl 'https://sistema.example.test/api/a' -H 'X-Editado: 1'");
+    expect(editKeys()).toHaveLength(1);
+
+    rowControl(0, "endpoints-item-button-restore").click();
+    await settle();
+    expect(editKeys()).toEqual([]);
+    expect(rowControl(0, "endpoints-item-chip-edited")).toBeNull();
+    expect(rowControl(0, "endpoints-item-input-curl").value).toBe("curl 'https://sistema.example.test/api/a'");
+    expect(rowControl(0, "endpoints-item-text-notice").textContent).toBe("Voltou à requisição capturada.");
+    expect(rowControl(0, "endpoints-item-button-restore").disabled).toBe(true);
+  });
+
+  it("salvar sem mudar nada não marca como editado", async () => {
+    await setup();
+    await startMapping();
+    await capture({ url: "https://sistema.example.test/api/a" });
+    rowControl(0, "endpoints-item-button-expand").click();
+    await editCurl(0, rowControl(0, "endpoints-item-input-curl").value);
+    expect(editKeys()).toEqual([]);
+    expect(rowControl(0, "endpoints-item-chip-edited")).toBeNull();
+    expect(rowControl(0, "endpoints-item-text-notice").textContent).toBe("Sem diferença da requisição capturada: nada a salvar.");
+  });
+
+  it("a edição de um grupo deduplicado vale para o grupo inteiro", async () => {
+    await setup();
+    await startMapping();
+    await capture({ url: "https://sistema.example.test/api/clientes/1" });
+    await capture({ url: "https://sistema.example.test/api/clientes/2" });
+    rowControl(0, "endpoints-item-button-expand").click();
+    await editCurl(0, "curl 'https://sistema.example.test/api/clientes/1' -H 'X-Grupo: 1'");
+    await capture({ url: "https://sistema.example.test/api/clientes/3" });
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0].querySelector(".endpoint-repeat").textContent).toBe("×3");
+    expect(rowControl(0, "endpoints-item-chip-edited")).not.toBeNull();
+  });
+
+  it("uma nova captura não perde o item aberto, o rascunho nem o foco do cURL", async () => {
+    await setup();
+    await startMapping();
+    await capture({ url: "https://sistema.example.test/api/a" });
+    rowControl(0, "endpoints-item-button-expand").click();
+    const textarea = rowControl(0, "endpoints-item-input-curl");
+    textarea.focus();
+    textarea.value = "curl 'https://sistema.example.test/api/a' -H 'X-Rascunho: 1'";
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    textarea.setSelectionRange(5, 9);
+
+    await capture({ url: "https://sistema.example.test/api/b" });
+    const again = rowControl(0, "endpoints-item-input-curl");
+    expect(again).not.toBe(textarea);
+    expect(again.value).toBe("curl 'https://sistema.example.test/api/a' -H 'X-Rascunho: 1'");
+    expect(rowControl(0, "endpoints-item-panel-detail").hidden).toBe(false);
+    expect(document.activeElement).toBe(again);
+    expect([again.selectionStart, again.selectionEnd]).toEqual([5, 9]);
+  });
+
+  it("Exportar Postman usa a versão editada (collection e ambiente) e apaga as edições", async () => {
+    await setup();
+    await startMapping();
+    await captureLogin();
+    rowControl(0, "endpoints-item-button-expand").click();
+    await editCurl(0, "curl -X POST 'https://sistema.example.test/api/login' -H 'Content-Type: application/json' -H 'X-Tenant: {{tenantId}}' --data-raw '{\"usuario\":\"editado\",\"senha\":\"{{senha}}\"}'");
+
+    click("#endpoint-export-postman-button");
+    await settle();
+    const files = readZipText(new Uint8Array(await downloads[0].arrayBuffer()));
+    const fileBase = downloads[0].filename.replace(/-postman\.zip$/, "");
+    const collection = JSON.parse(files[`${fileBase}.postman_collection.json`]);
+    const login = collection.item[0].item[0];
+    expect(login.request.header).toEqual([
+      { key: "Content-Type", value: "application/json", type: "text" },
+      { key: "X-Tenant", value: "{{tenantId}}", type: "text" }
+    ]);
+    expect(JSON.parse(login.request.body.raw)).toEqual({ usuario: "editado", senha: "{{senha}}" });
+    const environment = JSON.parse(files[`${fileBase}.postman_environment.json`]);
+    expect(environment.values.map(({ key, type }) => [key, type])).toEqual([
+      ["baseUrl", "default"],
+      ["tenantId", "default"],
+      ["senha", "secret"]
+    ]);
+    expect(editKeys()).toEqual([]);
+    expect(chromeMock.__testUtils.getSessionData()).toEqual({});
+  });
+
+  it("Exportar Bruno usa a versão editada", async () => {
+    await setup();
+    await startMapping();
+    await capture({ url: "https://sistema.example.test/api/me" });
+    rowControl(0, "endpoints-item-button-expand").click();
+    await editCurl(0, "curl -X DELETE 'https://sistema.example.test/api/me' -H 'X-Motivo: teste'");
+    click("#endpoint-export-bruno-button");
+    await settle();
+    const files = readZipText(new Uint8Array(await downloads[0].arrayBuffer()));
+    const request = files["FakeData - sistema.example.test/sistema.example.test/DELETE api me.bru"];
+    expect(request).toContain("delete {\n  url: {{baseUrl}}/api/me");
+    expect(request).toContain("headers {\n  X-Motivo: teste\n}");
+    expect(editKeys()).toEqual([]);
+  });
+
+  it("Descartar apaga as edições e fecha os itens", async () => {
+    await setup();
+    await startMapping();
+    await capture({ url: "https://sistema.example.test/api/a" });
+    rowControl(0, "endpoints-item-button-expand").click();
+    await editCurl(0, "curl 'https://sistema.example.test/api/a' -H 'X-E: 1'");
+    click("#endpoint-discard-button");
+    await settle();
+    expect(chromeMock.__testUtils.getSessionData()).toEqual({});
+    await startMapping();
+    await capture({ url: "https://sistema.example.test/api/a" });
+    expect(rowControl(0, "endpoints-item-button-expand").getAttribute("aria-expanded")).toBe("false");
+    expect(rowControl(0, "endpoints-item-chip-edited")).toBeNull();
+  });
+
+  it("Remover um item apaga a edição dele", async () => {
+    await setup();
+    await startMapping();
+    await capture({ url: "https://sistema.example.test/api/a" });
+    rowControl(0, "endpoints-item-button-expand").click();
+    await editCurl(0, "curl 'https://sistema.example.test/api/a' -H 'X-E: 1'");
+    rowControl(0, "endpoints-item-button-remove").click();
+    await settle();
+    expect(editKeys()).toEqual([]);
+  });
+
+  it("escapa o conteúdo das requisições nos detalhes e no cURL", async () => {
+    await setup();
+    await startMapping();
+    await capture({
+      method: "POST",
+      url: "https://sistema.example.test/api/x",
+      headers: [["X-Html", "<img src=x onerror=alert(1)>"]],
+      body: "<script>alert(1)</script></textarea><b>x</b>"
+    });
+    rowControl(0, "endpoints-item-button-expand").click();
+    expect(document.querySelector("#endpoint-list img, #endpoint-list script, #endpoint-list b")).toBeNull();
+    expect(rowControl(0, "endpoints-item-list-headers").textContent).toBe("X-Html: <img src=x onerror=alert(1)>");
+    expect(rowControl(0, "endpoints-item-text-body").textContent).toBe("<script>alert(1)</script></textarea><b>x</b>");
+    expect(rowControl(0, "endpoints-item-input-curl").value).toContain("</textarea><b>x</b>");
   });
 });

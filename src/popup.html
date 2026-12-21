@@ -219,13 +219,16 @@
           <div id="selector-editor-list" qa-selector="selector-editor-list-profiles" class="selector-editor-list" tabindex="-1"></div>
         </div>
         <div id="endpoint-mapping-panel" qa-selector="endpoints-panel-main" class="mapping-subpanel endpoint-panel" role="tabpanel" aria-labelledby="endpoint-mapping-tab" hidden>
-          <div class="mapping-toolbar">
+          <div class="mapping-toolbar endpoint-toolbar">
             <span id="endpoint-count" qa-selector="endpoints-text-count" class="mapping-count" aria-live="polite">Nenhuma requisição</span>
-            <div class="mapping-toolbar-actions">
+            <div class="mapping-toolbar-actions endpoint-toolbar-actions">
               <button id="endpoint-toggle-button" qa-selector="endpoints-button-toggle" class="toolbar-button endpoint-toggle" type="button" aria-pressed="false">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"></circle><circle cx="12" cy="12" r="2.5"></circle></svg>
                 <span>Iniciar mapeamento</span>
               </button>
+              <button id="endpoint-export-postman-button" qa-selector="endpoints-button-export-postman" class="copy-all-button" type="button" title="Baixa um ZIP com a collection e o ambiente do Postman" disabled>Exportar Postman</button>
+              <button id="endpoint-export-bruno-button" qa-selector="endpoints-button-export-bruno" class="copy-all-button" type="button" title="Baixa um ZIP com a pasta da collection do Bruno, já com o ambiente" disabled>Exportar Bruno</button>
+              <button id="endpoint-discard-button" qa-selector="endpoints-button-discard" class="copy-all-button history-delete-button" type="button" disabled>Descartar</button>
             </div>
           </div>
           <p id="endpoint-status" qa-selector="endpoints-text-status" class="page-fields-status" role="status" aria-live="polite">Clique em Iniciar mapeamento e navegue na página. A extensão anota as requisições XHR/fetch da página monitorada.</p>
@@ -244,12 +247,7 @@
             </div>
           </details>
           <div id="endpoint-list" qa-selector="endpoints-list-requests" class="endpoint-list"></div>
-          <div class="endpoint-actions">
-            <button id="endpoint-discard-button" qa-selector="endpoints-button-discard" class="copy-all-button history-delete-button" type="button" disabled>Descartar</button>
-            <button id="endpoint-export-postman-button" qa-selector="endpoints-button-export-postman" class="copy-all-button" type="button" title="Baixa um ZIP com a collection e o ambiente do Postman" disabled>Exportar Postman</button>
-            <button id="endpoint-export-bruno-button" qa-selector="endpoints-button-export-bruno" class="copy-all-button" type="button" title="Baixa um ZIP com a pasta da collection do Bruno, já com o ambiente" disabled>Exportar Bruno</button>
-          </div>
-          <p class="endpoint-note">Ao exportar, a captura é apagada da extensão. Fechar o navegador também apaga tudo.</p>
+          <p class="endpoint-note">Clique numa requisição para conferir e editar o cURL. Ao exportar, a captura e as edições são apagadas da extensão. Fechar o navegador também apaga tudo.</p>
         </div>
         </div>
       </section>
