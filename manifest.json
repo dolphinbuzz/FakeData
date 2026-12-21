@@ -25,7 +25,11 @@
       "resources": [
         "src/scripts/selector-engine.js",
         "src/scripts/messages.js",
-        "src/scripts/domain/keyboard-shortcuts.js"
+        "src/scripts/domain/keyboard-shortcuts.js",
+        "src/scripts/domain/appearance.js",
+        "src/scripts/domain/custom-theme.js",
+        "src/scripts/domain/themes.js",
+        "src/scripts/domain/contrast.js"
       ],
       "matches": [
         "<all_urls>"
