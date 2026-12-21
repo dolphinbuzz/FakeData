@@ -112,10 +112,13 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"></path></svg>
                 <span>Escanear</span>
               </button>
-              <button id="auto-map-start-button" qa-selector="fields-button-auto-map" class="toolbar-button auto-map-start" type="button" title="Mapear automaticamente: salva os campos e botões de cada tela enquanto você navega pelo site" aria-label="Mapear automaticamente">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3a9 9 0 1 0 9 9M16 3h5v5"></path></svg>
-                <span>Automático</span>
-              </button>
+              <span class="tooltip-anchor auto-map-anchor">
+                <button id="auto-map-start-button" qa-selector="fields-button-auto-map" class="toolbar-button auto-map-start" type="button" aria-describedby="auto-map-tooltip">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3a9 9 0 1 0 9 9M16 3h5v5"></path></svg>
+                  <span>Mapear automaticamente</span>
+                </button>
+                <span id="auto-map-tooltip" qa-selector="fields-tooltip-auto-map" class="tooltip" role="tooltip">Salva automaticamente os campos e botões de cada tela enquanto você navega pelo site, um mapeamento por tela. Nada do que você digita é guardado. Pause ou finalize quando quiser.</span>
+              </span>
               <button id="add-selector-button" qa-selector="fields-button-add-field" class="toolbar-button" type="button" title="Adicionar um campo pelo seletor CSS">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
                 <span>Campo</span>

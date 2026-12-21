@@ -189,6 +189,17 @@ export function initAutoMapControls({ refs, getSelectedTab, sendToPage, refreshS
   }
 
   if (startButton) startButton.addEventListener("click", start);
+  // Balão explicativo do botão: aparece no hover e no foco (CSS) e o Esc o esconde até o
+  // ponteiro ou o foco saírem do botão (WCAG 1.4.13, conteúdo dispensável).
+  const tooltipAnchor = startButton ? startButton.closest(".tooltip-anchor") : null;
+  if (tooltipAnchor) {
+    const restoreTooltip = () => tooltipAnchor.classList.remove("is-tooltip-dismissed");
+    startButton.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") tooltipAnchor.classList.add("is-tooltip-dismissed");
+    });
+    startButton.addEventListener("blur", restoreTooltip);
+    tooltipAnchor.addEventListener("mouseleave", restoreTooltip);
+  }
   if (pauseButton) pauseButton.addEventListener("click", togglePause);
   if (finishButton) finishButton.addEventListener("click", finish);
   if (chrome.storage && chrome.storage.onChanged && typeof chrome.storage.onChanged.addListener === "function") {
