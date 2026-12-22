@@ -9,6 +9,7 @@ import { answerConfirm, confirmTexts, isConfirmOpen } from "./helpers/confirm-di
 import { findMissingQaSelectors, qa, qaAll } from "./helpers/qa-selector.js";
 import { ACTIONS } from "../src/scripts/messages.js";
 import { REPORTS_INDEX_KEY } from "../src/scripts/services/a11y-reports-repository.js";
+import { secretVariants } from "../src/scripts/domain/a11y-field-values.js";
 
 // A primeira importação do app.js (fria) passa de 5 s com a máquina carregada.
 vi.setConfig({ testTimeout: 20000 });
@@ -562,7 +563,9 @@ describe("aba Acessibilidade: nenhum valor de campo em nenhuma saída", () => {
   };
 
   it("relatório salvo, exportações e resumo saem sem os canários", async () => {
-    await setup({ storage: { "fakedata-a11y-notice-seen": true }, axTree: CANARY_TREE });
+    // A página manda os valores atuais dos campos (fonte única); a árvore traz os nomes com eles.
+    const accessibilityResult = { ...ACCESSIBILITY_RESULT, secrets: secretVariants([{ type: "text", value: "CANARIO-OUTRA" }, { type: "search", value: "CANARIO-H2" }]) };
+    await setup({ storage: { "fakedata-a11y-notice-seen": true }, axTree: CANARY_TREE, accessibilityResult });
     await analyze({ confirmNotice: false });
     qa("accessibility-tab-reader").click();
     expect(qa("accessibility-list-reading-order").textContent).toContain("Outra ***");
@@ -583,4 +586,93 @@ describe("aba Acessibilidade: nenhum valor de campo em nenhuma saída", () => {
     });
     expect(outputs[2]).toContain("Outra ***");
   });
+});
+
+// Um caso por linha da 3ª auditoria (B1 e B2). Cada um traz o valor como a página lê
+// (entries, que viram a lista de segredos pelo mesmo secretVariants da página) e a forma em
+// que ele vazava (leak): no nome da árvore do Chrome, no rótulo, no trecho e na ordem do Tab.
+describe("aba Acessibilidade: cada caso da auditoria sai limpo em todas as saídas", () => {
+  const CASES = [
+    ["B1 número digitado (a árvore traz o float32)", [{ type: "number", value: "12345678909" }], "12345678848"],
+    ["B1 número decimal (vírgula do pt-BR)", [{ type: "number", value: "1234.56" }], "1234,56"],
+    ["B1 número de 8 dígitos", [{ type: "number", value: "12345678" }], "12345678"],
+    ["B1 faixa alta em notação científica", [{ type: "range", value: "1e21" }], "1e+21"],
+    ["B1 select múltiplo", [{ type: "option", value: "azul" }, { type: "option", value: "Azul Royal" }], "Azul Royal"],
+    ["B1 select com size > 1", [{ type: "option", value: "op-2" }, { type: "option", value: "Opção da lista" }], "Opção da lista"],
+    ["B1 campo display:none/hidden/aria-hidden citado por aria-labelledby", [{ type: "text", value: "Valor oculto citado" }], "Valor oculto citado"],
+    ["B1 meter com aria-valuetext", [{ type: "text", value: "Setenta e três por cento" }, { type: "number", value: "73" }], "Setenta e três por cento"],
+    ["B1 role=slider com aria-valuetext", [{ type: "text", value: "Volume altíssimo" }, { type: "number", value: "42" }], "Volume altíssimo"],
+    ["B2 atributo de vizinho igual ao valor (alt, title, aria-label, data-*)", [{ type: "text", value: "Valor do vizinho" }], "Valor do vizinho"],
+    ["B2 contêiner com mais de 50 descendentes", [{ type: "text", value: "Valor no contêiner" }], "Valor no contêiner"],
+    ["B2 rótulo (label) do nó", [{ type: "email", value: "maria@exemplo.com" }], "maria@exemplo.com"],
+    ["B2 aria-label igual ao valor na ordem de leitura e do Tab", [{ type: "text", value: "Seletor espelhado" }], "Seletor espelhado"]
+  ];
+
+  function leakyResult(entries, leak) {
+    const leakyNode = { selector: "#olho", html: `<div data-eco="${leak}" title="${leak}"><img alt="${leak}"></div>`, summary: "", label: `Rótulo ${leak}` };
+    return {
+      ...ACCESSIBILITY_RESULT,
+      page: { title: `Olá ${leak}`, url: PAGE },
+      results: ACCESSIBILITY_RESULT.results.map((result, index) => (index === 0 ? { ...result, nodes: [leakyNode] } : result)),
+      tabOrder: [{ path: "1.0", selector: "#olho", label: `Tab ${leak}`, tag: "button" }],
+      secrets: secretVariants(entries)
+    };
+  }
+
+  const leakyTree = (leak) => ({
+    nodes: [
+      { nodeId: "1", role: { value: "RootWebArea" }, childIds: ["2", "3"], backendDOMNodeId: 1 },
+      { nodeId: "2", role: { value: "button" }, name: { value: `Botão ${leak}` }, childIds: [], backendDOMNodeId: 4 },
+      { nodeId: "3", role: { value: "StaticText" }, name: { value: `Você escolheu ${leak}.` }, childIds: [] }
+    ]
+  });
+
+  async function allOutputs(withReader) {
+    if (withReader) {
+      qa("accessibility-tab-reader").click();
+      const reading = qa("accessibility-list-reading-order").textContent;
+      qa("accessibility-option-order-tab").click();
+      const tab = qa("accessibility-list-reading-order").textContent;
+      qa("accessibility-tab-issues").click();
+      return { reading, tab };
+    }
+    return {};
+  }
+
+  for (const withReader of [true, false]) {
+    it.each(CASES)(`${withReader ? "com" : "sem"} o leitor — %s`, async (_name, entries, leak) => {
+      await setup({ storage: { "fakedata-a11y-notice-seen": true }, accessibilityResult: leakyResult(entries, leak), axTree: leakyTree(leak) });
+      await analyze({ withReader, confirmNotice: false });
+      const screens = await allOutputs(withReader);
+      qa("accessibility-item-button-details-button-name").click();
+      await settle();
+      const detail = qa("accessibility-panel-detail").textContent;
+      qa("accessibility-button-back").click();
+      await settle();
+      for (const format of ["markdown", "csv", "json", "html"]) qa(`accessibility-menuitem-export-${format}`).click();
+      qa("accessibility-menuitem-copy-summary").click();
+      qa("accessibility-button-save").click();
+      await settle();
+      expect(downloads).toHaveLength(4);
+      const outputs = {
+        ...screens,
+        detail,
+        panel: document.querySelector("#accessibility-panel").textContent,
+        markdown: await downloads[0].blob.text(),
+        csv: await downloads[1].blob.text(),
+        json: await downloads[2].blob.text(),
+        html: await downloads[3].blob.text(),
+        summary: navigator.clipboard.writeText.mock.calls.map(([text]) => text).join("\n"),
+        saved: JSON.stringify(appUtils.getStorageData())
+      };
+      Object.entries(outputs).forEach(([where, text]) => expect(text.toLowerCase(), where).not.toContain(leak.toLowerCase()));
+      const json = JSON.parse(outputs.json);
+      expect(JSON.stringify(json)).not.toContain("secrets");
+      if (withReader) {
+        expect(screens.reading).toContain("Botão ***");
+        expect(screens.tab).toContain("Botão ***");
+      }
+      expect(detail).toContain("Rótulo ***");
+    });
+  }
 });

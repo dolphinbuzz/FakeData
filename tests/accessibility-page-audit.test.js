@@ -166,7 +166,9 @@ describe("runPageAudit com o axe-core real", () => {
     expect(raw.results.some((result) => result.ruleId === "fakedata-placeholder-label")).toBe(true);
     expect(raw.rules.find((rule) => rule.id === "button-name").outcome).toBe("violation");
     expect(raw.rules.some((rule) => rule.id === "fakedata-click-no-keyboard")).toBe(true);
-    expect(raw.selectorsByPath).toEqual({ [cpfPath]: "#cpf" });
+    // Caminhos pedidos pelo leitor e os da ordem do Tab; caminho que não existe fica de fora.
+    expect(raw.selectorsByPath).toMatchObject({ [cpfPath]: "#cpf" });
+    expect(raw.selectorsByPath).not.toHaveProperty("9.9");
     expect(raw.tabOrder.length).toBeGreaterThan(3);
     expect(typeof raw.durationMs).toBe("number");
   });
@@ -306,9 +308,13 @@ describe("atributos que espelham o valor e URLs com parâmetros nos trechos", ()
     return audit.sanitizedHtml(document.getElementById("caixa"));
   }
 
-  it("nenhum canário sobra no trecho", async () => {
+  it("nenhum canário sobra no trecho depois da limpeza com os valores lidos na página", async () => {
     const html = await snippetOfBox();
-    expect(html.match(/CANARIO[\w-]*/g)).toBe(null);
+    const { audit } = await loadModules();
+    const { createSecretMatcher } = await import("../src/scripts/domain/a11y-field-values.js");
+    // Só a limpeza estrutural: o espelho num vizinho (data-echo) ainda está lá.
+    expect(html.match(/CANARIO[\w-]*/g)).toEqual(["CANARIO-NGREFLECT-TRUNCADO-COMPLETO"]);
+    expect(createSecretMatcher(audit.collectFieldSecrets()).mask(html).match(/CANARIO[\w-]*/g)).toBe(null);
   });
 
   it("campos ficam só com atributos da lista de permissão; seletores estáveis continuam", async () => {
@@ -344,8 +350,10 @@ describe("atributos que espelham o valor e URLs com parâmetros nos trechos", ()
     document.getElementById("eco").setAttribute("data-echo", "CANARIO-NGREFLECT-TRUNCADO-COMPLETO");
     const { audit, selectorEngine } = await loadModules();
     const raw = await audit.runPageAudit({ axe: win.axe, selectorEngine, readerPaths: [audit.elementPath(document.getElementById("ang"))] });
-    const serialized = JSON.stringify(raw);
-    const leaks = [...serialized.matchAll(/.{120}CANARIO[\w-]*/g)].map((match) => match[0]);
+    const { buildReport } = await import("../src/scripts/domain/a11y-analysis.js");
+    const report = buildReport({ raw, tree: null, id: "a11y-1", analyzedAt: "2026-12-22T10:00:00.000Z", durationMs: 1 });
+    const serialized = JSON.stringify(report);
+    const leaks = [...serialized.matchAll(/.{0,120}CANARIO[\w-]*/g)].map((match) => match[0]);
     expect(leaks).toEqual([]);
   });
 });
@@ -359,4 +367,224 @@ describe("caminhos dos controles do FakeData na página", () => {
     const own = document.querySelector("[data-fakedata-control]");
     expect(raw.ownControlPaths).toEqual([audit.elementPath(own)]);
   });
+});
+
+// ---------- fonte única dos valores e limpeza do relatório inteiro ----------
+// Cada caso da 3ª auditoria (B1 e B2) tem um campo nesta página, preenchido "ao vivo".
+const CASES_PAGE = `<!doctype html><html lang="pt-BR"><head><title>Casos</title></head><body><main>
+  <h1>Casos</h1>
+  <label for="num">Número</label><input id="num" type="number">
+  <label for="dec">Decimal</label><input id="dec" type="number" step="any">
+  <label for="oito">Oito</label><input id="oito" type="number">
+  <label for="alto">Alto</label><input id="alto" type="number">
+  <label for="multi">Vários</label><select id="multi" multiple><option value="v-azul">Azul-Canario</option><option value="v-verde">Verde</option></select>
+  <label for="lista">Lista</label><select id="lista" size="3"><option value="op-lista">Opcao-Lista-Canario</option><option>Outra</option></select>
+  <div id="rotulo-oculto">Cidade <input id="oculto-none" style="display:none"><textarea id="oculto-hidden" hidden></textarea><select id="oculto-aria" aria-hidden="true"><option>Sel-Oculto-Canario</option></select></div>
+  <button id="usa-oculto" aria-labelledby="rotulo-oculto"></button>
+  <button id="com-area">Enviar <textarea id="area-no-botao"></textarea></button>
+  <meter id="medidor" min="0" max="100" value="73" aria-valuetext="Medidor-Canario"></meter>
+  <div id="deslizante" role="slider" tabindex="0" aria-valuenow="42" aria-valuetext="Slider-Canario" aria-label="Volume"></div>
+  <input id="vizinho-campo" aria-label="Vizinho">
+  <div id="vizinho-click" onclick="void 0" title="Vizinho-Canario" data-eco="Vizinho-Canario">Abrir</div>
+  <input id="grande-campo" aria-label="Grande">
+  <div id="grande" onclick="void 0" data-eco="Grande-Canario">${"<span>item</span>".repeat(60)}</div>
+  <input aria-label="Seletor-Canario" placeholder="Busque aqui">
+  <input id="fim" aria-label="Curto"><p id="frase">O fim do formulário</p>
+  <a id="js" href="javascript:alert('Canario-JS')" onmouseover="steal('Canario-ON')">Link</a>
+  <div id="sombra-host"></div>
+  <div data-fakedata-control><input id="nosso-campo"></div>
+</main></body></html>`;
+
+const CANARIES = /canario/i;
+const NUMBER_LEAKS = ["12345678909", "12345678848", "1234.56", "1234,56", "12345678", "1e21", "1e+21"];
+
+function fillCases() {
+  const set = (id, value) => { document.getElementById(id).value = value; };
+  set("num", "12345678909");
+  set("dec", "1234.56");
+  set("oito", "12345678");
+  set("alto", "1e21");
+  document.querySelector("#multi option[value='v-azul']").selected = true;
+  document.querySelector("#lista option[value='op-lista']").selected = true;
+  set("oculto-none", "None-Canario");
+  set("oculto-hidden", "Hidden-Canario");
+  set("area-no-botao", "Area-Botao-Canario");
+  set("vizinho-campo", "Vizinho-Canario");
+  set("grande-campo", "Grande-Canario");
+  document.querySelector("[aria-label='Seletor-Canario']").value = "Seletor-Canario";
+  set("fim", "fi");
+  set("nosso-campo", "Nosso-Canario");
+  const shadow = document.getElementById("sombra-host").attachShadow({ mode: "open" });
+  shadow.innerHTML = "<input id='na-sombra'>";
+  shadow.getElementById("na-sombra").value = "Sombra-Canario";
+}
+
+describe("fonte única: a página lê o valor de todos os campos", () => {
+  async function collect() {
+    setupPage(CASES_PAGE, { withAxe: false });
+    fillCases();
+    const { audit } = await loadModules();
+    return audit.collectFieldSecrets();
+  }
+
+  it("número inteiro, decimal, 8 dígitos e faixa alta, em todas as formas (B1)", async () => {
+    const secrets = await collect();
+    expect(secrets).toEqual(expect.arrayContaining(NUMBER_LEAKS));
+  });
+
+  it("select múltiplo e com size: texto e valor das opções escolhidas (B1)", async () => {
+    const secrets = await collect();
+    expect(secrets).toEqual(expect.arrayContaining(["Azul-Canario", "v-azul", "Opcao-Lista-Canario", "op-lista"]));
+    expect(secrets).not.toContain("Verde");
+  });
+
+  it("campos com display:none, hidden e aria-hidden também entram (B1)", async () => {
+    const secrets = await collect();
+    expect(secrets).toEqual(expect.arrayContaining(["None-Canario", "Hidden-Canario", "Sel-Oculto-Canario"]));
+  });
+
+  it("meter e role=slider: aria-valuetext e aria-valuenow (B1)", async () => {
+    const secrets = await collect();
+    expect(secrets).toEqual(expect.arrayContaining(["Medidor-Canario", "Slider-Canario", "42", "73"]));
+  });
+
+  it("shadow DOM aberto entra; campos do próprio FakeData não", async () => {
+    const secrets = await collect();
+    expect(secrets).toContain("Sombra-Canario");
+    expect(secrets).not.toContain("Nosso-Canario");
+  });
+});
+
+describe("seletor que espelha um valor é recalculado sem o atributo (B2)", () => {
+  it("input[aria-label=valor] vira outro seletor único, que ainda acha o campo", async () => {
+    const win = setupPage(CASES_PAGE);
+    fillCases();
+    const { audit, selectorEngine } = await loadModules();
+    const field = document.querySelector("[aria-label='Seletor-Canario']");
+    const path = audit.elementPath(field);
+    const raw = await audit.runPageAudit({ axe: win.axe, selectorEngine, readerPaths: [path] });
+    const selector = raw.selectorsByPath[path];
+    expect(selector).not.toMatch(CANARIES);
+    expect(document.querySelectorAll(selector)).toHaveLength(1);
+    expect(document.querySelector(selector)).toBe(field);
+    const tab = raw.tabOrder.find((item) => item.path === path);
+    expect(tab.selector).toBe(selector);
+    const allSelectors = [...raw.tabOrder.map((item) => item.selector), ...Object.values(raw.selectorsByPath),
+      ...raw.results.flatMap((result) => result.nodes.map((node) => node.selector))];
+    allSelectors.forEach((item) => expect(item || "").not.toMatch(CANARIES));
+  });
+});
+
+describe("nome acessível refeito sem o conteúdo do campo", () => {
+  it("aria-labelledby que aponta para campos escondidos: só o texto, sem os valores (B1)", async () => {
+    const win = setupPage(CASES_PAGE);
+    fillCases();
+    const { audit, selectorEngine } = await loadModules();
+    const paths = ["usa-oculto", "com-area", "deslizante"].map((id) => audit.elementPath(document.getElementById(id)));
+    const raw = await audit.runPageAudit({ axe: win.axe, selectorEngine, readerPaths: paths });
+    expect(raw.namesByPath[paths[0]]).toBe("Cidade");
+    expect(raw.namesByPath[paths[1]]).toBe("Enviar");
+    // Nome que vem de aria-label não depende de campo: fica com a árvore do Chrome.
+    expect(raw.namesByPath[paths[2]]).toBeUndefined();
+  });
+
+  it("rótulo curto de cada nó não leva o texto dos campos de dentro (B2)", async () => {
+    setupPage(CASES_PAGE, { withAxe: false });
+    fillCases();
+    const { audit, selectorEngine } = await loadModules();
+    const own = audit.ownChecks(selectorEngine);
+    const labels = own.flatMap((result) => result.nodes.map((node) => node.label));
+    labels.forEach((label) => expect(label).not.toMatch(/Area-Botao/));
+  });
+});
+
+describe("trechos sem on* e com javascript: reduzido", () => {
+  it("tira atributos de evento e corta o código de links javascript:", async () => {
+    setupPage(CASES_PAGE, { withAxe: false });
+    const { audit } = await loadModules();
+    const html = audit.sanitizedHtml(document.getElementById("js"));
+    expect(html).not.toMatch(/onmouseover|Canario/);
+    expect(html).toContain('href="javascript:…"');
+    expect(audit.sanitizedHtml(document.getElementById("vizinho-click"))).not.toContain("onclick");
+  });
+});
+
+// Árvore de acessibilidade no formato do chrome.debugger, montada a partir do documento do
+// teste: os nomes trazem os valores como o Chrome traria (inclusive o float32 do número).
+function treeFromDocument(names) {
+  const ids = new Map();
+  let next = 1;
+  const toNode = (element) => {
+    const id = next++;
+    ids.set(element, id);
+    return { nodeType: 1, backendNodeId: id, children: [...element.children].map(toNode) };
+  };
+  const domRoot = { nodeType: 9, children: [toNode(document.documentElement)] };
+  const axNodes = [{ nodeId: "root", role: { value: "RootWebArea" }, childIds: names.map((_item, index) => `n${index}`), backendDOMNodeId: 0 }];
+  names.forEach(([selector, role, name], index) => {
+    const element = document.querySelector(selector);
+    axNodes.push({ nodeId: `n${index}`, role: { value: role }, name: { value: name }, childIds: [], backendDOMNodeId: element ? ids.get(element) : undefined });
+  });
+  axNodes.push({ nodeId: "t", role: { value: "StaticText" }, name: { value: "Você digitou 12345678848 e fi" }, childIds: [] });
+  axNodes.push({ nodeId: "t2", role: { value: "StaticText" }, name: { value: "O fim do formulário" }, childIds: [] });
+  axNodes[0].childIds.push("t", "t2");
+  return { axNodes, domRoot };
+}
+
+describe("relatório inteiro limpo: tela, exportações e resumo (B1 e B2)", () => {
+  const NAMES = [
+    ["#num", "spinbutton", "Número 12345678848"],
+    ["#usa-oculto", "button", "Cidade None-Canario Hidden-Canario Sel-Oculto-Canario"],
+    ["#com-area", "button", "Enviar Area-Botao-Canario"],
+    ["#medidor", "meter", "Medidor-Canario"],
+    ["#deslizante", "slider", "Volume Slider-Canario"],
+    ["#multi", "listbox", "Vários Azul-Canario"],
+    ["[aria-label='Seletor-Canario']", "textbox", "Seletor-Canario"],
+    ["#fim", "textbox", "Curto fi"],
+    ["main", "main", "Principal 1.23457e+10"]
+  ];
+
+  async function reportFor(withReader) {
+    const win = setupPage(CASES_PAGE);
+    fillCases();
+    const { audit, selectorEngine } = await loadModules();
+    const { buildReport, readerPathsFromTree } = await import("../src/scripts/domain/a11y-analysis.js");
+    const tree = withReader ? treeFromDocument(NAMES) : null;
+    const raw = await audit.runPageAudit({ axe: win.axe, selectorEngine, readerPaths: tree ? readerPathsFromTree(tree) : [] });
+    const report = buildReport({ raw, tree, id: "a11y-1", analyzedAt: "2026-12-22T10:00:00.000Z", durationMs: 1 });
+    return { raw, report };
+  }
+
+  for (const withReader of [true, false]) {
+    it(`${withReader ? "com" : "sem"} o leitor: nenhuma forma dos valores sobra`, async () => {
+      const { raw, report } = await reportFor(withReader);
+      const exports = await import("../src/scripts/domain/a11y-report.js");
+      const view = { levelId: "wcag22aaa", severities: ["critical", "serious", "moderate", "minor", "review"], showBestPractices: true };
+      const outputs = {
+        report: JSON.stringify(report),
+        markdown: exports.reportToMarkdown(report, view),
+        csv: exports.reportToCsv(report, view),
+        json: exports.reportToJson(report, view),
+        html: exports.reportToHtml(report, view),
+        summary: exports.reportSummaryMarkdown(report, view)
+      };
+      Object.entries(outputs).forEach(([name, text]) => {
+        expect(text, name).not.toMatch(CANARIES);
+        NUMBER_LEAKS.forEach((leak) => expect(text, `${name}: ${leak}`).not.toContain(leak));
+        expect(text, name).not.toContain("1.23457e+10");
+        expect(text, name).not.toMatch(/javascript:alert|onmouseover/);
+      });
+      // A lista de valores não fica no relatório.
+      expect(report).not.toHaveProperty("secrets");
+      expect(raw.secrets.length).toBeGreaterThan(0);
+      if (withReader) {
+        const names = report.reader.reading.map((row) => row.name);
+        expect(names).toEqual(expect.arrayContaining(["Cidade", "Enviar", "Curto ***", "Você digitou *** e ***"]));
+        // "fi" (até 3 caracteres) só como palavra: "fim" na página continua.
+        expect(names).toContain("O fim do formulário");
+        // Campo cujo nome era o próprio valor (aria-label espelhado): só ***.
+        expect(names).toContain("***");
+      }
+    });
+  }
 });

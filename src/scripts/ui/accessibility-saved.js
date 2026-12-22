@@ -5,6 +5,13 @@ import { formatAnalyzedAt } from "../domain/a11y-report.js";
 import { deleteReport, listSavedReports, loadReport, saveReport } from "../services/a11y-reports-repository.js";
 import { renderSavedList } from "./accessibility-render.js";
 
+// O mesmo conteúdo da política de privacidade (PRIVACY_POLICY.md e privacy.html), resumido;
+// tests/a11y-privacy-texts.test.js confere que os três dizem a mesma coisa.
+export const SAVE_NOTICE = "Ele fica só neste navegador. Os valores dos campos lidos na hora da análise viram ***, " +
+  "mas o relatório guarda textos da página analisada, inclusive quando repetem o que foi digitado em outro formato, " +
+  "áreas de texto livre, valores mostrados por componentes da página e estados como marcado e selecionado. " +
+  "Confira o relatório antes de compartilhar.";
+
 export function initAccessibilitySaved({ root, ctx, confirmDialog }) {
   const $ = (id) => root.querySelector(`#${id}`);
   const els = {
@@ -71,7 +78,7 @@ export function initAccessibilitySaved({ root, ctx, confirmDialog }) {
         return;
       }
       const full = index.length >= MAX_SAVED_REPORTS;
-      tellSaved(`Relatório salvo (${index.length} de ${MAX_SAVED_REPORTS}). Ele guarda textos da página analisada, inclusive de áreas de texto livre, estados como marcado e selecionado e links sem parâmetros, só neste navegador; valores de campos ficam como ***.${full ? " Você chegou ao limite: para salvar outro, exclua um." : ""}`);
+      tellSaved(`Relatório salvo (${index.length} de ${MAX_SAVED_REPORTS}). ${SAVE_NOTICE}${full ? " Você chegou ao limite: para salvar outro, exclua um." : ""}`);
     });
   }
 

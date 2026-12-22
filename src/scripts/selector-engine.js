@@ -306,8 +306,11 @@ function staticText(element) {
 
 // `allowTypedValue: false` (mapeamento automático) impede seletores com o atributo value em
 // campos de texto: alguns frameworks (ex.: React) espelham o valor digitado nesse atributo.
+// `rejectSelector(selector)` (análise de acessibilidade) descarta candidatos que a pessoa que
+// chamou não aceita (ex.: atributo igual ao valor de um campo); o seletor de caminho sobra.
 function selectorFor(element, options = {}) {
   const tag = element.tagName.toLowerCase();
+  const accepts = (selector) => typeof options.rejectSelector !== "function" || !options.rejectSelector(selector);
   const attributeValue = element.getAttribute("value");
   const supportsValueSelector = ["INPUT", "SELECT", "TEXTAREA"].includes(element.tagName) &&
     (options.allowTypedValue !== false || VALUE_CHOICE_TYPES.has(String(element.type || "").toLowerCase()));
@@ -329,7 +332,7 @@ function selectorFor(element, options = {}) {
   for (const [rule, value, create, priority] of testAttributes) {
     if (value) {
       const selector = create(value);
-      if (uniqueCandidate(element, selector)) return { selector, rule, priority, status: "stable" };
+      if (accepts(selector) && uniqueCandidate(element, selector)) return { selector, rule, priority, status: "stable" };
     }
   }
 
@@ -357,7 +360,7 @@ function selectorFor(element, options = {}) {
     ["aria-labelledby + role", labelledBy && element.getAttribute("role"), () => `${tag}[aria-labelledby="${escapeAttribute(element.getAttribute("aria-labelledby"))}"][role="${escapeAttribute(element.getAttribute("role"))}"]`, 2]
   ];
   for (const [rule, value, create, priority] of combinations) {
-    if (value && uniqueCandidate(element, create())) return { selector: create(), rule, priority, status: "stable" };
+    if (value && accepts(create()) && uniqueCandidate(element, create())) return { selector: create(), rule, priority, status: "stable" };
   }
 
   const candidates = [
@@ -376,7 +379,7 @@ function selectorFor(element, options = {}) {
     if (!value) continue;
     if (validate && !validate(value)) continue;
     const selector = create(value);
-    if (uniqueCandidate(element, selector)) return { selector, rule, priority, status: "stable" };
+    if (accepts(selector) && uniqueCandidate(element, selector)) return { selector, rule, priority, status: "stable" };
   }
 
   const text = staticText(element);

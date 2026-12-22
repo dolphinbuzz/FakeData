@@ -210,6 +210,8 @@ export function initAccessibilityPanel({ root, confirmDialog, downloadFile }) {
       if (runId !== runCounter) return;
       running = null;
       ctx.report = buildReport({ raw, tree, id: newReportId(), analyzedAt: new Date().toISOString(), durationMs: Date.now() - startedAt });
+      // Os valores dos campos lidos na página só servem para limpar o relatório: descartados aqui.
+      raw.secrets = null;
       ctx.reportSource = "live";
       ctx.stale = false;
       liveReport = ctx.report;

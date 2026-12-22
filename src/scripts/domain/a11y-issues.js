@@ -60,8 +60,10 @@ function toIssue(result) {
     tags,
     criteria: wcagCriteria(tags),
     conformance: conformanceOf(tags),
-    title: texts.title || axeTexts.help || String(result.help || result.ruleId),
-    summary: texts.summary || axeTexts.description || String(result.description || ""),
+    // Só textos fixos dos catálogos (ou o id da regra): o help/description que vem da página não
+    // é usado, porque estes campos não passam pela limpeza dos valores (a11y-field-values.js).
+    title: texts.title || axeTexts.help || String(result.ruleId),
+    summary: texts.summary || axeTexts.description || "",
     why: texts.why || "",
     fix: texts.fix || "",
     example: texts.example || "",

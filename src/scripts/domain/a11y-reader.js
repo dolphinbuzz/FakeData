@@ -42,7 +42,11 @@ const ROLE_LABELS = Object.freeze({
   img: "imagem",
   alert: "alerta",
   progressbar: "barra de progresso",
-  meter: "medidor"
+  meter: "medidor",
+  // Campos de data e hora do Chrome: um item só (sem descer em dia, mês e ano).
+  Date: "campo de data",
+  DateTime: "campo de data e hora",
+  InputTime: "campo de hora"
 });
 
 // Sem nome, estes papéis viram “botão”, “link”, “imagem”: o leitor não diz para que servem.
@@ -115,47 +119,23 @@ function cleanName(raw) {
   return String(raw || "").replace(/\s+/g, " ").trim();
 }
 
-// ---------- valores de campos fora do nome ----------
-// O Chrome monta o nome acessível com o valor dos campos embutidos ou referenciados
-// (<label>Outra <input></label>, aria-labelledby apontando para um campo, <button> com
-// <textarea> dentro). Esse valor é o que a pessoa digitou ou escolheu: vira "***" em todo nome
-// e texto antes de qualquer linha ser montada. Senha (bolinhas) vira "***" sem revelar o tamanho.
-const FIELD_ROLE = /textbox|searchbox|combobox|spinbutton|slider|textfield|listbox/i;
-const MASK = "***";
-
-export function fieldValues(axNodes) {
-  const values = new Set();
-  (axNodes || []).forEach((node) => {
-    if (!FIELD_ROLE.test(String(value(node.role)))) return;
-    const text = cleanName(value(node.value));
-    if (text) values.add(text);
-  });
-  return [...values].sort((a, b) => b.length - a.length);
+// ---------- nomes ----------
+// Os valores dos campos não são tratados aqui: o relatório inteiro passa pela limpeza única
+// (domain/a11y-field-values.js) com os valores lidos na página. Quando o nome viria de um rótulo
+// ou referência com campo dentro, a página manda o nome refeito sem o campo (namesByPath) e
+// ele substitui o da árvore.
+function nameOf(node, pathIndex, names) {
+  const path = pathIndex.get(node.backendDOMNodeId);
+  if (path != null && names && Object.prototype.hasOwnProperty.call(names, path)) return cleanName(names[path]);
+  return cleanName(value(node.name));
 }
 
-function escapeRegExp(text) {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-export function maskFieldValues(name, values) {
-  let masked = String(name || "").replace(/[\u2022\u25CF]+/g, MASK);
-  (values || []).forEach((field) => {
-    if (/^[\u2022\u25CF]+$/.test(field)) return;
-    // Valor de um caractere só: só quando aparece sozinho, para não apagar letras de palavras.
-    const pattern = field.length === 1
-      ? new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(field)}(?![\\p{L}\\p{N}])`, "gu")
-      : new RegExp(escapeRegExp(field), "g");
-    masked = masked.replace(pattern, MASK);
-  });
-  return masked;
-}
-
-function elementRow(node, depth, pathIndex, masks = []) {
+function elementRow(node, depth, pathIndex, names) {
   const role = value(node.role);
   return {
     kind: "element",
     depth,
-    name: maskFieldValues(cleanName(value(node.name)), masks),
+    name: nameOf(node, pathIndex, names),
     role,
     roleLabel: ROLE_LABELS[role] || role,
     states: statesOf(node),
@@ -168,13 +148,13 @@ function elementRow(node, depth, pathIndex, masks = []) {
 
 // excludePaths: caminhos dos controles do próprio FakeData na página (botões flutuantes, aviso
 // de atalho), que não fazem parte do site testado e ficam fora da leitura, com os filhos.
-export function buildReadingRows(axNodes, pathIndex, { limit = DEFAULT_LIMIT, excludePaths = [] } = {}) {
+// names: nomes refeitos pela página, por caminho (namesByPath).
+export function buildReadingRows(axNodes, pathIndex, { limit = DEFAULT_LIMIT, excludePaths = [], names = {} } = {}) {
   const nodes = Array.isArray(axNodes) ? axNodes : [];
   const byId = new Map(nodes.map((node) => [node.nodeId, node]));
   const root = nodes.find((node) => value(node.role) === "RootWebArea") || nodes[0];
   const rows = [];
   if (!root) return rows;
-  const masks = fieldValues(nodes);
   const excluded = (excludePaths || []).filter(Boolean);
   const isExcluded = (node) => {
     const path = pathIndex.get(node.backendDOMNodeId);
@@ -191,21 +171,21 @@ export function buildReadingRows(axNodes, pathIndex, { limit = DEFAULT_LIMIT, ex
     }
     if (LANDMARKS[role]) {
       rows.push({
-        ...elementRow(node, depth, pathIndex, masks),
+        ...elementRow(node, depth, pathIndex, names),
         kind: "landmark",
-        name: maskFieldValues(cleanName(value(node.name)), masks) || LANDMARKS[role],
+        name: nameOf(node, pathIndex, names) || LANDMARKS[role],
         roleLabel: "região"
       });
       descend(depth + 1);
       return;
     }
     if (ROLE_LABELS[role]) {
-      rows.push(elementRow(node, depth, pathIndex, masks));
+      rows.push(elementRow(node, depth, pathIndex, names));
       return;
     }
     if (role === "StaticText") {
-      const name = maskFieldValues(cleanName(value(node.name)), masks);
-      if (name) rows.push({ ...elementRow(node, depth, pathIndex, masks), kind: "text", name, roleLabel: "texto", path: null });
+      const name = cleanName(value(node.name));
+      if (name) rows.push({ ...elementRow(node, depth, pathIndex, names), kind: "text", name, roleLabel: "texto", path: null });
       return;
     }
     descend(depth);
@@ -215,9 +195,8 @@ export function buildReadingRows(axNodes, pathIndex, { limit = DEFAULT_LIMIT, ex
 }
 
 // Ordem do Tab: a página diz quem recebe foco (e em que ordem); a árvore diz o que o leitor fala.
-export function buildTabRows(tabItems, axNodes, pathIndex) {
+export function buildTabRows(tabItems, axNodes, pathIndex, { names = {} } = {}) {
   const pathToBackend = new Map([...pathIndex].map(([backendId, path]) => [path, backendId]));
-  const masks = fieldValues(axNodes);
   const axByBackend = new Map();
   (axNodes || []).forEach((node) => {
     if (node.backendDOMNodeId == null) return;
@@ -233,17 +212,17 @@ export function buildTabRows(tabItems, axNodes, pathIndex) {
         problem: { title: "Recebe foco, mas o leitor não diz nada", severity: "serious" }
       };
     }
-    if (node) return { ...elementRow(node, 0, pathIndex, masks), path: item.path, selector: item.selector || null };
+    if (node) return { ...elementRow(node, 0, pathIndex, names), path: item.path, selector: item.selector || null };
     const role = TAG_ROLES[item.tag] || item.tag || "";
     return {
-      kind: "element", depth: 0, name: maskFieldValues(cleanName(item.label), masks), role, roleLabel: ROLE_LABELS[role] || role,
+      kind: "element", depth: 0, name: cleanName(Object.prototype.hasOwnProperty.call(names, item.path) ? names[item.path] : item.label), role, roleLabel: ROLE_LABELS[role] || role,
       states: [], path: item.path, selector: item.selector || null, hidden: false, problem: null
     };
   });
 }
 
 export function pathsOf(rows) {
-  return [...new Set((rows || []).filter((row) => row.kind === "element" && row.path != null).map((row) => row.path))];
+  return [...new Set((rows || []).filter((row) => (row.kind === "element" || row.kind === "landmark") && row.path != null).map((row) => row.path))];
 }
 
 export function attachSelectors(rows, selectorsByPath) {

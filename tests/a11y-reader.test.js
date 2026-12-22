@@ -121,8 +121,9 @@ describe("buildReadingRows", () => {
     expect(buildReadingRows(undefined, new Map())).toEqual([]);
   });
 
-  it("lista os caminhos de todos os elementos das linhas", () => {
-    expect(pathsOf(rows)).toEqual(["1.0.0", "1.1.0", "1.1.1", "1.1.2"]);
+  it("lista os caminhos de todos os elementos e regiões das linhas", () => {
+    // Regiões (banner, principal) também: o nome delas pode vir de um campo referenciado.
+    expect(pathsOf(rows)).toEqual(["1.0", "1.0.0", "1.1", "1.1.0", "1.1.1", "1.1.2"]);
   });
 });
 
@@ -176,52 +177,38 @@ describe("attachSelectors e attachProblems", () => {
   });
 });
 
-describe("valores de campos não aparecem no que o leitor diz", () => {
-  // Árvore como o Chrome devolve: o nome de quem contém (ou aponta para) um campo inclui o valor dele.
-  const field = (nodeId, role, value, backend) => ({ nodeId, role: { value: role }, name: { value: "" }, value: { value }, childIds: [], backendDOMNodeId: backend });
+describe("nome refeito pela página substitui o da árvore", () => {
+  // Árvore como o Chrome devolve: o nome de quem aponta para um campo inclui o valor dele. A
+  // página manda o nome refeito sem o campo (namesByPath); a limpeza dos valores em si é feita
+  // no relatório inteiro (a11y-field-values.js), não aqui.
   const tree = [
-    { nodeId: "r", role: { value: "RootWebArea" }, childIds: ["radio", "outra", "check", "h2", "btn", "lbl", "txt", "pw"] },
-    { nodeId: "radio", role: { value: "radio" }, name: { value: "Outra CANARIO-RADIO" }, childIds: [], backendDOMNodeId: 1 },
-    field("outra", "textbox", "CANARIO-RADIO", 2),
-    { nodeId: "check", role: { value: "checkbox" }, name: { value: "Plano CANARIO-SELECT por mês" }, childIds: ["sel"], backendDOMNodeId: 3 },
-    field("sel", "combobox", "CANARIO-SELECT", 4),
-    { nodeId: "h2", role: { value: "heading" }, name: { value: "Busca por CANARIO-H2" }, properties: [{ name: "level", value: { value: 2 } }], childIds: ["busca"], backendDOMNodeId: 5 },
-    field("busca", "searchbox", "CANARIO-H2", 6),
-    { nodeId: "btn", role: { value: "button" }, name: { value: "Enviar CANARIO-TEXTAREA longo" }, childIds: ["ta"], backendDOMNodeId: 7 },
-    field("ta", "textbox", "CANARIO-TEXTAREA longo", 8),
-    { nodeId: "lbl", role: { value: "button" }, name: { value: "Rótulo CANARIO-LABELLEDBY" }, childIds: [], backendDOMNodeId: 9 },
-    field("ref", "textbox", "CANARIO-LABELLEDBY", 10),
-    { nodeId: "txt", role: { value: "StaticText" }, name: { value: "Você digitou CANARIO-H2" }, childIds: [] },
-    { nodeId: "pw", role: { value: "button" }, name: { value: "Senha •••••••• confirmar" }, childIds: [], backendDOMNodeId: 11 },
-    field("senha", "textbox", "••••••••", 12)
+    { nodeId: "r", role: { value: "RootWebArea" }, childIds: ["reg", "btn"] },
+    { nodeId: "reg", role: { value: "region" }, name: { value: "Busca CANARIO-REGIAO" }, childIds: [], backendDOMNodeId: 1 },
+    { nodeId: "btn", role: { value: "button" }, name: { value: "Rótulo CANARIO-LABELLEDBY" }, childIds: [], backendDOMNodeId: 2 }
   ];
-  const rows = buildReadingRows(tree, new Map());
-  const all = JSON.stringify(rows);
+  const index = new Map([[1, "0"], [2, "1"]]);
+  const names = { 0: "Busca", 1: "Rótulo" };
 
-  it("troca o valor por *** e mantém o resto do nome", () => {
-    expect(all).not.toMatch(/CANARIO/);
-    expect(rows.find((row) => row.role === "radio").name).toBe("Outra ***");
-    expect(rows.find((row) => row.role === "checkbox").name).toBe("Plano *** por mês");
-    expect(rows.find((row) => row.role === "heading").name).toBe("Busca por ***");
-    expect(rows.find((row) => row.kind === "text").name).toBe("Você digitou ***");
+  it("na ordem de leitura, inclusive em regiões", () => {
+    const rows = buildReadingRows(tree, index, { names });
+    expect(rows.map((row) => row.name)).toEqual(["Busca", "Rótulo"]);
+    expect(JSON.stringify(rows)).not.toMatch(/CANARIO/);
   });
 
-  it("senha não revela nem o tamanho", () => {
-    expect(rows.find((row) => row.name.startsWith("Senha")).name).toBe("Senha *** confirmar");
+  it("na ordem do Tab, com ou sem nó na árvore", () => {
+    const tab = buildTabRows([
+      { path: "1", selector: "#b", label: "", tag: "button" },
+      { path: "9", selector: "#x", label: "Rótulo da página", tag: "input" }
+    ], tree, index, { names: { ...names, 9: "Refeito" } });
+    expect(tab.map((row) => row.name)).toEqual(["Rótulo", "Refeito"]);
   });
 
-  it("vale também para a ordem do Tab", () => {
-    const tab = buildTabRows([{ path: "0", selector: "#r", label: "", tag: "input" }], tree, new Map([[1, "0"]]));
-    expect(tab[0].name).toBe("Outra ***");
+  it("sem nome refeito, fica o nome da árvore", () => {
+    expect(buildReadingRows(tree, index).map((row) => row.name)).toEqual(["Busca CANARIO-REGIAO", "Rótulo CANARIO-LABELLEDBY"]);
   });
 
-  it("valor de uma letra só não apaga letras soltas no meio das palavras", () => {
-    const small = [
-      { nodeId: "r", role: { value: "RootWebArea" }, childIds: ["b"] },
-      { nodeId: "b", role: { value: "button" }, name: { value: "Passo a passo a" }, childIds: [] },
-      field("f", "textbox", "a", 2)
-    ];
-    expect(buildReadingRows(small, new Map())[0].name).toBe("Passo *** passo ***");
+  it("regiões também entram nos caminhos pedidos à página", () => {
+    expect(pathsOf(buildReadingRows(tree, index))).toEqual(["0", "1"]);
   });
 });
 
@@ -232,5 +219,20 @@ describe("controles do próprio FakeData fora da leitura", () => {
     const rows = buildReadingRows(axNodes, index, { excludePaths: ["1.1.2"] });
     expect(rows.some((row) => row.name === "Enviar")).toBe(false);
     expect(rows.some((row) => row.name === "E-mail")).toBe(true);
+  });
+});
+
+describe("campos de data e hora", () => {
+  it("são um item só, com o papel em português (o Chrome usa Date, DateTime e InputTime)", () => {
+    const tree = [
+      { nodeId: "r", role: { value: "RootWebArea" }, childIds: ["d", "t", "m"] },
+      { nodeId: "d", role: { value: "Date" }, name: { value: "Nascimento" }, childIds: ["dia"] },
+      { nodeId: "dia", role: { value: "spinbutton" }, name: { value: "Dia" }, childIds: [] },
+      { nodeId: "t", role: { value: "InputTime" }, name: { value: "Hora" }, childIds: [] },
+      { nodeId: "m", role: { value: "DateTime" }, name: { value: "Quando" }, childIds: [] }
+    ];
+    expect(buildReadingRows(tree, new Map()).map(spokenText)).toEqual([
+      "Nascimento, campo de data", "Hora, campo de hora", "Quando, campo de data e hora"
+    ]);
   });
 });

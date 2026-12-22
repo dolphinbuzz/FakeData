@@ -89,10 +89,12 @@ describe("mapAuditToIssues", () => {
     });
   });
 
-  it("regra sem texto próprio usa a tradução do axe-core", () => {
+  it("regra fora dos catálogos usa o id da regra, nunca o texto que veio da página", () => {
+    // Título e resumo são textos fixos do catálogo e não passam pela limpeza dos valores:
+    // por isso não podem vir da resposta da página (help/description).
     const novel = mapAuditToIssues(rawAudit()).find((issue) => issue.ruleId === "regra-nova-do-axe");
-    expect(novel.title).toBe("Texto de ajuda traduzido");
-    expect(novel.summary).toBe("Descrição traduzida");
+    expect(novel.title).toBe("regra-nova-do-axe");
+    expect(novel.summary).toBe("");
     expect(novel.fix).toBe("");
   });
 

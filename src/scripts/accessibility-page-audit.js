@@ -6,6 +6,13 @@
 // Além do axe-core, faz as checagens que ele não cobre (origem "FakeData"), calcula o seletor
 // de cada elemento com o selector-engine (regras de seletor do projeto, sem classes CSS) e a
 // ordem do Tab. Tudo volta como dado serializável; nada sai do navegador.
+//
+// Valores dos campos: a página é a fonte única. collectFieldSecrets lê o valor atual de todos
+// os campos do documento (inclusive ocultos e em shadow DOM aberto) e devolve as formas em que
+// ele pode aparecer. A lista vai só na resposta interna para a extensão, que limpa o relatório
+// inteiro com ela (domain/a11y-field-values.js) e a descarta. Aqui ela serve também para recalcular
+// o seletor que espelharia um valor.
+import { createSecretMatcher, secretVariants } from "./domain/a11y-field-values.js";
 
 // Elementos do próprio FakeData na página (botões flutuantes, aviso de atalho).
 const OWN_CONTROL = "[data-fakedata-control]";
@@ -69,13 +76,53 @@ function textOf(element) {
   return (element.textContent || "").replace(/\s+/g, " ").trim();
 }
 
-// Texto visível do elemento sem o que foi digitado: campos não contam e textarea fica vazio.
-// Elemento grande (html, body) não ganha rótulo: o texto dele seria a página inteira.
+// Campos cujo conteúdo entra no nome acessível de quem os contém ou referencia (o Chrome usa o
+// valor da caixa de texto, a opção escolhida, o aria-valuetext ou o aria-valuenow).
+const VALUE_FIELDS = [
+  "input:not([type='submit']):not([type='button']):not([type='reset']):not([type='image'])", "select", "textarea",
+  "meter", "progress", "[role='textbox']", "[role='searchbox']", "[role='combobox']", "[role='spinbutton']",
+  "[role='slider']", "[role='listbox']", "[role='progressbar']", "[role='meter']", "[role='scrollbar']",
+  "[aria-valuetext]", "[aria-valuenow]"
+].join(", ");
+
+function hasValueField(root, self) {
+  if (root !== self && root.matches(VALUE_FIELDS)) return true;
+  return Array.from(root.querySelectorAll(VALUE_FIELDS)).some((field) => field !== self);
+}
+
+// Texto do elemento sem nenhum campo dentro (nem o valor, nem as opções da lista).
+function textWithoutFields(root) {
+  if (root.matches(VALUE_FIELDS)) return "";
+  const clone = root.cloneNode(true);
+  clone.querySelectorAll(`${VALUE_FIELDS}, script, style, template`).forEach((field) => field.remove());
+  return textOf(clone);
+}
+
+// Texto visível do elemento sem o que foi digitado. Elemento grande (html, body) não ganha
+// rótulo: o texto dele seria a página inteira.
 function visibleTextWithoutValues(element) {
   if (element.matches("input, textarea, select") || element.getElementsByTagName("*").length > LARGE_ELEMENT) return "";
-  const clone = element.cloneNode(true);
-  clone.querySelectorAll("textarea").forEach((field) => { field.textContent = ""; });
-  return textOf(clone);
+  return textWithoutFields(element);
+}
+
+function idRefs(element, attribute) {
+  return (element.getAttribute(attribute) || "").split(/\s+/).filter(Boolean)
+    .map((id) => document.getElementById(id))
+    .filter(Boolean);
+}
+
+// Nome acessível refeito quando ele viria de um rótulo, referência ou conteúdo com campo dentro:
+// o texto sem o campo, em vez de procurar o valor no nome do Chrome. null = o nome não depende
+// de campo e fica o da árvore.
+export function rebuiltName(element) {
+  if (!element || element.getRootNode() !== document) return null;
+  const refs = idRefs(element, "aria-labelledby");
+  if (refs.length) return refs.some((ref) => hasValueField(ref, element)) ? refs.map(textWithoutFields).join(" ").replace(/\s+/g, " ").trim() : null;
+  if ((element.getAttribute("aria-label") || "").trim()) return null;
+  const labels = Array.from(element.labels || []);
+  if (labels.length) return labels.some((label) => hasValueField(label, element)) ? labels.map(textWithoutFields).join(" ").replace(/\s+/g, " ").trim() : null;
+  if (element.matches(VALUE_FIELDS) || element.getElementsByTagName("*").length > LARGE_ELEMENT * 20) return null;
+  return hasValueField(element, element) ? textWithoutFields(element) : null;
 }
 
 function shortLabel(element) {
@@ -84,10 +131,11 @@ function shortLabel(element) {
   return text.trim().slice(0, 80);
 }
 
-// Trechos de HTML vão para a tela, para os relatórios salvos e para as exportações: nunca
-// levam o que foi digitado ou pré-preenchido. A limpeza é feita num clone (a página não muda):
-// value de input, option e button vira "***" (inclusive input hidden, como tokens CSRF), e
-// textarea fica vazio. Texto comum da página (inclusive de contenteditable) continua.
+// Trechos de HTML vão para a tela, para os relatórios salvos e para as exportações. A limpeza
+// estrutural é feita num clone (a página não muda): value de input, option e button vira "***"
+// (inclusive input hidden, como tokens CSRF), textarea fica vazio, atributos de evento (on*)
+// saem e links javascript: perdem o código. O que sobrar igual ao valor de algum campo (num
+// atributo de um vizinho, num contêiner grande) sai na limpeza do relatório inteiro.
 
 // Campos (e elementos que agem como campo) ficam só com atributos desta lista: o resto pode
 // espelhar o que foi digitado (data-*, atributos de frameworks, estado interno).
@@ -112,6 +160,7 @@ function isFieldLike(node) {
 function stripUrl(raw) {
   const text = String(raw || "").trim();
   if (/^data:/i.test(text)) return "data:…";
+  if (/^\s*javascript:/i.test(text)) return "javascript:…";
   return text.split(/[?#]/)[0];
 }
 
@@ -122,42 +171,24 @@ function stripSrcset(raw) {
   }).join(", ");
 }
 
-// Defesa extra: atributo igual ao valor atual de algum campo, ou começo dele (ng-reflect-* corta
-// em cerca de 30 caracteres), também vira "***".
-function mirrorsLiveValue(text, liveValues) {
-  if (!text) return false;
-  return liveValues.some((live) => text === live || (text.length >= 4 && live.startsWith(text)) || (live.length >= 4 && text.startsWith(live)));
-}
-
-function liveValuesOf(element) {
-  const fields = [element, ...element.querySelectorAll("input, select, textarea, [contenteditable='true'], *")]
-    .filter((node) => node instanceof Element && (FIELD_TAGS.has(node.localName) || node.localName.includes("-")));
-  return [...new Set(fields.map((node) => (typeof node.value === "string" ? node.value.trim() : "")).filter(Boolean))];
-}
-
-function scrubElement(node, liveValues) {
+function scrubElement(node) {
   const fieldLike = isFieldLike(node);
   [...node.attributes].forEach((attribute) => {
     const name = attribute.name.toLowerCase();
-    if (STATE_ATTRIBUTES.has(name)) node.removeAttribute(attribute.name);
+    if (STATE_ATTRIBUTES.has(name) || name.startsWith("on")) node.removeAttribute(attribute.name);
     else if (name === "srcdoc") node.setAttribute(attribute.name, "");
     else if (URL_ATTRIBUTES.has(name)) node.setAttribute(attribute.name, stripUrl(attribute.value));
     else if (name === "srcset" || name === "imagesrcset") node.setAttribute(attribute.name, stripSrcset(attribute.value));
     else if (VALUE_ATTRIBUTE.test(name)) node.setAttribute(attribute.name, MASKED_VALUE);
     else if (fieldLike && !FIELD_ATTRIBUTES.has(name) && !name.startsWith("aria-")) node.removeAttribute(attribute.name);
-    else if (mirrorsLiveValue(attribute.value.trim(), liveValues)) node.setAttribute(attribute.name, MASKED_VALUE);
   });
   if (node.localName === "textarea") node.textContent = "";
-  if (node.localName === "template" && node.content) scrubTree(node.content, liveValues);
+  if (node.localName === "template" && node.content) scrubTree(node.content);
 }
 
-function scrubTree(root, liveValues = []) {
+function scrubTree(root) {
   const nodes = root instanceof Element ? [root, ...root.querySelectorAll("*")] : [...root.querySelectorAll("*")];
-  nodes.forEach((node) => scrubElement(node, liveValues));
-}
-
-function scrubValues(root, liveValues = []) {
-  scrubTree(root, liveValues);
+  nodes.forEach((node) => scrubElement(node));
 }
 
 function truncateHtml(html) {
@@ -170,7 +201,7 @@ export function sanitizedHtml(element) {
   // Elemento grande (html, body, região inteira): só a etiqueta de abertura, sem clonar a página.
   const large = element.getElementsByTagName("*").length > LARGE_ELEMENT;
   const clone = element.cloneNode(!large);
-  scrubValues(clone, large ? [] : liveValuesOf(element));
+  scrubTree(clone);
   const html = clone.outerHTML || "";
   return large ? html.replace(/<\/[^>]+>$/, "…") : html;
 }
@@ -196,24 +227,31 @@ function isOwnControl(element) {
   return Boolean(element.closest(OWN_CONTROL));
 }
 
+// Valores de atributo e ids citados num seletor, sem os escapes de CSS.
+function selectorValues(selector) {
+  const unescape = (text) => text.replace(/\\([0-9a-f]{1,6}) ?/gi, (_m, hex) => String.fromCodePoint(parseInt(hex, 16))).replace(/\\(.)/g, "$1");
+  const values = [...selector.matchAll(/="((?:\\.|[^"\\])*)"/g)].map((match) => unescape(match[1]));
+  [...selector.matchAll(/#((?:\\.|[\w-])+)/g)].forEach((match) => values.push(unescape(match[1])));
+  return values;
+}
+
+let currentMatcher = createSecretMatcher([]);
+
 function selectorOf(selectorEngine, element) {
   if (!element || element.getRootNode() !== document) return null;
   try {
     // Sem o atributo value no seletor: alguns frameworks espelham nele o que foi digitado
-    // (inclusive em senha), e o seletor vai para relatórios e exportações.
-    return selectorEngine.selectorFor(element, { allowTypedValue: false }).selector || null;
+    // (inclusive em senha). E nenhum candidato com atributo igual ao valor de algum campo: o
+    // seletor vai para relatórios e exportações e não é mascarado (o Localizar precisa dele).
+    const rejectSelector = (selector) => selectorValues(selector).some((text) => currentMatcher.contains(text));
+    return selectorEngine.selectorFor(element, { allowTypedValue: false, rejectSelector }).selector || null;
   } catch (_error) {
     return null;
   }
 }
 
 function idRefsText(element, attribute) {
-  return (element.getAttribute(attribute) || "").split(/\s+/).filter(Boolean)
-    .map((id) => document.getElementById(id))
-    .filter(Boolean)
-    .map(textOf)
-    .join(" ")
-    .trim();
+  return idRefs(element, attribute).map(textOf).join(" ").trim();
 }
 
 function isDisabled(element) {
@@ -457,6 +495,58 @@ export function tabOrder(selectorEngine) {
   }));
 }
 
+// ---------- valores dos campos (fonte única) ----------
+
+const SKIPPED_INPUTS = new Set(["submit", "button", "reset", "image", "checkbox", "radio"]);
+
+// Todos os elementos do documento, entrando em shadow DOM aberto.
+function allElements(root = document) {
+  const found = [];
+  const visit = (scope) => {
+    scope.querySelectorAll("*").forEach((element) => {
+      found.push(element);
+      if (element.shadowRoot) visit(element.shadowRoot);
+    });
+  };
+  visit(root);
+  return found;
+}
+
+function fieldEntries(element) {
+  const tag = element.localName;
+  const entries = [];
+  if (tag === "input" && !SKIPPED_INPUTS.has(String(element.type || "").toLowerCase())) {
+    entries.push({ type: String(element.type || "text").toLowerCase(), value: element.value });
+    Array.from(element.files || []).forEach((file) => entries.push({ type: "file", value: file.name }));
+  } else if (tag === "textarea") {
+    entries.push({ type: "textarea", value: element.value });
+  } else if (tag === "select") {
+    Array.from(element.selectedOptions || []).forEach((option) => {
+      entries.push({ type: "option", value: option.value }, { type: "option", value: option.label || option.textContent });
+    });
+  } else if ((tag === "meter" || (tag === "progress" && element.hasAttribute("value"))) && typeof element.value === "number") {
+    entries.push({ type: "number", value: String(element.value) });
+  } else if (tag.includes("-") && (typeof element.value === "string" || typeof element.value === "number")) {
+    // Componente próprio com propriedade value (form-associated custom element).
+    entries.push({ type: "custom", value: String(element.value) });
+  }
+  ["aria-valuetext", "aria-valuenow"].forEach((name) => {
+    if (element.hasAttribute(name)) entries.push({ type: name === "aria-valuenow" ? "number" : "text", value: element.getAttribute(name) });
+  });
+  return entries;
+}
+
+// Formas em que os valores atuais dos campos podem aparecer. Só em memória: vão na resposta
+// interna para a extensão e são descartadas depois que o relatório é limpo.
+export function collectFieldSecrets() {
+  const entries = [];
+  allElements().forEach((element) => {
+    if (element.closest(OWN_CONTROL)) return;
+    entries.push(...fieldEntries(element));
+  });
+  return secretVariants(entries);
+}
+
 // ---------- axe-core ----------
 
 // Checagens que falharam, para a extensão montar o "como corrigir" em português com textos
@@ -488,8 +578,9 @@ function axeResults(selectorEngine, list, outcome) {
     outcome,
     impact: rule.impact || null,
     tags: rule.tags || [],
-    help: rule.help || "",
-    description: rule.description || "",
+    // Os textos vêm dos catálogos da extensão (pt-BR), não da página.
+    help: "",
+    description: "",
     nodes: (rule.nodes || [])
       .filter((node) => !(node.element instanceof Element && isOwnControl(node.element)))
       .map((node) => axeNode(selectorEngine, node))
@@ -511,6 +602,8 @@ function ruleOutcomes(results, own) {
 export async function runPageAudit({ axe, selectorEngine, readerPaths = [] }) {
   if (!axe || typeof axe.run !== "function") throw new Error("O axe-core não foi carregado na página.");
   const started = performance.now();
+  const secrets = collectFieldSecrets();
+  currentMatcher = createSecretMatcher(secrets);
   // Sem mensagens para outros frames: o axe roda só no documento principal (iframes: false) e
   // não deve conversar com nenhum script de iframe da página.
   if (typeof axe.frameMessenger === "function") axe.frameMessenger({ open: () => () => {}, post: () => false });
@@ -525,11 +618,18 @@ export async function runPageAudit({ axe, selectorEngine, readerPaths = [] }) {
     preload: { assets: ["media"] }
   });
   const own = ownChecks(selectorEngine);
+  const tab = tabOrder(selectorEngine);
   const selectorsByPath = {};
-  (Array.isArray(readerPaths) ? readerPaths : []).forEach((path) => {
-    const selector = selectorOf(selectorEngine, resolvePath(path));
+  const namesByPath = {};
+  const paths = [...new Set([...(Array.isArray(readerPaths) ? readerPaths : []), ...tab.map((item) => item.path)])];
+  paths.forEach((path) => {
+    const element = resolvePath(path);
+    const selector = selectorOf(selectorEngine, element);
     if (selector) selectorsByPath[path] = selector;
+    const name = rebuiltName(element);
+    if (name != null) namesByPath[path] = name;
   });
+  currentMatcher = createSecretMatcher([]);
   return {
     page: { title: document.title || "", url: window.location.href },
     axeVersion: axe.version || "",
@@ -541,11 +641,16 @@ export async function runPageAudit({ axe, selectorEngine, readerPaths = [] }) {
       ...own
     ],
     selectorsByPath,
+    // Nomes refeitos sem o conteúdo dos campos (rótulo ou referência com campo dentro).
+    namesByPath,
     // Contêineres do próprio FakeData: a extensão os tira da ordem de leitura.
     ownControlPaths: Array.from(document.querySelectorAll(OWN_CONTROL))
       .filter((element) => !(element.parentElement && element.parentElement.closest(OWN_CONTROL)))
       .map(elementPath)
       .filter((path) => path != null),
-    tabOrder: tabOrder(selectorEngine)
+    tabOrder: tab,
+    // Mensagem interna (content script → extensão): usada só para limpar o relatório e
+    // descartada em seguida. Nunca entra no relatório, no storage nem em log.
+    secrets
   };
 }

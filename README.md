@@ -198,6 +198,7 @@ A aba **Acessibilidade** confere a página aberta com o [axe-core](https://githu
 - Cada problema traz gravidade (ícone e palavra), critério WCAG ou "Boa prática", como corrigir, **Localizar** na página e **Copiar seletor**. Além das regras do axe, o FakeData aponta rótulo só no placeholder, mensagem de erro solta do campo, campo inválido sem explicação, clicável fora do teclado e, para conferir, cursor de mão sem foco e foco possivelmente invisível.
 - **O que o leitor diz**: ordem de leitura e ordem do Tab, com nome, papel e estado.
 - Exporte em Markdown, CSV, JSON ou HTML, copie um resumo ou **salve o relatório** (até 20, só no navegador) para abrir, exportar ou excluir depois.
+- Antes de mostrar, salvar, exportar ou copiar, o relatório inteiro é limpo com os valores atuais dos campos da página: cada ocorrência vira `***`. O texto que a página mostra entra, mesmo quando repete o que foi digitado; confira o relatório antes de compartilhar (detalhes em `PRIVACY_POLICY.md`).
 - No popup a aba leva ao painel lateral, porque o popup fecha ao clicar na página.
 
 ## Armazenamento e privacidade
