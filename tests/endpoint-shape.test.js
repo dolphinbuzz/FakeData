@@ -114,6 +114,14 @@ describe("mergeShapes", () => {
   });
 });
 
+describe("mapas só com números", () => {
+  const keys = Array.from({ length: 22 }, (_, index) => `campo${String.fromCharCode(97 + index)}`);
+  it("vinte ou mais contadores viram mapa; um cadastro com muitos textos, não", () => {
+    expect(sanitizeShape(describeValue(Object.fromEntries(keys.map((key, index) => [key, index])))).props).toEqual([]);
+    expect(sanitizeShape(describeValue(Object.fromEntries(keys.map((key) => [key, "x"])))).props).toHaveLength(22);
+  });
+});
+
 describe("sanitizeShape (entrada não confiável)", () => {
   it("aceita a estrutura do gravador e recolhe mapas de nomes", () => {
     const clean = sanitizeShape(describeValue({ clientes: { maria: { s: 1 }, joao: { s: 1 }, ana: { s: 2 } } }));

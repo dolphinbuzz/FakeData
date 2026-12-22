@@ -1,4 +1,4 @@
-// Edição do cURL de um endpoint capturado: interpreta o cURL editado, passa pelo mesmo
+// Edição de um endpoint capturado (nome, descrição e cURL): interpreta o cURL editado, passa pelo mesmo
 // mascaramento da captura e aplica a versão editada aos grupos antes de listar, copiar e
 // exportar. Lógica pura, sem acesso a chrome.* nem ao DOM.
 import { parseCurl } from "./curl-parser.js";
@@ -12,6 +12,31 @@ import {
 
 // Uma chave por grupo editado em chrome.storage.session: `${ENDPOINT_EDIT_PREFIX}${group.key}`.
 export const ENDPOINT_EDIT_PREFIX = "fakedata-endpoint-edit:";
+export const ENDPOINT_NAME_LIMIT = 120;
+export const ENDPOINT_DESCRIPTION_LIMIT = 2000;
+
+// Credencial colada na descrição por engano: "Bearer xyz", "Basic abc" ou um JWT.
+const TYPED_CREDENTIAL = /\b(?:Bearer|Basic)\s+(?!\{\{)[\w.~+/=-]{8,}|\beyJ[\w-]{5,}\.[\w-]+\.[\w-]*/gi;
+const REMOVED_CREDENTIAL = "[credencial removida]";
+
+/**
+ * Nome e descrição digitados pela pessoa: sem caracteres de controle, dentro dos limites e sem
+ * credencial colada. O texto continua não confiável: cada formato exportado faz o seu escape.
+ * @returns {{name: string, description: string, masked: boolean}}
+ */
+export function cleanEndpointDocs({ name = "", description = "" } = {}) {
+  const clean = (text) => String(text ?? "").replace(/\r\n?/g, "\n")
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, " ");
+  const hide = (text) => text.replace(TYPED_CREDENTIAL, REMOVED_CREDENTIAL);
+  const cleanName = clean(name).replace(/\s+/g, " ").trim();
+  const cleanDescription = clean(description).trim();
+  return {
+    name: hide(cleanName).slice(0, ENDPOINT_NAME_LIMIT).trim(),
+    description: hide(cleanDescription).slice(0, ENDPOINT_DESCRIPTION_LIMIT).trim(),
+    masked: hide(cleanName) !== cleanName || hide(cleanDescription) !== cleanDescription
+  };
+}
 
 /**
  * Interpreta o cURL editado e devolve a requisição no formato da captura (com credenciais
@@ -59,14 +84,18 @@ export function buildEditedRequest(curlText, sample = {}) {
  * Aplica as edições aos grupos de groupRequests(). A edição vale para o grupo inteiro (todas
  * as capturas deduplicadas nele): a amostra passa a ser a requisição editada, mantendo o que
  * o cURL não tem (status, tempo, campos de token da resposta), e método, origem, host e path
- * são recalculados da URL editada. A chave e a ordem dos grupos não mudam.
+ * são recalculados da URL editada. A chave e a ordem dos grupos não mudam. O nome e a
+ * descrição da pessoa valem mesmo sem edição do cURL.
  * @param {Array} groups
- * @param {Record<string, {request: object}>} edits por group.key
+ * @param {Record<string, {request?: object, name?: string, description?: string}>} edits por group.key
  */
 export function applyEndpointEdits(groups, edits) {
-  return (groups || []).map((group) => {
-    const edit = edits && edits[group.key];
-    if (!edit || !edit.request) return group;
+  return (groups || []).map((captured) => {
+    const edit = edits && edits[captured.key];
+    if (!edit) return captured;
+    const { name, description } = cleanEndpointDocs(edit);
+    const group = name || description ? { ...captured, name, description } : captured;
+    if (!edit.request) return group;
     let parsed;
     try {
       parsed = new URL(edit.request.url);

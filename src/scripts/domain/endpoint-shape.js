@@ -147,8 +147,6 @@ function normalizeTypes(types) {
   return result;
 }
 
-const isScalar = (node) => !node.types.some((type) => type === "object" || type === "array");
-
 // Campos do objeto (ou dos itens, numa lista de objetos), para comparar irmãos.
 function innerFields(node) {
   const target = node.types.includes("array") ? node.items : node;
@@ -156,12 +154,12 @@ function innerFields(node) {
 }
 
 // Mapa dinâmico com chaves que parecem nomes de campo (ex.: { maria: {...}, joao: {...} }):
-// três ou mais irmãos com a mesma cara, ou vinte ou mais escalares do mesmo tipo.
+// três ou mais irmãos com a mesma cara, ou vinte ou mais só com números ou booleanos. Muitos
+// textos lado a lado não contam: é a cara de um cadastro comum.
+const COUNTER_TYPES = ["integer", "number", "boolean", "null"];
+
 function looksLikeMap(props) {
-  if (props.length >= 20 && props.every(([, node]) => isScalar(node))) {
-    const kinds = new Set(props.flatMap(([, node]) => node.types.filter((type) => type !== "null")));
-    if (kinds.size === 1) return true;
-  }
+  if (props.length >= 20 && props.every(([, node]) => node.types.every((type) => COUNTER_TYPES.includes(type)))) return true;
   if (props.length < 3) return false;
   const fields = props.map(([, node]) => innerFields(node));
   if (fields.some((list) => !list)) return false;

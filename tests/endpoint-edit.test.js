@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { BODY_LIMIT, buildCurl, groupRequests, sanitizeCapturedRequest } from "../src/scripts/domain/endpoint-capture.js";
-import { applyEndpointEdits, buildEditedRequest, ENDPOINT_EDIT_PREFIX } from "../src/scripts/domain/endpoint-edit.js";
+import {
+  applyEndpointEdits,
+  buildEditedRequest,
+  cleanEndpointDocs,
+  ENDPOINT_DESCRIPTION_LIMIT,
+  ENDPOINT_EDIT_PREFIX,
+  ENDPOINT_NAME_LIMIT
+} from "../src/scripts/domain/endpoint-edit.js";
 
 let nextId = 0;
 function captured(overrides) {
@@ -151,5 +158,28 @@ describe("applyEndpointEdits", () => {
 
   it("usa um prefixo próprio no storage.session", () => {
     expect(ENDPOINT_EDIT_PREFIX).toBe("fakedata-endpoint-edit:");
+  });
+});
+
+describe("nome e descrição do endpoint", () => {
+  const [group] = groupRequests([{ ...sanitizeCapturedRequest({ type: "fetch", method: "GET", url: "https://x.test/a" }), id: "1" }]);
+
+  it("valem com e sem edição do cURL", () => {
+    expect(applyEndpointEdits([group], { [group.key]: { name: "Listar", description: "Lista tudo." } })[0]).toEqual({ ...group, name: "Listar", description: "Lista tudo." });
+    const { request } = buildEditedRequest("curl -X PUT https://x.test/b", group.sample);
+    expect(applyEndpointEdits([group], { [group.key]: { request, name: "Trocar" } })[0]).toMatchObject({ method: "PUT", pathTemplate: "/b", name: "Trocar", description: "", edited: true });
+  });
+
+  it("tira caracteres de controle, junta o nome numa linha e respeita os limites", () => {
+    expect(cleanEndpointDocs({ name: "  Lista\nde\tpedidos ", description: "um\r\ndois\u0000\u202e" })).toEqual({ name: "Lista de pedidos", description: "um\ndois", masked: false });
+    const long = cleanEndpointDocs({ name: "n".repeat(500), description: "d".repeat(9000) });
+    expect([long.name.length, long.description.length]).toEqual([ENDPOINT_NAME_LIMIT, ENDPOINT_DESCRIPTION_LIMIT]);
+    expect(cleanEndpointDocs()).toEqual({ name: "", description: "", masked: false });
+  });
+
+  it("tira credencial colada na descrição, mas mantém a variável", () => {
+    const { description, masked } = cleanEndpointDocs({ description: "Use Bearer abc123def456 ou eyJhbGciOi.eyJzdWIi.assinatura. Certo: Bearer {{authToken}}" });
+    expect(masked).toBe(true);
+    expect(description).toBe("Use [credencial removida] ou [credencial removida]. Certo: Bearer {{authToken}}");
   });
 });
