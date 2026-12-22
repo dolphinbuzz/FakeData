@@ -144,6 +144,11 @@ Ex: `https://exemplo.com/page::1700000000000::abc123`
 | `fixed=false` | Gera novo valor a cada preenchimento |
 | `fixed=true` | Usa `fixedValue` (persistido) |
 | Após preenchimento | `value` é sempre atualizado; `fixedValue` só é gravado se `fixed=true` |
+| `ownValue=true` | "Valor próprio": no Preencher todos o campo gera um valor só dele em vez de repetir o do mesmo tipo (persistido; ausente = `false`) |
+
+O perfil guarda também `sameValueByType` ("Mesmo valor em campos do mesmo tipo"; ausente em
+perfis antigos = `true`). Mudar a opção com um perfil selecionado grava na hora só esse campo
+do perfil; Salvar grava a opção junto com os campos. Detalhes em `docs/03-preenchimento-formularios.md`.
 
 ## Fluxos Principais
 
@@ -156,7 +161,7 @@ Ex: `https://exemplo.com/page::1700000000000::abc123`
 ### Carregar Perfil
 1. Usuário seleciona no dropdown
 2. `loadSavedProfile(id)` → popula `pageFields`
-3. `fixed` → Boolean, `fixedValue` default ""
+3. `fixed` → Boolean, `fixedValue` default "", `ownValue` → Boolean; `sameValueByType` do perfil vai para o estado (ausente = ligado)
 4. Re-render UI
 
 ### Renomear/Excluir

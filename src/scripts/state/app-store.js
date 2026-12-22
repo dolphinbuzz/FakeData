@@ -24,6 +24,8 @@ function createInitialState() {
     filledFields: new Map(),
     vehicleCatalog: [],
     floatingControlsVisible: true,
+    // "Mesmo valor em campos do mesmo tipo" no Preencher todos; vem do perfil selecionado.
+    sameValueByType: true,
     selectorPlaygroundMarked: false,
     selectorPlaygroundMarkedSelector: ""
   };

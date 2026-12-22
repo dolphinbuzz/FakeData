@@ -97,5 +97,7 @@ export {
 } from "./generators/financial.js";
 export {
   createGeneratorData,
-  generateMappedValue
+  generateMappedValue,
+  buildMappedRecord,
+  pickMappedValue
 } from "./generators/dataset.js";

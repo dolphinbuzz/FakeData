@@ -9,6 +9,7 @@ Sistema de preenchimento automático de campos mapeados, suportando múltiplos t
 - Botão 📥 no painel do campo
 - Botão flutuante 📥 na página (se habilitado)
 - Usa valor fixo (se `fixed=true`) ou gera novo valor
+- **Confirmação** ("Confirmar senha", "Repita o e-mail"; veja abaixo) sem "Valor próprio": copia o valor atual da origem no cartão (o último preenchido ou o fixado). Sem valor na origem, gera como os demais. Vale para o Preencher da linha e para o botão flutuante
 - Marca/modelo já presentes no formulário são reaproveitados para manter o veículo coerente (A2/P4)
 
 ### Preencher Todos
@@ -18,6 +19,16 @@ Sistema de preenchimento automático de campos mapeados, suportando múltiplos t
 - Feedback: `X de Y campo(s) preenchido(s)`
 - Resolve o veículo **uma vez por lote**, considerando apenas campos fixados; marca/modelo fixados não são sobrescritos (P1)
 - O ano gerado é coerente com o modelo escolhido quando o catálogo possui faixa conhecida, no formato `AAAA/AAAA` (P2 parcial)
+
+### Preencher todos coerente
+- **Um registro por execução**: `buildMappedRecord` (`generators/dataset.js`) gera de uma vez, sempre na mesma ordem, um valor para cada tipo mapeável. A sequência do `random()` não depende de quais campos a página tem, então com a mesma seed o registro é o mesmo (verificado em teste no domínio; o preenchimento em si não usa seed). Cada campo consulta o registro com `pickMappedValue`; `generateMappedValue` continua como fachada (um registro por valor)
+- **Mesmo valor por tipo**: CPF, e-mail, senha, telefone, chave Pix, endereço etc. saem iguais em todos os campos do mesmo tipo. E-mail secundário e WhatsApp são tipos próprios e continuam distintos. Checkbox, radio e o texto genérico (`text`) seguem sorteados por campo
+- **Chave Pix**: deriva do registro (tipo CPF = dígitos do CPF; e-mail = o e-mail; telefone = `+55` + dígitos do telefone; CNPJ = o CNPJ sem pontuação). Em Gerar dados a chave continua sorteada à parte
+- **Opção "Mesmo valor em campos do mesmo tipo"** (painel Opções de preenchimento, ligada por padrão): desligada, cada campo gera o próprio valor. **"Valor próprio"** no cartão faz só aquele campo gerar o dele (ex.: CPF do titular e do cônjuge)
+- **Confirmações**: campo cujo rótulo, seletor ou nome de locator fala em confirmar, repetir, redigitar, "novamente", "confirm", "repeat", "re-enter"… (`domain/confirmation-fields.js`; checkbox, radio e texto genérico ficam de fora) repete o campo de **mesmo tipo** que não é confirmação, o mais próximo antes dele (sem nenhum antes, o primeiro depois). No Preencher todos a confirmação copia a origem desta execução mesmo com a opção desligada, para o formulário não recusar; com "Valor próprio" ela gera o próprio valor (útil para testar a mensagem de divergência). O cartão mostra a etiqueta **"Repete: <campo>"**
+- **Campo fixado** mantém o próprio valor. A chave Pix deriva do CPF gerado no registro, não de um CPF fixado
+- Decisão por campo em `resolveFieldFills` (`domain/field-value.js`): fixado → confirmação → valor compartilhado → valor próprio
+- A inferência de tipo ("Confirmar senha" vira `password`, "Confirmar e-mail" vira `email`) vem do escaneamento. Perfis salvos guardam o `dataType`: tipos e rótulos novos só valem depois de reescanear a página
 
 ### Limpar Todos
 - Botão "Limpar" na barra fixa do painel / atalho `Alt+Shift+C`

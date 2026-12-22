@@ -33,6 +33,7 @@ const saveMappingsButton = document.querySelector("#save-mappings-button");
 const fillAllButton = document.querySelector("#fill-all-button");
 const clearAllButton = document.querySelector("#clear-all-button");
 const floatingControlsToggle = document.querySelector("#floating-controls-toggle");
+const sameValueToggle = document.querySelector("#same-value-toggle");
 const emptyStateScanButton = document.querySelector("#empty-state-scan");
 const emptyStateElement = document.querySelector("#empty-state");
 const emptyStateTitle = document.querySelector("#empty-state-title");
@@ -280,6 +281,7 @@ pageFieldsPanel = initPageFieldsPanel({
     fillAllButton,
     clearAllButton,
     floatingControlsToggle,
+    sameValueToggle,
     remapAllButton,
     monitoredTabSelect,
     copyAuditButton,
@@ -297,6 +299,7 @@ pageFieldsPanel = initPageFieldsPanel({
   getCurrentProfile: profileControls.getCurrentProfile,
   openMappingModal: profileControls.openMappingModal,
   persistPageMapping: profileControls.persistPageMapping,
+  persistSameValueByType: profileControls.persistSameValueByType,
   persistFloatingControls: (visible) => chrome.storage.local.set({ "fakedata-floating-controls": visible }),
   copyMappingJson,
   generateFieldFill: generatorPanel.generateFieldFill,

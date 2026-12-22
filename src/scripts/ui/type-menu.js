@@ -16,7 +16,8 @@ export function getTypeOptionsMarkup(field, query = "") {
 /**
  * @param {{ container: Element | null }} options container que agrupa todos os menus
  */
-export function createTypeMenu({ container }) {
+// onSelect(field): chamado depois que o tipo do campo muda (clique ou teclado).
+export function createTypeMenu({ container, onSelect = () => {} }) {
   function render(control, field, query = "") {
     const options = control.querySelector(".page-field-type-options");
     const noResults = control.querySelector(".page-field-type-no-results");
@@ -70,6 +71,7 @@ export function createTypeMenu({ container }) {
     trigger.value = value;
     trigger.querySelector(".page-field-type-value").textContent = selectedType[1];
     close(control, true);
+    onSelect(field);
   }
 
   function moveFocus(control, currentOption, direction) {

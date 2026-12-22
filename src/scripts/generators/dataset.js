@@ -283,9 +283,11 @@ export function createGeneratorData({
   };
 }
 
-export function generateMappedValue(type, context, inputType = "", options = {}) {
-  if (inputType === "checkbox") return random() >= 0.35;
-  if (inputType === "radio") return true;
+// Registro com um valor por tipo de mapeamento, gerado de uma vez e sempre na mesma ordem:
+// a sequência do random() não depende de quais campos a página tem, então com a mesma seed
+// o registro é o mesmo. O Preencher todos gera um registro por execução e cada campo consulta
+// esse registro (pickMappedValue), para CPF, e-mail, senha, telefone e Pix se repetirem.
+export function buildMappedRecord(context, options = {}) {
   const data = createGeneratorData(options);
   // Contextos de empresa/veículo não têm todos os campos de pessoa; completa
   // apenas o que falta para os tipos mapeáveis continuarem disponíveis.
@@ -305,7 +307,7 @@ export function generateMappedValue(type, context, inputType = "", options = {})
   const coordenadas = resolvedContext.coordenadas || gerarCoordenadas();
   const birthDate = resolvedContext.dataNascimento ||
     gerarDataNascimento(parseAgeRange(options.getAgeRange ? options.getAgeRange() : ""));
-  const personValues = {
+  const record = {
     name: `${resolvedContext.nome} ${resolvedContext.sobrenome}`,
     cpf: cpf(options.getCpfFormatted ? options.getCpfFormatted() : true),
     rg: gerarRG(),
@@ -339,7 +341,6 @@ export function generateMappedValue(type, context, inputType = "", options = {})
     bankAgency: banco.agencia,
     bankAccount: banco.conta,
     bankBalance: banco.saldo,
-    pixKey: gerarChavePix(options.getPixType ? options.getPixType() : "aleatoria", resolvedContext),
     creditCard: cartao.numero,
     cardBrand: cartao.bandeira,
     cardExpiry: cartao.validade,
@@ -387,11 +388,35 @@ export function generateMappedValue(type, context, inputType = "", options = {})
     insurance: gerarSeguro(),
     plate: gerarPlaca(), chassi: gerarChassi(), renavam: gerarRenavam(),
     website: gerarSite(pick(["Horizonte", "Norte", "Ponto", "Viva", "Nexo", "Aurora", "Integra", "Prisma"])),
-    color: inputType === "color" ? vehicleColorValue : vehicleColor,
+    color: vehicleColor,
+    colorHex: vehicleColorValue,
     stateRegistration: gerarInscricaoEstadual(),
     openingDate: gerarDataAbertura(),
-    segment: pick(COMPANY_SEGMENTS),
-    text: randomWord()
+    segment: pick(COMPANY_SEGMENTS)
   };
-  return personValues[type] || personValues.text;
+  // Por último, para a chave Pix derivar do CPF, CNPJ, e-mail e telefone deste registro.
+  record.pixKey = gerarChavePix(options.getPixType ? options.getPixType() : "aleatoria", {
+    ...resolvedContext,
+    cpf: record.cpf,
+    cnpj: record.cnpj,
+    email: record.email,
+    telefone: record.phone
+  });
+  return record;
+}
+
+// Valor de um campo a partir do registro. Checkbox, radio e tipos sem valor no registro (o
+// "text" genérico) continuam como antes: sorteio por campo, sem repetir entre campos.
+export function pickMappedValue(record, type, inputType = "") {
+  if (inputType === "checkbox") return random() >= 0.35;
+  if (inputType === "radio") return true;
+  if (type === "color" && inputType === "color") return record.colorHex;
+  return record[type] || randomWord();
+}
+
+// Fachada compatível: um registro só para este valor.
+export function generateMappedValue(type, context, inputType = "", options = {}) {
+  if (inputType === "checkbox") return random() >= 0.35;
+  if (inputType === "radio") return true;
+  return pickMappedValue(buildMappedRecord(context, options), type, inputType);
 }
