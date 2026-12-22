@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createChromeMock } from "./fixtures/chrome-mock.js";
 import { createPopupDOM } from "./fixtures/dom-factory.js";
-import { loadApp, nextTick } from "./helpers/app-loader.js";
+import { advanceTimers, loadApp, nextTick } from "./helpers/app-loader.js";
 import { click, selectOption, type } from "./helpers/interaction.js";
 import { qa } from "./helpers/qa-selector.js";
 
@@ -132,6 +132,17 @@ describe("Conferir documento - cópia", () => {
     check("12-345");
     expect(copyMasked().disabled).toBe(true);
     expect(copyRaw().disabled).toBe(false);
+  });
+
+  it("copiar de novo durante o aviso '✓' não deixa o botão preso no '✓'", async () => {
+    check("12abc34501de35");
+    click("#document-check-copy-masked");
+    await nextTick();
+    click("#document-check-copy-masked");
+    await nextTick();
+    expect(navigator.clipboard.writeText).toHaveBeenCalledTimes(2);
+    await advanceTimers(1500);
+    expect(copyMasked().textContent).toBe("Copiar com máscara");
   });
 
   it("a máscara segue o tipo escolhido em Conferir como", async () => {

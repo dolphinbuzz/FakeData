@@ -48,15 +48,24 @@ export function initDocumentChecker({ refs, copyText }) {
     render();
   }
 
+  // Durante o aviso "✓" do copyText, copia sem reiniciar o aviso: o copyText guarda o HTML
+  // atual como rótulo original, e um segundo clique deixaria o botão preso no "✓".
+  function copy(value, button) {
+    if (!value) return;
+    if (button.classList.contains("copied")) {
+      navigator.clipboard.writeText(value).catch(() => {});
+      return;
+    }
+    copyText(value, button);
+  }
+
   input.addEventListener("input", render);
   typeSelect.addEventListener("change", render);
   copyMaskedButton.addEventListener("click", () => {
-    const value = activeType ? formatDocument(activeType, input.value) : null;
-    if (value) copyText(value, copyMaskedButton);
+    copy(activeType ? formatDocument(activeType, input.value) : null, copyMaskedButton);
   });
   copyRawButton.addEventListener("click", () => {
-    const value = unformatDocument(activeType, input.value);
-    if (value) copyText(value, copyRawButton);
+    copy(unformatDocument(activeType, input.value), copyRawButton);
   });
 
   // Sair do painel (trocar de aba, por clique ou atalho) apaga o documento da tela.
