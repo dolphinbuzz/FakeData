@@ -17,6 +17,18 @@ const FORMAT_TEXT = {
     exportDetail: "ZIP com uma classe .ts por mapeamento e o fixture.json",
     copyName: "Page Object Playwright (TS)",
     copied: "Page Object Playwright (TS) copiado."
+  },
+  "cypress-ts": {
+    exportName: "Page Objects Cypress (TS)",
+    exportDetail: "ZIP com cypress/support/pages e cypress/fixtures/fixture.json",
+    copyName: "Page Object Cypress (TS)",
+    copied: "Page Object Cypress (TS) copiado."
+  },
+  "selenium-java": {
+    exportName: "Page Objects Selenium (Java)",
+    exportDetail: "ZIP com src/test/java/pages e src/test/resources/fixture.json",
+    copyName: "Page Object Selenium (Java)",
+    copied: "Page Object Selenium (Java) copiado."
   }
 };
 

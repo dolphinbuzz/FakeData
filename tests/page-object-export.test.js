@@ -58,12 +58,12 @@ afterEach(() => {
 });
 
 describe("formatos disponíveis", () => {
-  it("menu mostra JSON e Playwright TS, só os prontos", () => {
-    expect(availableExportFormats().map((format) => format.id)).toEqual(["json", "playwright-ts"]);
+  it("menu mostra só os formatos prontos (Robot Framework ainda não)", () => {
+    expect(availableExportFormats().map((format) => format.id)).toEqual(["json", "playwright-ts", "cypress-ts", "selenium-java"]);
   });
 
   it("registra a ordem dos frameworks decidida: Playwright, Cypress, Selenium, Robot Framework", () => {
-    expect(FRAMEWORK_ORDER).toEqual(["playwright-ts", "cypress", "selenium", "robot-framework"]);
+    expect(FRAMEWORK_ORDER).toEqual(["playwright-ts", "cypress-ts", "selenium-java", "robot-framework"]);
   });
 });
 
@@ -306,6 +306,6 @@ describe("buildPageObjectExport (ZIP)", () => {
   });
 
   it("formato desconhecido é recusado", () => {
-    expect(() => buildPageObjectExport({ ...options, format: "cypress" })).toThrow(/não disponível/);
+    expect(() => buildPageObjectExport({ ...options, format: "robot-framework" })).toThrow(/não disponível/);
   });
 });
