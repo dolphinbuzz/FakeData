@@ -5369,6 +5369,21 @@ h1 {
   border-radius: 0 0 6px 6px;
 }
 
+.a11y-save-status {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font-size: calc(11px * var(--font-scale));
+  line-height: 1.45;
+}
+
+.a11y-save-status[hidden] {
+  display: none;
+}
+
 .a11y-filters {
   display: flex;
   flex-wrap: wrap;

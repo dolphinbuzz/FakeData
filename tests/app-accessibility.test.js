@@ -533,3 +533,17 @@ describe("aba Acessibilidade: limite total dos relatórios salvos", () => {
     expect(qa("accessibility-text-saved-note").textContent).toContain("de 4 MB");
   });
 });
+
+describe("aba Acessibilidade: aviso visível ao salvar", () => {
+  it("diz na tela que o relatório guarda textos da página", async () => {
+    await setup();
+    await analyze({ withReader: false });
+    expect(qa("accessibility-text-save-status").hidden).toBe(true);
+    qa("accessibility-button-save").click();
+    await settle();
+    const notice = qa("accessibility-text-save-status");
+    expect(notice.hidden).toBe(false);
+    expect(notice.textContent).toContain("Relatório salvo");
+    expect(notice.textContent).toContain("guarda textos da página analisada");
+  });
+});

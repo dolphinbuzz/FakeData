@@ -23,9 +23,19 @@ Somente quando o usuário clica em **Iniciar mapeamento**, a extensão observa a
 
 ### Análise de acessibilidade
 
-Somente quando o usuário clica em analisar na aba Acessibilidade, a extensão injeta o axe-core (empacotado na própria extensão) na página escolhida e lê a estrutura dela: textos, nomes de botões e campos, atributos de acessibilidade, títulos, imagens, cores e a ordem do Tab. Na análise com o leitor, a extensão usa o depurador do Chrome (permissão `debugger`) só nessa aba e só enquanto lê a árvore de acessibilidade e o DOM; ao terminar, em erro, ao parar ou quando o usuário clica em Cancelar na faixa do Chrome, desconecta. Valores de campos não entram no relatório: o atributo `value` de `input`, `option` e `button` (inclusive campos ocultos, como tokens) vira `***` e o conteúdo de `textarea` é apagado antes de montar trechos, seletores e rótulos. O texto comum da página, inclusive o de áreas de texto livre (`contenteditable`), entra como texto da página.
+Somente quando o usuário clica em analisar na aba Acessibilidade, a extensão injeta o axe-core (empacotado na própria extensão) na página escolhida e lê a estrutura dela (o DOM): textos, nomes de botões e campos, atributos de acessibilidade, títulos, imagens, cores e a ordem do Tab. Na análise com o leitor, a extensão usa o depurador do Chrome (permissão `debugger`) só nessa aba e só enquanto lê a árvore de acessibilidade e o DOM; ao terminar, em erro, ao parar ou quando o usuário clica em Cancelar na faixa do Chrome, desconecta.
 
-O resultado fica só na tela até o usuário exportar ou **salvar o relatório**. Um relatório salvo fica em `chrome.storage.local`, só neste navegador, e guarda trechos da página analisada: título, URL sem query string nem fragmento, seletores, trechos de HTML dos elementos com problema (até 400 caracteres cada, sem valores de campos), nomes que o leitor de tela anuncia e a ordem de leitura. São no máximo 20 relatórios (até 4 MB somados), que o usuário pode excluir a qualquer momento. Nada disso é enviado para servidores; as exportações (Markdown, CSV, JSON, HTML) saem apenas como arquivo baixado ou texto copiado pelo usuário, e podem conter textos da página analisada.
+**O que entra no relatório**, exatamente:
+
+- título da página e URL sem query string, fragmento nem usuário e senha;
+- o texto da página como ela mostra, inclusive o de áreas de texto livre (`contenteditable`) e o texto das opções de listas;
+- o que o leitor de tela anuncia: nome, papel e estados, como marcado, selecionado, obrigatório, inválido e expandido;
+- seletores, regra, gravidade e trechos de HTML dos elementos com problema (até 400 caracteres cada);
+- a ordem de leitura e a ordem do Tab.
+
+**O que não entra**: valores de campos. O valor de `input`, `select`, `option` e `button` (inclusive campos ocultos, como tokens) vira `***`, o conteúdo de `textarea` é apagado e os atributos que costumam espelhar o valor (`data-value`, `aria-valuetext`, `aria-valuenow`, `ng-reflect-*` e qualquer atributo igual ao valor atual de um campo) viram `***`. Em campos, só ficam atributos de uma lista fixa (id, name, type, rótulos, placeholder, atributos de teste e afins). Valores embutidos no nome anunciado (por exemplo, um campo dentro do rótulo) também viram `***`, e a senha não revela nem o tamanho. Os atributos `selected` e `checked` saem dos trechos (o estado aparece só como "marcado" ou "selecionado"). Links, imagens e formulários nos trechos ficam sem query string nem fragmento, e `srcdoc` fica vazio. As mensagens geradas pelo axe-core não são guardadas.
+
+O resultado fica só na tela até o usuário exportar ou **salvar o relatório**; ao salvar, a extensão avisa na tela o que o relatório guarda. Um relatório salvo fica em `chrome.storage.local`, só neste navegador. São no máximo 20 relatórios (até 4 MB somados), que o usuário pode excluir a qualquer momento. Nada disso é enviado para servidores; as exportações (Markdown, CSV, JSON, HTML) saem apenas como arquivo baixado ou texto copiado pelo usuário, e podem conter textos da página analisada.
 
 ## Permissões
 

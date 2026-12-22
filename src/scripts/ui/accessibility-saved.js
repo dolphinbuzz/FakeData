@@ -9,7 +9,8 @@ export function initAccessibilitySaved({ root, ctx, confirmDialog }) {
   const $ = (id) => root.querySelector(`#${id}`);
   const els = {
     button: $("a11y-saved-button"), count: $("a11y-saved-count"), list: $("a11y-saved-list"), note: $("a11y-saved-note"),
-    title: $("a11y-saved-title"), back: $("a11y-saved-back"), save: $("a11y-save"), close: $("a11y-close-saved")
+    title: $("a11y-saved-title"), back: $("a11y-saved-back"), save: $("a11y-save"), close: $("a11y-close-saved"),
+    saveStatus: $("a11y-save-status")
   };
   let index = [];
 
@@ -44,11 +45,18 @@ export function initAccessibilitySaved({ root, ctx, confirmDialog }) {
     refresh();
   }
 
+  // Resultado de Salvar fica visível embaixo da barra (e é anunciado pela região viva).
+  function tellSaved(message) {
+    els.saveStatus.textContent = message;
+    els.saveStatus.hidden = false;
+    ctx.announce(message);
+  }
+
   function save() {
     if (!ctx.report) return;
     saveReport(ctx.report, ctx.view(), (error, result) => {
       if (error) {
-        ctx.announce(`Não deu para salvar o relatório: ${error.message}`);
+        tellSaved(`Não deu para salvar o relatório: ${error.message}`);
         return;
       }
       index = result.index;
@@ -59,11 +67,11 @@ export function initAccessibilitySaved({ root, ctx, confirmDialog }) {
           total: `Os relatórios salvos já ocupam quase ${MAX_TOTAL_REPORT_BYTES / (1024 * 1024)} MB, o espaço reservado para eles. Exclua um em Relatórios salvos para salvar este.`,
           "too-large": `Este relatório passa de ${Math.round(MAX_REPORT_BYTES / 1024)} KB e não cabe no armazenamento. Exporte em JSON ou HTML.`
         };
-        ctx.announce(messages[result.reason] || messages["too-large"]);
+        tellSaved(messages[result.reason] || messages["too-large"]);
         return;
       }
       const full = index.length >= MAX_SAVED_REPORTS;
-      ctx.announce(`Relatório salvo (${index.length} de ${MAX_SAVED_REPORTS}).${full ? " Você chegou ao limite: para salvar outro, exclua um." : ""}`);
+      tellSaved(`Relatório salvo (${index.length} de ${MAX_SAVED_REPORTS}). Ele guarda textos da página analisada, inclusive de áreas de texto livre, estados como marcado e selecionado e links sem parâmetros, só neste navegador; valores de campos ficam como ***.${full ? " Você chegou ao limite: para salvar outro, exclua um." : ""}`);
     });
   }
 
@@ -122,5 +130,13 @@ export function initAccessibilitySaved({ root, ctx, confirmDialog }) {
     if (deleteButton) remove(deleteButton.dataset.a11yDeleteSaved);
   });
 
-  return { refresh, save };
+  return {
+    refresh,
+    save,
+    // Relatório novo ou outro relatório aberto: o aviso de Salvar anterior some.
+    clearStatus() {
+      els.saveStatus.hidden = true;
+      els.saveStatus.textContent = "";
+    }
+  };
 }

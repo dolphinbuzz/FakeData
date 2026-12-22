@@ -216,6 +216,7 @@ export function initAccessibilityPanel({ root, confirmDialog, downloadFile }) {
       analyzedTabId = tabId;
       finishedAt = Date.now();
       results.reset();
+      saved.clearStatus();
       showView("results");
       results.render();
       els.count.focus();
@@ -274,6 +275,7 @@ export function initAccessibilityPanel({ root, confirmDialog, downloadFile }) {
     ctx.report = report;
     ctx.reportSource = "saved";
     results.reset();
+    saved.clearStatus();
     showView("results");
     results.render();
     els.count.focus();
