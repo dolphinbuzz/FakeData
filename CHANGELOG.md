@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Com o tamanho de texto Grande ou Maior, o botão "Preencher todos" não estica mais pela barra inteira na aba e no painel largo: só ocupa a linha nas larguras de até 360 px, onde a barra quebra.
 - Editar seletores: os cartões recolhidos anunciavam `aria-expanded="null"` quando nenhum estava aberto; agora anunciam `false`
 - Sete pares de contraste abaixo do mínimo da WCAG nos temas Claro e Escuro: borda do campo marcado e etiqueta Preenchido no Claro, etiqueta Seletor frágil, Excluir no menu e texto de ação no Escuro, e o contorno dos campos de texto nos dois
 
