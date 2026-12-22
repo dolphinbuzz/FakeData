@@ -190,3 +190,39 @@ describe("checagens do axe-core em cada elemento", () => {
     expect(node.summary).toBe("");
   });
 });
+
+describe("opções do axe-core: sem rede e sem mensagens entre frames", () => {
+  function stubAxe() {
+    const calls = [];
+    return {
+      calls,
+      version: "x",
+      frameMessenger: vi.fn((messenger) => calls.push(["frameMessenger", messenger])),
+      run: vi.fn(async (context, options) => {
+        calls.push(["run", options]);
+        return { violations: [], incomplete: [], passes: [], inapplicable: [] };
+      })
+    };
+  }
+
+  it("não pré-carrega o CSSOM (que buscaria folhas de outra origem por XHR): só mídia", async () => {
+    setupPage(PAGE, { withAxe: false });
+    const { audit, selectorEngine } = await loadModules();
+    const axe = stubAxe();
+    await audit.runPageAudit({ axe, selectorEngine });
+    const [, options] = axe.calls.find(([name]) => name === "run");
+    expect(options.preload).toEqual({ assets: ["media"] });
+    expect(options.iframes).toBe(false);
+  });
+
+  it("desliga o messenger de frames do axe antes de rodar", async () => {
+    setupPage(PAGE, { withAxe: false });
+    const { audit, selectorEngine } = await loadModules();
+    const axe = stubAxe();
+    await audit.runPageAudit({ axe, selectorEngine });
+    expect(axe.calls.map(([name]) => name)).toEqual(["frameMessenger", "run"]);
+    const [, messenger] = axe.calls[0];
+    expect(messenger.post()).toBe(false);
+    expect(typeof messenger.open(() => {})).toBe("function");
+  });
+});

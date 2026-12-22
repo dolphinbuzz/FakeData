@@ -394,11 +394,18 @@ function ruleOutcomes(results, own) {
 export async function runPageAudit({ axe, selectorEngine, readerPaths = [] }) {
   if (!axe || typeof axe.run !== "function") throw new Error("O axe-core não foi carregado na página.");
   const started = performance.now();
+  // Sem mensagens para outros frames: o axe roda só no documento principal (iframes: false) e
+  // não deve conversar com nenhum script de iframe da página.
+  if (typeof axe.frameMessenger === "function") axe.frameMessenger({ open: () => () => {}, post: () => false });
   const results = await axe.run({ exclude: [[OWN_CONTROL]] }, {
     runOnly: { type: "tag", values: RUN_TAGS },
     resultTypes: ["violations", "incomplete"],
     iframes: false,
-    elementRef: true
+    elementRef: true,
+    // O pré-carregamento padrão inclui o CSSOM, que baixa por XMLHttpRequest as folhas de estilo
+    // de outra origem: seria rede nova saindo da extensão. "media" só espera os metadados de
+    // áudio e vídeo com autoplay que a própria página já carrega.
+    preload: { assets: ["media"] }
   });
   const own = ownChecks(selectorEngine);
   const selectorsByPath = {};
