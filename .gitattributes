@@ -7,3 +7,5 @@
 # Cópia do axe-core (ADR 019): byte a byte igual ao pacote do npm, sem conversão de fim de
 # linha. tests/vendor-axe.test.js compara com node_modules/axe-core.
 src/vendor/** -text
+# Gerado por npm run vendor:axe; tests/vendor-axe.test.js compara com a saída do gerador (LF).
+src/scripts/data/axe-texts-pt-br.js text eol=lf

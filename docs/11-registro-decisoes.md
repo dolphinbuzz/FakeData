@@ -271,7 +271,7 @@ que também traz os ADRs 009 e 010. Os módulos citados aqui são anteriores à 
 - **"debugger" em `permissions`** (obrigatória). Salvaguardas: conecta só no clique de analisar com o leitor, depois de um aviso na primeira vez sobre a faixa "“FakeData” começou a depurar este navegador"; só na aba escolhida, que vem para a frente antes de conectar; usa só `Accessibility.getFullAXTree` e `DOM.getDocument`; desconecta (`detach`) logo depois da leitura, em erro e no Parar análise; trata `onDetach` (Cancelar na faixa ou aba fechada) como "Análise interrompida", sem resultado parcial. Se o attach falhar ou for cancelado, a pessoa pode seguir com "Só as regras WCAG, sem o leitor". Nada sai do navegador.
 - Relatórios salvos em `chrome.storage.local` (índice `fakedata-a11y-reports` e uma chave `fakedata-a11y-report-<id>` por relatório), com até 20 relatórios de até 512 KB e 4 MB somados, e URL sem query, hash nem credenciais.
 **Consequences**:
-- O pacote cresce cerca de 667 KB (axe.min.js, licenças e os textos pt-BR fixos)
+- O pacote cresce cerca de 686 KB (axe.min.js, licenças e os textos pt-BR fixos)
 - Instalar ou atualizar mostra o aviso "Acessar o back-end do depurador de páginas"; quem já usa a extensão tem ela desativada na atualização até aprovar a permissão nova (o CHANGELOG avisa)
 - Atualizar o axe-core é `npm install --save-exact axe-core@x.y.z` + `npm run vendor:axe`, conferindo a licença e o teste de versão
 - Páginas com DevTools aberto ou outro depurador conectado podem recusar o attach; a análise só com regras continua possível
