@@ -236,10 +236,20 @@
         <div id="selector-edition-mapping-panel" qa-selector="mapping-panel-selector-editor" class="mapping-subpanel" role="tabpanel" aria-labelledby="selector-edition-mapping-tab" hidden>
           <p id="selector-editor-status" qa-selector="selector-editor-text-status" class="page-fields-status" aria-live="polite">Carregando seletores salvos…</p>
           <div class="selector-editor-export">
-            <button id="selector-editor-export-all" qa-selector="selector-editor-button-export-all" class="copy-all-button selector-editor-export-button" type="button" aria-describedby="selector-editor-export-hint" disabled>
-              <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg>
-              <span>Exportar todos os seletores</span>
-            </button>
+            <div class="menu-anchor">
+              <button id="selector-editor-export-all" qa-selector="selector-editor-button-export-all" class="copy-all-button selector-editor-export-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="selector-editor-export-menu" aria-describedby="selector-editor-export-hint" disabled>
+                <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg>
+                <span>Exportar como</span> <span class="menu-caret" aria-hidden="true">▾</span>
+              </button>
+              <!-- Itens de formato montados por ui/export-format-menu.js (um por formato pronto). -->
+              <div id="selector-editor-export-menu" qa-selector="selector-editor-menu-export" class="action-menu format-menu" role="menu" aria-label="Exportar todos os seletores do site como" hidden>
+                <div id="selector-editor-export-formats" class="format-menu-items" role="none"></div>
+                <button id="selector-editor-export-reveal" qa-selector="selector-editor-menuitemcheckbox-reveal-sensitive" class="action-menu-item appearance-check format-menu-check" type="button" role="menuitemcheckbox" aria-checked="false">
+                  <span class="appearance-checkbox" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+                  <span>Incluir senhas e cartões no fixture</span>
+                </button>
+              </div>
+            </div>
             <p id="selector-editor-export-hint" qa-selector="selector-editor-text-export-hint" class="selector-editor-hint selector-editor-export-hint">Abra uma página do site para exportar os seletores dele.</p>
           </div>
           <div id="selector-editor-list" qa-selector="selector-editor-list-profiles" class="selector-editor-list" tabindex="-1"></div>

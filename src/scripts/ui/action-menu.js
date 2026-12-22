@@ -2,7 +2,8 @@
 // com clique fora ou depois de escolher um item, e navega pelos itens com as setas, Home e End.
 // Itens de opção (menuitemradio/menuitemcheckbox, como no menu Aparência) não fecham o menu:
 // a pessoa vê a mudança na hora e pode ajustar outra opção.
-export function initActionMenu(button, menu) {
+// `initialFocus` (opcional) devolve o item que recebe o foco ao abrir (ex.: o último formato usado).
+export function initActionMenu(button, menu, { initialFocus } = {}) {
   if (!button || !menu) return { open() {}, close() {} };
 
   const visibleItems = () => [...menu.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]')]
@@ -17,8 +18,10 @@ export function initActionMenu(button, menu) {
     menu.hidden = false;
     button.setAttribute("aria-expanded", "true");
     document.addEventListener("click", onDocumentClick, true);
-    const [first] = visibleItems();
-    if (first) first.focus();
+    const items = visibleItems();
+    const preferred = initialFocus ? initialFocus() : null;
+    const target = preferred && items.includes(preferred) ? preferred : items[0];
+    if (target) target.focus();
   }
 
   function close({ restoreFocus = false } = {}) {

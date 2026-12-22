@@ -163,7 +163,10 @@ const selectorEditor = initSelectorEditor({
   confirmDialog,
   sendToPage,
   copyMappingJson,
+  copyText,
   downloadFile,
+  // Fixture do "Exportar como" usa a seed digitada em Gerar dados (a seed só vale lá).
+  getSeed: () => (document.querySelector("#seed-value") || {}).value || "",
   // Marcar/desmarcar aqui reflete nos botões da subaba Campos (o estado é o mesmo).
   onMarksChanged: () => {
     pageFieldsPanel.updateMarkAllButton();
@@ -173,7 +176,10 @@ const selectorEditor = initSelectorEditor({
     list: document.querySelector("#selector-editor-list"),
     status: document.querySelector("#selector-editor-status"),
     exportButton: document.querySelector("#selector-editor-export-all"),
-    exportHint: document.querySelector("#selector-editor-export-hint")
+    exportHint: document.querySelector("#selector-editor-export-hint"),
+    exportMenu: document.querySelector("#selector-editor-export-menu"),
+    exportFormats: document.querySelector("#selector-editor-export-formats"),
+    revealToggle: document.querySelector("#selector-editor-export-reveal")
   },
   onProfilesSaved: ({ baseUrl, profiles, profileId, deleted }) => {
     if (baseUrl !== state.activeBaseUrl) return;

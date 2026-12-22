@@ -47,6 +47,7 @@ function fillStatement(field) {
 export const playwrightTsAdapter = Object.freeze({
   id: "playwright-ts",
   label: "Playwright (TypeScript)",
+  qaName: "playwright",
   directory: "pages",
   fileExtension: ".ts",
   // Membros da classe: um campo com esse nome ganharia "_" no fim.

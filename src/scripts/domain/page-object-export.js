@@ -28,12 +28,13 @@ const ADAPTERS = {
 };
 
 // JSON é a exportação de seletores que já existia (domain/selector-export.js).
-const JSON_FORMAT = Object.freeze({ id: "json", label: "JSON (seletores)" });
+// `qaName` compõe o qa-selector dos itens de menu (ex.: selector-editor-menuitem-export-json).
+const JSON_FORMAT = Object.freeze({ id: "json", label: "JSON (seletores)", qaName: "json" });
 
 export function availableExportFormats() {
   return [
     JSON_FORMAT,
-    ...FRAMEWORK_ORDER.filter((id) => ADAPTERS[id]).map((id) => ({ id, label: ADAPTERS[id].label }))
+    ...FRAMEWORK_ORDER.filter((id) => ADAPTERS[id]).map((id) => ({ id, label: ADAPTERS[id].label, qaName: ADAPTERS[id].qaName }))
   ];
 }
 

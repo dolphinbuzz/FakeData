@@ -672,6 +672,48 @@ h2 {
   margin: 0;
 }
 
+/* Exportar como (topo) e Copiar como (cartão aberto): menus ▾ como o "Baixar" de Gerar dados.
+   Os botões ficam à esquerda, então o menu abre para a direita a partir da borda esquerda. */
+.selector-editor-export .action-menu,
+.selector-editor-actions .action-menu {
+  right: auto;
+  left: 0;
+}
+
+.menu-caret {
+  margin-left: 2px;
+  color: var(--muted);
+}
+
+.format-menu-items {
+  display: grid;
+}
+
+/* Cada formato diz o nome e, embaixo, o que sai (arquivo e conteúdo). */
+.format-menu-item {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.format-menu-name {
+  font-weight: 700;
+}
+
+.format-menu-detail {
+  color: var(--muted);
+  font-size: calc(11px * var(--font-scale));
+  white-space: normal;
+}
+
+/* Opção do fixture separada dos formatos: não exporta, só muda o que vai no fixture.json. */
+.format-menu-check {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 6px 6px;
+}
+
 .selector-editor-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
