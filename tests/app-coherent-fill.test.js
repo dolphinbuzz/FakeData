@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ACTIONS } from "../src/scripts/messages.js";
 import { validarCPF } from "../src/scripts/generators.js";
 import { createChromeMock } from "./fixtures/chrome-mock.js";
-import { createPopupDOM } from "./fixtures/dom-factory.js";
+import { createContentPageDOM, createPopupDOM } from "./fixtures/dom-factory.js";
 import { loadApp, nextTick } from "./helpers/app-loader.js";
 import { click, getLastSentMessage } from "./helpers/interaction.js";
 
@@ -256,5 +256,89 @@ describe("Persistência da opção e do Valor próprio", () => {
 
     expect(document.querySelector("#page-fields-status").textContent).toBe("Não foi possível salvar a opção no mapeamento.");
     chromeMock.storage.local.set.mockImplementation(originalSet);
+  });
+});
+
+// Página real lida pelo selector-engine, como o content script faz, e entregue ao popup.
+async function setupFromPage(html, overrides = {}) {
+  createContentPageDOM({ html: `<!doctype html><body>${html}</body>` });
+  const { scan } = await import("../src/scripts/selector-engine.js");
+  const scanFields = scan();
+  await setup({ scanFields, ...overrides });
+  return scanFields;
+}
+
+describe("Campos lidos da página: e-mail secundário", () => {
+  const page = `
+    <label for="m1">E-mail</label><input id="m1" type="email">
+    <label for="m2">E-mail secundário</label><input id="m2" type="email">
+    <label for="m3">Confirme o e-mail</label><input id="m3" type="email">`;
+
+  it("recebe outro endereço, e a confirmação copia o principal", async () => {
+    await setupFromPage(page);
+
+    const values = fillAllValues();
+
+    expect(values["#m2"]).toMatch(/@/);
+    expect(values["#m2"]).not.toBe(values["#m1"]);
+    expect(values["#m3"]).toBe(values["#m1"]);
+  });
+
+  it("a confirmação copia o principal também com a opção desligada", async () => {
+    await setupFromPage(page);
+    toggle(sameValueToggle(), false);
+
+    const values = fillAllValues();
+
+    expect(values["#m3"]).toBe(values["#m1"]);
+    expect(values["#m2"]).not.toBe(values["#m1"]);
+  });
+});
+
+describe("Campos lidos da página: rótulo só por aria-label", () => {
+  const page = `
+    <input id="e1" type="email" aria-label="E-mail">
+    <input id="e2" type="email" aria-label="Confirme o e-mail">`;
+
+  it("mostra o aria-label como nome e a etiqueta Repete", async () => {
+    await setupFromPage(page);
+
+    expect(row("#e2").querySelector(".page-field-label").textContent).toBe("Confirme o e-mail");
+    expect(row("#e2").querySelector(".chip-repeats").hidden).toBe(false);
+    expect(row("#e2").querySelector(".chip-repeats").textContent.trim()).toBe("Repete: E-mail");
+    expect(row("#e1").querySelector(".chip-repeats").hidden).toBe(true);
+  });
+
+  it.each([true, false])("a confirmação copia a origem com a opção de mesmo valor em %s", async (sameValue) => {
+    await setupFromPage(page);
+    toggle(sameValueToggle(), sameValue);
+
+    const values = fillAllValues();
+
+    expect(values["#e1"]).toMatch(/@/);
+    expect(values["#e2"]).toBe(values["#e1"]);
+  });
+
+  it("reconhece a confirmação por aria-labelledby", async () => {
+    await setupFromPage(`
+      <b id="t1">E-mail</b><b id="t2">Confirme o e-mail</b><br>
+      <input id="e1" type="email" aria-labelledby="t1"><br>
+      <input id="e2" type="email" aria-labelledby="t2">`);
+    expect(row("#e2").querySelector(".chip-repeats").textContent.trim()).toBe("Repete: E-mail");
+  });
+
+  it("mapeamento salvo antes mantém o nome salvo e passa a reconhecer a confirmação", async () => {
+    const savedField = (selector, label) => ({
+      ...scanned(selector, label, "email", "email"), dataType: "email", fixed: false, fixedValue: "",
+      locatorName: `cadastro-${label.replace(" ", "-")}-email`
+    });
+    await setupFromPage(page, {
+      profiles: [{ id: "antigo", name: "Cadastro", pageUrl: PAGE_URL, fields: [savedField("#e1", "input 1"), savedField("#e2", "input 2")] }]
+    });
+    toggle(sameValueToggle(), false);
+
+    expect(row("#e2").querySelector(".page-field-label").textContent).toBe("input 2");
+    const values = fillAllValues();
+    expect(values["#e2"]).toBe(values["#e1"]);
   });
 });

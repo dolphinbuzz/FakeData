@@ -62,6 +62,17 @@ function labelsFor(element) {
   return [...nodes].map((node) => node.textContent).filter(Boolean).join(" ");
 }
 
+const cleanText = (value) => String(value || "").replace(/\s+/g, " ").trim();
+
+// Nome do campo para a pessoa: rótulo visível ou aria-labelledby (labelsFor), aria-label,
+// placeholder e name. Placeholder só de máscara ("000.000.000-00") não descreve o campo e
+// fica depois do name. Sem nenhum texto, devolve "".
+function fieldLabel(element, labelText = cleanText(labelsFor(element))) {
+  const placeholder = cleanText(element.getAttribute("placeholder"));
+  return labelText || cleanText(element.getAttribute("aria-label")) ||
+    (/\p{L}/u.test(placeholder) ? placeholder : "") || element.getAttribute("name") || placeholder;
+}
+
 function fieldText(element) {
   return normalizeInferenceText([
     element.getAttribute("name"),
@@ -87,8 +98,19 @@ function inferenceRule(type, keywords = [], inputTypes = []) {
   };
 }
 
+// "E-mail secundário" e variações. O texto normalizado troca o hífen por espaço, então cada
+// combinação existe com "email" e com "e mail".
+const SECONDARY_EMAIL_KEYWORDS = ["email", "e mail"].flatMap((mail) => [
+  `segundo ${mail}`,
+  `second ${mail}`,
+  ...["secundario", "alternativo", "adicional", "de recuperacao", "recuperacao"].map((word) => `${mail} ${word}`),
+  // Em inglês a palavra vem antes no rótulo e às vezes depois no name (email_backup).
+  ...["secondary", "alternate", "alternative", "additional", "backup", "recovery"]
+    .flatMap((word) => [`${word} ${mail}`, `${mail} ${word}`])
+]);
+
 const INFERENCE_RULES = [
-  inferenceRule("secondaryEmail", ["segundo e mail", "segundo email", "e mail alternativo", "email alternativo", "email secundario", "secondary email"]),
+  inferenceRule("secondaryEmail", SECONDARY_EMAIL_KEYWORDS),
   inferenceRule("email", ["e mail", "email", "correo"], ["email"]),
   inferenceRule("invalidCpf", ["cpf invalido", "invalid cpf"]),
   inferenceRule("invalidCnpj", ["cnpj invalido", "invalid cnpj"]),
@@ -427,7 +449,7 @@ function captureNextClick(sendResponse) {
       captured: true,
       field: {
         ...describe(element, 0),
-        label: labelsFor(element).replace(/\s+/g, " ").trim() || element.getAttribute("name") || element.getAttribute("placeholder") || element.tagName.toLowerCase(),
+        label: fieldLabel(element) || element.tagName.toLowerCase(),
         inferredType: inferType(element),
         tagName: element.tagName.toLowerCase(),
         inputType: element.type || ""
@@ -446,9 +468,12 @@ function isRequiredField(element, labelText) {
 
 function describe(element, index, options = {}) {
   const locator = selectorFor(element, options);
-  const labelText = labelsFor(element).replace(/\s+/g, " ").trim();
-  const label = labelText ||
-    element.getAttribute("name") || element.getAttribute("placeholder") || `${element.tagName.toLowerCase()} ${index + 1}`;
+  const labelText = cleanText(labelsFor(element));
+  const label = fieldLabel(element, labelText) || `${element.tagName.toLowerCase()} ${index + 1}`;
+  // O locatorName é chave do JSON usado em automações: só o genérico "input N" cede lugar ao
+  // aria-label, e o número continua para campos com o mesmo aria-label não colidirem.
+  const locatorContext = labelText || element.getAttribute("name") || element.getAttribute("placeholder") ||
+    `${cleanText(element.getAttribute("aria-label")) || element.tagName.toLowerCase()} ${index + 1}`;
   return {
     key: `${locator.selector || locator.rule}::${index}`,
     selector: locator.selector,
@@ -462,7 +487,7 @@ function describe(element, index, options = {}) {
     selectorRule: locator.rule,
     selectorStatus: locator.status,
     selectorSuggestion: locator.suggestion || "",
-    locatorName: locatorName(element, label)
+    locatorName: locatorName(element, locatorContext)
   };
 }
 

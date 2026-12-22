@@ -203,6 +203,89 @@ describe("selector engine", () => {
     expect(inferType(document.querySelector("input"))).toBe(expectedType);
   });
 
+  describe("rótulo do campo", () => {
+    const labelOf = (html) => {
+      document.body.innerHTML = html;
+      return scan()[0].label;
+    };
+
+    it.each([
+      ["label visível", `<label for="x">E-mail</label><input id="x" aria-label="Aria" placeholder="Dica" name="campo">`, "E-mail"],
+      ["aria-labelledby", `<b id="t">Contato</b><br><input aria-labelledby="t" aria-label="Aria" placeholder="Dica" name="campo">`, "Contato"],
+      ["aria-label", `<input aria-label="  Confirme   o e-mail " placeholder="Dica" name="campo">`, "Confirme o e-mail"],
+      ["placeholder", `<input aria-label=" " placeholder="Confirme a senha" name="campo">`, "Confirme a senha"],
+      ["name", `<input name="campo">`, "campo"],
+      ["name quando o placeholder é só máscara", `<input placeholder="000.000.000-00" name="cpf">`, "cpf"],
+      ["placeholder de máscara sem name", `<input placeholder="00000-000">`, "00000-000"],
+      ["tag e posição sem nenhum texto", `<input>`, "input 1"]
+    ])("usa %s", (_caso, html, expected) => {
+      expect(labelOf(html)).toBe(expected);
+    });
+
+    it("o aria-label entra no locator no lugar de input N, sem repetir o nome", () => {
+      document.body.innerHTML = `<input aria-label="Quantidade"><input aria-label="Quantidade">`;
+      expect(scan().map((field) => field.locatorName)).toEqual(["form-quantidade-1-input", "form-quantidade-2-input"]);
+    });
+
+    it("mantém o locator de campos com name", () => {
+      document.body.innerHTML = `<input name="pass2" type="password" aria-label="Confirme a senha" placeholder="Senha">`;
+      expect(scan()[0].locatorName).toBe("form-pass2-password");
+    });
+
+    it("não muda o seletor escolhido", () => {
+      document.body.innerHTML = `
+        <input id="e1" type="email" aria-label="E-mail">
+        <input type="email" aria-label="Confirme o e-mail">`;
+      expect(scan().map((field) => field.selector)).toEqual(["#e1", 'input[aria-label="Confirme o e-mail"]']);
+    });
+
+    it("usa o mesmo rótulo ao capturar o campo por clique", () => {
+      document.body.innerHTML = `<input id="e2" type="email" aria-label="Confirme o e-mail">`;
+      const captured = vi.fn();
+      captureNextClick(captured);
+      document.querySelector("#e2").click();
+      expect(captured.mock.calls[0][0].field.label).toBe("Confirme o e-mail");
+    });
+  });
+
+  describe("e-mail secundário", () => {
+    const inferFromLabel = (label) => {
+      document.body.innerHTML = `<label for="x">${label}</label><input id="x" type="email">`;
+      return inferType(document.querySelector("#x"));
+    };
+
+    it.each([
+      "E-mail secundário", "Email secundário", "E-mail alternativo", "Email alternativo",
+      "Segundo e-mail", "Segundo email", "E-mail adicional", "Email adicional",
+      "E-mail de recuperação", "Email de recuperação", "Endereço de e-mail (secundário)",
+      "Secondary email", "Secondary e-mail address", "Alternate email", "Alternate e-mail",
+      "Alternative email", "Alternative e-mail", "Backup email", "Backup e-mail",
+      "Recovery email", "Recovery e-mail", "Confirme o e-mail secundário"
+    ])("reconhece %s", (label) => {
+      expect(inferFromLabel(label)).toBe("secondaryEmail");
+    });
+
+    it.each(["emailSecundario", "e_mail_secundario", "email-recuperacao", "backupEmail", "email_recovery"])(
+      "reconhece pelo name %s", (name) => {
+        document.body.innerHTML = `<input id="x" name="${name}">`;
+        expect(inferType(document.querySelector("#x"))).toBe("secondaryEmail");
+      }
+    );
+
+    it.each([
+      "E-mail", "Email", "Confirme o e-mail", "Confirmar email", "Repita o e-mail",
+      "E-mail principal", "Confirm email address", "E-mail para receber o código",
+      "Informe seu e-mail para recuperar a senha"
+    ])("mantém %s como e-mail", (label) => {
+      expect(inferFromLabel(label)).toBe("email");
+    });
+
+    it("não confunde outros campos secundários ou de recuperação", () => {
+      document.body.innerHTML = `<label for="x">Telefone secundário</label><input id="x">`;
+      expect(inferType(document.querySelector("#x"))).toBe("phone");
+    });
+  });
+
   it("não infere tipos por coincidência parcial de texto", () => {
     document.body.innerHTML = `
       <input name="target">

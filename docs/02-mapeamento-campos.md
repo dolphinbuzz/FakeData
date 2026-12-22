@@ -160,16 +160,30 @@ Mesmo modelo, mesma seed e o **mesmo `fixture.json`** (as chaves são os identif
 | Categoria | Tipos | Heurística |
 |-----------|-------|------------|
 | Identificação | `name`, `cpf`, `cnpj`, `rg` | name, placeholder, autocomplete, pattern |
-| Contato | `email`, `phone` | type=email/tel, autocomplete, label |
+| Contato | `email`, `secondaryEmail`, `phone` | type=email/tel, autocomplete, label |
 | Endereço | `cep`, `address` (exibido como **Rua**: só o logradouro), `number`, `neighborhood`, `city`, `state` | autocomplete, label, select options (UF); campos chamados endereco, address, logradouro, rua etc. continuam inferidos como `address` |
 | Pessoal | `birthDate`, `gender`, `mother`, `father`, `profession`, `income` | label, type=date/month, select options |
 | Veículo | `brand`, `model`, `color`, `year`, `plate`, `chassi`, `renavam` | label, placeholder |
 | Empresa | `company`, `stateRegistration`, `openingDate`, `segment`, `website` | autocomplete=organization, label |
 | UI | `checkbox`, `radio`, `text`, `number` | type attribute |
 
+**E-mail secundário** (`secondaryEmail`): testado antes de `email`, com as palavras de `SECONDARY_EMAIL_KEYWORDS` (`selector-engine.js`): secundário, alternativo, segundo, adicional, (de) recuperação; em inglês, secondary, second, alternate, alternative, additional, backup, recovery. Cada uma vale com "email" e "e-mail". "Confirme o e-mail" continua `email`; "Confirme o e-mail secundário" é `secondaryEmail` e repete o secundário. Perfis salvos mantêm o tipo salvo.
+
 No menu de tipos (Mapear campos > Campos e Editar seletores), `address` aparece como "Rua"; a busca do menu também o encontra por "endereço" e "logradouro" (`TYPE_SEARCH_SYNONYMS` em `data/mapping-types.js`). Os perfis salvos guardam o identificador `address`, não o rótulo, por isso mapeamentos antigos abrem e preenchem como antes, já mostrando "Rua".
 
 Todos os campos gerados nas categorias Pessoa, Veículo e Empresa possuem um tipo correspondente para preenchimento. Para Veículo e Empresa, isso inclui Cor, Inscrição Estadual, Data de abertura e Segmento.
+
+## Nome do Campo (rótulo)
+Ordem em `fieldLabel` (`selector-engine.js`), no scan, no mapeamento automático e na captura por clique:
+1. Rótulo visível: `<label>` associado ou em volta e texto do irmão anterior, junto do texto de `aria-labelledby` quando existir
+2. `aria-labelledby` sozinho
+3. `aria-label`
+4. Placeholder com alguma letra
+5. `name`
+6. Placeholder só de máscara (`000.000.000-00`)
+7. Tag + posição (`input 2`)
+
+A ordem não afeta a prioridade dos seletores nem a inferência de tipo, que lê todos esses textos. Perfis salvos mantêm o rótulo salvo; para trocar, renomeie o campo no cartão. O `locatorName` vem do escaneamento e só muda onde era genérico, por isso confirmações com `aria-label` de perfis antigos passam a ser reconhecidas mesmo com o nome "input 2".
 
 ## Geração de Seletores (Prioridade)
 
@@ -197,7 +211,7 @@ Todos os campos gerados nas categorias Pessoa, Veículo e Empresa possuem um tip
 ## Locator Names
 Formato: `rota-contexto-tipo` (ex: `cadastro-email-email`)
 - Rota: último segmento do pathname sanitizado
-- Contexto: label/name/tagName sanitizado
+- Contexto: label, `name` ou placeholder sanitizado; sem nenhum deles, `aria-label` + posição (`cadastro-confirme-o-e-mail-2-email`) ou tag + posição (`cadastro-input-2-text`)
 - Tipo: inputType ou tagName lowercased
 
 ## Observação de Navegação (SPA) — Atualizada A2
