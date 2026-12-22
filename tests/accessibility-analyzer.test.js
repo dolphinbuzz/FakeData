@@ -63,6 +63,17 @@ describe("readAccessibilityTree", () => {
     await expect(readAccessibilityTree(10)).resolves.toMatchObject({ axNodes: axTree.nodes });
   });
 
+  it("parar com o attach ainda pendente (pagehide) chama detach mesmo assim", async () => {
+    setup();
+    chrome.debugger.attach.mockImplementationOnce(() => {});
+    const control = {};
+    const promise = readAccessibilityTree(10, { control });
+    control.abort();
+    await expect(promise).rejects.toMatchObject({ kind: "cancelled" });
+    expect(chrome.debugger.detach).toHaveBeenCalledWith({ tabId: 10 }, expect.any(Function));
+    expect(chrome.__testUtils.getDetachListenerCount()).toBe(0);
+  });
+
   it("Parar análise desconecta na hora", async () => {
     setup();
     const control = {};

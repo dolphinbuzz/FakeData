@@ -10,6 +10,9 @@ import { findMissingQaSelectors, qa, qaAll } from "./helpers/qa-selector.js";
 import { ACTIONS } from "../src/scripts/messages.js";
 import { REPORTS_INDEX_KEY } from "../src/scripts/services/a11y-reports-repository.js";
 
+// A primeira importação do app.js (fria) passa de 5 s com a máquina carregada.
+vi.setConfig({ testTimeout: 20000 });
+
 const PAGE = "https://loja.test/cadastro?token=1";
 let appUtils;
 let chromeMock;

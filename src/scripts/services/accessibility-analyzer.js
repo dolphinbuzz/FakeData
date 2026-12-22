@@ -76,9 +76,16 @@ export function readAccessibilityTree(tabId, { onStep = () => {}, control = {} }
       });
     }
 
-    control.abort = () => fail(new AnalysisError("cancelled", "Análise parada."));
+    let attaching = true;
+    control.abort = () => {
+      // Attach ainda pendente (ex.: pagehide logo depois do clique): pede o detach já, porque o
+      // callback do attach pode nunca rodar se a página da extensão estiver fechando.
+      if (attaching && !finished) detach(tabId);
+      fail(new AnalysisError("cancelled", "Análise parada."));
+    };
     chrome.debugger.onDetach.addListener(onDetach);
     chrome.debugger.attach(target, PROTOCOL_VERSION, () => {
+      attaching = false;
       const message = lastErrorMessage();
       if (finished) {
         // Parou enquanto conectava: desconecta o que acabou de abrir.
