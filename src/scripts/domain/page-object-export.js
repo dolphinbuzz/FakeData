@@ -13,6 +13,8 @@ import { withSeed } from "./random-source.js";
 import { formatLocalDate, pagePath, siteSlug } from "./selector-export.js";
 import { createGeneratorData, generateMappedValue } from "../generators.js";
 import { playwrightTsAdapter } from "./page-object-playwright.js";
+import { cypressTsAdapter } from "./page-object-cypress.js";
+import { seleniumJavaAdapter } from "./page-object-selenium.js";
 
 export const PAGE_OBJECT_FORMAT = "fakedata-page-object";
 export const FIXTURE_FORMAT = "fakedata-fixture";
@@ -21,10 +23,12 @@ export const MASKED_VALUE = "********";
 
 // Ordem dos frameworks decidida pelo usuário: Playwright, depois Cypress, Selenium e
 // Robot Framework. Só os que têm adaptador aparecem no menu.
-export const FRAMEWORK_ORDER = Object.freeze(["playwright-ts", "cypress", "selenium", "robot-framework"]);
+export const FRAMEWORK_ORDER = Object.freeze(["playwright-ts", "cypress-ts", "selenium-java", "robot-framework"]);
 
 const ADAPTERS = {
-  [playwrightTsAdapter.id]: playwrightTsAdapter
+  [playwrightTsAdapter.id]: playwrightTsAdapter,
+  [cypressTsAdapter.id]: cypressTsAdapter,
+  [seleniumJavaAdapter.id]: seleniumJavaAdapter
 };
 
 // JSON é a exportação de seletores que já existia (domain/selector-export.js).
@@ -84,8 +88,8 @@ function isXPath(selector) {
  * Modelo de cada mapeamento, independente de framework. Identificadores únicos e estáveis:
  * a classe sai do nome do mapeamento (+ "Page") e cada campo do rótulo (ou do locator).
  */
-export function buildPageModels(profiles, { reserved = [] } = {}) {
-  const classes = createIdentifierRegistry({ style: "pascal", reserved: ["Page", "Locator", "Promise", "String", "Boolean", "Object"] });
+export function buildPageModels(profiles, { reserved = [], classReserved = [] } = {}) {
+  const classes = createIdentifierRegistry({ style: "pascal", reserved: ["Page", "Locator", "Promise", "String", "Boolean", "Object", ...classReserved] });
   return (profiles || []).map((profile) => {
     const className = classes.take(`${toPascalIdentifier(profile.name) || "Mapeamento"} Page`, "Mapeamento");
     const names = createIdentifierRegistry({ reserved });
@@ -187,18 +191,18 @@ function header(adapter, extensionVersion, exportedAt) {
 // "Copiar como": o arquivo de um mapeamento só, sem fixture.
 export function renderPageObject(format, profile, { extensionVersion = "", exportedAt }) {
   const adapter = getAdapter(format);
-  const [model] = buildPageModels([profile], { reserved: adapter.reserved });
+  const [model] = buildPageModels([profile], { reserved: adapter.reserved, classReserved: adapter.classReserved });
   return adapter.renderPage(model, header(adapter, extensionVersion, exportedAt));
 }
 
 /**
  * "Exportar como" de um site: um arquivo por mapeamento em `<pasta do adaptador>/` e o
- * fixture.json na raiz, prontos para createZip.
+ * fixture.json no caminho do adaptador, prontos para createZip.
  * @returns {{ fileName: string, pageCount: number, maskedCount: number, files: Array<{ path: string, content: string }> }}
  */
 export function buildPageObjectExport({ format, baseUrl, profiles, exportedAt, extensionVersion = "", seed, seedSource = "", revealSensitive = false }) {
   const adapter = getAdapter(format);
-  const models = buildPageModels(profiles, { reserved: adapter.reserved });
+  const models = buildPageModels(profiles, { reserved: adapter.reserved, classReserved: adapter.classReserved });
   const fileHeader = header(adapter, extensionVersion, exportedAt);
   const pageFiles = models.map((model) => ({
     path: `${adapter.directory}/${model.className}${adapter.fileExtension}`,
@@ -210,6 +214,8 @@ export function buildPageObjectExport({ format, baseUrl, profiles, exportedAt, e
     fileName: `fakedata-${adapter.id.split("-")[0]}-${siteSlug(baseUrl)}-${formatLocalDate(exportedAt)}.zip`,
     pageCount: models.length,
     maskedCount,
-    files: [...pageFiles, { path: "fixture.json", content: `${JSON.stringify(fixture, null, 2)}\n` }]
+    // Cada framework põe o fixture onde ele é lido (Playwright: raiz; Cypress: cypress/fixtures;
+    // Selenium: src/test/resources). O conteúdo é o mesmo.
+    files: [...pageFiles, { path: adapter.fixturePath || "fixture.json", content: `${JSON.stringify(fixture, null, 2)}\n` }]
   };
 }

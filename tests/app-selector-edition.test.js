@@ -1233,13 +1233,20 @@ describe("popup app - Editar seletores: Exportar todos os seletores", () => {
     expect(menu().hidden).toBe(false);
     expect(button().getAttribute("aria-expanded")).toBe("true");
     const items = [...menu().querySelectorAll('[role="menuitem"]')];
-    expect(items.map((item) => item.dataset.format)).toEqual(["json", "playwright-ts"]);
-    expect(items.map((item) => item.querySelector(".format-menu-name").textContent)).toEqual(["Seletores em JSON", "Page Objects Playwright (TS)"]);
+    expect(items.map((item) => item.dataset.format)).toEqual(["json", "playwright-ts", "cypress-ts", "selenium-java"]);
+    expect(items.map((item) => item.querySelector(".format-menu-name").textContent)).toEqual([
+      "Seletores em JSON", "Page Objects Playwright (TS)", "Page Objects Cypress (TS)", "Page Objects Selenium (Java)"
+    ]);
+    expect(items.map((item) => item.getAttribute("qa-selector"))).toEqual([
+      "selector-editor-menuitem-export-json", "selector-editor-menuitem-export-playwright",
+      "selector-editor-menuitem-export-cypress", "selector-editor-menuitem-export-selenium"
+    ]);
+    expect(menuItem("selenium").textContent).toContain("src/test/java");
     expect(menuItem("playwright").textContent).toContain("fixture.json");
     // Sem formato usado antes, o foco vai ao primeiro item.
     expect(document.activeElement).toBe(menuItem("json"));
-    // Cypress, Selenium e Robot Framework ainda não têm adaptador: não aparecem.
-    expect(menu().textContent).not.toMatch(/Cypress|Selenium|Robot/);
+    // Robot Framework ainda não tem adaptador: não aparece.
+    expect(menu().textContent).not.toMatch(/Robot/);
   });
 
   it("baixa o ZIP do Playwright com uma classe por mapeamento e o fixture com a seed de Gerar dados", async () => {
@@ -1346,5 +1353,46 @@ describe("popup app - Editar seletores: Exportar todos os seletores", () => {
     // O mesmo formato vale no menu do topo.
     click("#selector-editor-export-all");
     expect(document.activeElement).toBe(menuItem("playwright"));
+  });
+  it("Exportar como Cypress e Selenium: ZIP com a estrutura de cada framework e o mesmo fixture", async () => {
+    await setupExport();
+    document.querySelector("#seed-value").value = "qa-2026";
+    await exportAll("cypress");
+    expect(downloads[0].filename).toBe(`fakedata-cypress-sistema.example.test-${formatLocalDate(new Date())}.zip`);
+    const cypress = await downloadedZip();
+    expect(cypress.entries.map((entry) => entry.name)).toEqual(["cypress/support/pages/CadastroDeClientePage.ts", "cypress/fixtures/fixture.json"]);
+    await compileTypeScript(cypress.text("cypress/support/pages/CadastroDeClientePage.ts"));
+    expect(status()).toBe(
+      `1 Page Object(s) de ${SITE} exportado(s) em ${downloads[0].filename}, com fixture.json gerado com a seed "qa-2026" de Gerar dados.`
+    );
+
+    downloads = [];
+    await exportAll("selenium");
+    expect(downloads[0].filename).toBe(`fakedata-selenium-sistema.example.test-${formatLocalDate(new Date())}.zip`);
+    const selenium = await downloadedZip();
+    expect(selenium.entries.map((entry) => entry.name)).toEqual(["src/test/java/pages/CadastroDeClientePage.java", "src/test/resources/fixture.json"]);
+    expect(selenium.text("src/test/java/pages/CadastroDeClientePage.java")).toContain("public class CadastroDeClientePage {");
+    expect(JSON.parse(selenium.text("src/test/resources/fixture.json")).pages)
+      .toEqual(JSON.parse(cypress.text("cypress/fixtures/fixture.json")).pages);
+    expect(appUtils.getStorageData()["fakedata-export-format"]).toBe("selenium-java");
+    click("#selector-editor-export-all");
+    expect(document.activeElement).toBe(menuItem("selenium"));
+  });
+
+  it("Copiar como lista os três frameworks e copia o Java do Selenium", async () => {
+    await setupExport();
+    click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
+    const copyMenu = document.querySelector('[qa-selector="selector-editor-menu-copy"]');
+    expect([...copyMenu.querySelectorAll('[role="menuitem"]')].map((item) => item.getAttribute("qa-selector"))).toEqual([
+      "selector-editor-menuitem-copy-json", "selector-editor-menuitem-copy-playwright",
+      "selector-editor-menuitem-copy-cypress", "selector-editor-menuitem-copy-selenium"
+    ]);
+    document.querySelector(".selector-editor-copy-as").click();
+    document.querySelector('[qa-selector="selector-editor-menuitem-copy-selenium"]').click();
+    await nextTick();
+    const copied = navigator.clipboard.writeText.mock.calls.at(-1)[0];
+    expect(copied).toContain("public class CadastroDeClientePage {");
+    expect(copied).toContain('public final By eMail = By.cssSelector("#email");');
+    expect(document.querySelector(".selector-editor-feedback").textContent).toBe("Page Object Selenium (Java) copiado.");
   });
 });

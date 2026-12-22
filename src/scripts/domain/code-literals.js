@@ -33,6 +33,47 @@ export function stringLiteral(value) {
     .replace(/\u2029/g, "\\u2029");
 }
 
+// Palavras reservadas do Java e métodos herdados de Object (somadas às de JS/TS pelo
+// adaptador Selenium Java).
+export const JAVA_RESERVED = Object.freeze([
+  "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class", "const", "continue",
+  "default", "do", "double", "else", "enum", "exports", "extends", "false", "final", "finally", "float",
+  "for", "goto", "if", "implements", "import", "instanceof", "int", "interface", "long", "module", "native",
+  "new", "non", "null", "open", "opens", "package", "permits", "private", "protected", "provides", "public",
+  "record", "requires", "return", "sealed", "short", "static", "strictfp", "super", "switch", "synchronized",
+  "this", "throw", "throws", "to", "transient", "transitive", "true", "try", "uses", "var", "void",
+  "volatile", "when", "while", "with", "yield",
+  "getClass", "hashCode", "equals", "clone", "toString", "notify", "notifyAll", "wait", "finalize"
+]);
+
+/**
+ * Literal de string Java. O javac traduz todo "\uXXXX" do fonte ANTES de analisá-lo (até em
+ * strings e comentários), então JSON.stringify não basta: um "\u0022" viraria aspas.
+ * - barra invertida sai dobrada (uma barra precedida de número ímpar de barras não abre \u);
+ * - controles saem em octal (\012), nunca \u000a, que viraria uma quebra de linha crua;
+ * - fora do ASCII sai em \uXXXX (só aqui o escape é intencional e seguro).
+ * O resultado é ASCII imprimível.
+ */
+export function javaStringLiteral(value) {
+  const body = Array.from(String(value ?? "")).map((char) => {
+    if (char === "\\") return "\\\\";
+    if (char === '"') return '\\"';
+    const code = char.codePointAt(0);
+    if (code < 0x20 || code === 0x7f) return `\\${code.toString(8).padStart(3, "0")}`;
+    if (code > 0x7e) {
+      return Array.from({ length: char.length }, (_, index) => `\\u${char.charCodeAt(index).toString(16).padStart(4, "0")}`).join("");
+    }
+    return char;
+  }).join("");
+  return `"${body}"`;
+}
+
+// Comentário Java: como sanitizeComment, e sem barra invertida, para "\u000a" ou
+// "\u002a\u002f" no texto não virarem quebra de linha ou fim de comentário no javac.
+export function javaComment(text) {
+  return sanitizeComment(String(text ?? "").replace(/\\/g, "/"));
+}
+
 // Texto para comentário de linha: sem quebra de linha (nem as Unicode), sem caracteres de
 // controle, sem "*/" (por segurança também em comentário de bloco) e com tamanho limitado.
 export function sanitizeComment(text) {

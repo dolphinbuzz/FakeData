@@ -176,11 +176,10 @@
   }
 
   function fillSelect(element, value, optionPick) {
-    const wanted = selectorEngine.normalize(value);
     // Valor vazio (ex.: desfazer um select que estava no placeholder): as opções
     // vazias são filtradas para o preenchimento normal, mas precisam ser
     // restauradas no undo.
-    if (wanted === "") {
+    if (selectorEngine.normalize(value) === "") {
       element.value = "";
       element.dispatchEvent(new Event("input", { bubbles: true }));
       element.dispatchEvent(new Event("change", { bubbles: true }));
@@ -189,11 +188,9 @@
     return waitForSelectOptions(element).then((options) => {
       if (!options.length) return false;
 
-      const matchingOption = options.find((option) =>
-        selectorEngine.normalize(option.value) === wanted || selectorEngine.normalize(option.textContent) === wanted ||
-        selectorEngine.normalize(option.textContent).includes(wanted) || wanted.includes(selectorEngine.normalize(option.textContent))
-      );
-      const option = matchingOption || pickOption(options, optionPick);
+      const matchIndex = selectorEngine.findMatchingOption(
+        options.map((option) => ({ value: option.value, text: option.textContent })), value);
+      const option = options[matchIndex] || pickOption(options, optionPick);
       element.value = option.value;
       element.dispatchEvent(new Event("input", { bubbles: true }));
       element.dispatchEvent(new Event("change", { bubbles: true }));
@@ -218,19 +215,26 @@
     closeCustomMenus();
   }
 
+  // Opção que a página não deixa escolher: aria-disabled (nela ou num ancestral), disabled
+  // nativo ou classe terminada em "disabled" ("ui-state-disabled", "Mui-disabled",
+  // "select2-results__option--disabled").
+  function isOptionDisabled(option) {
+    return Boolean(option.closest("[aria-disabled='true']")) || option.matches(":disabled") ||
+      Array.from(option.classList).some((name) => /(^|[-_])disabled$/i.test(name) && !/^(not|non)-/i.test(name));
+  }
+
   function fillCustomSelect(element, value, optionPick) {
     const trigger = element.querySelector("input, [role='combobox'], .ui-autocomplete-multiselect") || element;
     trigger.click();
     const localOptions = Array.from(element.querySelectorAll(selectorEngine.SELECT2_OPTION_SELECTOR));
     const options = (localOptions.length ? localOptions : Array.from(document.querySelectorAll(selectorEngine.SELECT2_OPTION_SELECTOR)))
-      .filter(selectorEngine.visible);
+      .filter((option) => selectorEngine.visible(option) && !isOptionDisabled(option));
     if (!options.length) {
       closeCustomMenu(element);
       return false;
     }
-    const wanted = selectorEngine.normalize(value);
-    const option = options.find((item) => selectorEngine.normalize(item.textContent).includes(wanted)) ||
-      pickOption(options, optionPick);
+    const matchIndex = selectorEngine.findMatchingOption(options.map((item) => ({ text: item.textContent })), value);
+    const option = options[matchIndex] || pickOption(options, optionPick);
     option.click();
     closeCustomMenu(element);
     return true;

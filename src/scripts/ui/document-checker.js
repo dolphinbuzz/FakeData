@@ -48,15 +48,8 @@ export function initDocumentChecker({ refs, copyText }) {
     render();
   }
 
-  // Durante o aviso "✓" do copyText, copia sem reiniciar o aviso: o copyText guarda o HTML
-  // atual como rótulo original, e um segundo clique deixaria o botão preso no "✓".
   function copy(value, button) {
-    if (!value) return;
-    if (button.classList.contains("copied")) {
-      navigator.clipboard.writeText(value).catch(() => {});
-      return;
-    }
-    copyText(value, button);
+    if (value) copyText(value, button);
   }
 
   input.addEventListener("input", render);

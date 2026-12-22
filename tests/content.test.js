@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { JSDOM } from "jsdom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACTIONS } from "../src/scripts/messages.js";
+import { ESTADOS } from "../src/scripts/data/estados.js";
 
 let dom;
 let messageListener;
@@ -397,6 +398,123 @@ describe("content script", () => {
 
     expect(clicked).toEqual(["Chile", "Argentina"]);
     expect(randomSpy).not.toHaveBeenCalled();
+  });
+
+  // Bug: com o valor gerado "SP - São Paulo", a primeira sigla contida no texto vencia
+  // ("PA" está em "paulo") e o select ficava com outra UF.
+  describe("escolha da opção de UF", () => {
+    const FORMATS = [
+      ["só sigla", ({ sigla }) => ({ value: sigla, text: sigla })],
+      ["só nome, value com a sigla", ({ sigla, nome }) => ({ value: sigla, text: nome })],
+      ["só nome, value numérico", ({ nome }, index) => ({ value: String(index + 11), text: nome })],
+      ["só sigla, value numérico", ({ sigla }, index) => ({ value: String(index + 11), text: sigla })],
+      ["SP - São Paulo", ({ sigla, nome }, index) => ({ value: String(index + 11), text: `${sigla} - ${nome}` })],
+      ["SP-São Paulo", ({ sigla, nome }, index) => ({ value: String(index + 11), text: `${sigla}-${nome}` })],
+      ["São Paulo (SP)", ({ sigla, nome }, index) => ({ value: String(index + 11), text: `${nome} (${sigla})` })],
+      ["São Paulo/SP", ({ sigla, nome }, index) => ({ value: String(index + 11), text: `${nome}/${sigla}` })],
+      ["35 - São Paulo", ({ nome }, index) => ({ value: `id${index}`, text: `${index + 11} - ${nome}` })],
+      ["Estado: São Paulo", ({ nome }, index) => ({ value: `id${index}`, text: `Estado: ${nome}` })],
+      ["texto sem a UF, value BR-SP", ({ sigla }, index) => ({ value: `BR-${sigla}`, text: `Unidade ${index}` })]
+    ];
+    // As duas ordens: nenhum acerto pode depender de a opção certa vir antes da parecida.
+    const ORDERS = [["ordem alfabética", (list) => list], ["ordem inversa", (list) => [...list].reverse()]];
+
+    const CASES = FORMATS.flatMap(([format, toOption]) =>
+      ORDERS.map(([order, sort]) => [format, order, sort(ESTADOS.map((estado, index) => ({ ...estado, ...toOption(estado, index) })))]));
+    const expected = Object.fromEntries(ESTADOS.map(({ sigla }) => [sigla, sigla]));
+
+    it.each(CASES)("select nativo: as 27 UFs com opções \"%s\" (%s)", async (_format, _order, options) => {
+      const select = document.querySelector("#uf");
+      select.innerHTML = "<option value=''>Selecione</option>";
+      options.forEach(({ value, text }) => select.add(new window.Option(text, value)));
+
+      const chosen = {};
+      for (const { sigla, nome } of ESTADOS) {
+        select.value = "";
+        await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#uf", value: `${sigla} - ${nome}`, optionPick: 0 });
+        chosen[sigla] = options.find(({ value }) => value === select.value)?.sigla;
+      }
+      expect(chosen).toEqual(expected);
+    });
+
+    it.each(CASES.filter(([format]) => !format.includes("BR-SP")))("select customizado: as 27 UFs com opções \"%s\" (%s)", async (_format, _order, options) => {
+      document.body.insertAdjacentHTML("beforeend", `
+        <multi-select id="ufs"><input role="combobox"><div><ul class="ui-autocomplete">
+          ${options.map(({ sigla, text }) => `<li list-select data-uf="${sigla}">${text}</li>`).join("")}
+        </ul></div></multi-select>
+      `);
+      let clicked;
+      document.querySelector("#ufs ul").addEventListener("click", (event) => { clicked = event.target.dataset.uf; });
+
+      const chosen = {};
+      for (const { sigla, nome } of ESTADOS) {
+        clicked = undefined;
+        await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#ufs", value: `${sigla} - ${nome}`, optionPick: 0 });
+        chosen[sigla] = clicked;
+      }
+      expect(chosen).toEqual(expected);
+    });
+
+    it("usa optionPick quando a UF gerada não está na lista", async () => {
+      const select = document.querySelector("#uf");
+      select.innerHTML = "<option>PA</option><option>MA</option><option>RJ</option>";
+      await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#uf", value: "SP - São Paulo", optionPick: 0.9 });
+      expect(select.value).toBe("RJ");
+    });
+  });
+
+  it("desfazer volta para o value anterior mesmo quando outra opção tem esse número no texto", async () => {
+    const select = document.querySelector("#uf");
+    select.innerHTML = "<option value='1'>2</option><option value='2'>3</option><option value='3'>4</option>";
+    select.value = "2";
+    await sendContentMessage({ action: ACTIONS.FILL_ALL, fields: [{ selector: "#uf", value: "4" }] });
+    expect(select.value).toBe("3");
+    await sendContentMessage({ action: ACTIONS.UNDO_FILL });
+    expect(select.value).toBe("2");
+  });
+
+  // Bug: o select customizado clicava em opções desabilitadas; o nativo já as ignorava.
+  describe("opções desabilitadas do select customizado", () => {
+    const fillPlan = async (itemsHtml, value, optionPick) => {
+      document.querySelector("#plano")?.remove();
+      document.body.insertAdjacentHTML("beforeend",
+        `<multi-select id="plano"><input role="combobox"><div><ul class="ui-autocomplete">${itemsHtml}</ul></div></multi-select>`);
+      const clicked = [];
+      document.querySelector("#plano ul").addEventListener("click", (event) => clicked.push(event.target.textContent.trim()));
+      const { filled } = await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#plano", value, optionPick });
+      return { filled, clicked };
+    };
+
+    it.each([
+      ["aria-disabled", '<li list-select aria-disabled="true">Ouro</li>'],
+      ["grupo com aria-disabled", '<div role="group" aria-disabled="true"><li list-select>Ouro</li></div>'],
+      ["botão disabled", '<button role="option" disabled>Ouro</button>'],
+      ["disabled", '<li list-select class="disabled">Ouro</li>'],
+      ["ui-state-disabled", '<li class="ui-menu-item ui-state-disabled">Ouro</li>'],
+      ["select2-results__option--disabled", '<li class="select2-results__option select2-results__option--disabled">Ouro</li>'],
+      ["Mui-disabled", '<li role="option" class="Mui-disabled">Ouro</li>']
+    ])("%s: não é escolhida pela correspondência nem pelo optionPick", async (_kind, disabledItem) => {
+      const items = `${disabledItem}<li list-select>Prata</li><li list-select>Bronze</li>`;
+
+      expect(await fillPlan(items, "Ouro", 0)).toEqual({ filled: true, clicked: ["Prata"] });
+      // O índice conta só as opções habilitadas: floor(0,5 × 2) = 1.
+      expect(await fillPlan(items, "Inexistente", 0.5)).toEqual({ filled: true, clicked: ["Bronze"] });
+    });
+
+    it("escolhe a habilitada quando há outra igual desabilitada", async () => {
+      const items = '<li list-select aria-disabled="true">Ouro</li><li list-select>Prata</li><li list-select>Plano Ouro</li>';
+      expect(await fillPlan(items, "Ouro", 0)).toEqual({ filled: true, clicked: ["Plano Ouro"] });
+    });
+
+    it("aria-disabled=\"false\" e classes que só citam disabled continuam valendo", async () => {
+      const items = '<li list-select>Prata</li><li list-select aria-disabled="false" class="disabled:opacity-50 not-disabled">Ouro</li>';
+      expect(await fillPlan(items, "Ouro", 0)).toEqual({ filled: true, clicked: ["Ouro"] });
+    });
+
+    it("não clica em nada e retorna falha quando todas estão desabilitadas", async () => {
+      const items = '<li list-select aria-disabled="true">Ouro</li><li list-select class="is-disabled">Prata</li>';
+      expect(await fillPlan(items, "Ouro", 0)).toEqual({ filled: false, clicked: [] });
+    });
   });
 
   it("retorna falha para campo desabilitado e aceita mensagem desconhecida", async () => {

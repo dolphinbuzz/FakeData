@@ -62,6 +62,17 @@ function labelsFor(element) {
   return [...nodes].map((node) => node.textContent).filter(Boolean).join(" ");
 }
 
+const cleanText = (value) => String(value || "").replace(/\s+/g, " ").trim();
+
+// Nome do campo para a pessoa: rótulo visível ou aria-labelledby (labelsFor), aria-label,
+// placeholder e name. Placeholder só de máscara ("000.000.000-00") não descreve o campo e
+// fica depois do name. Sem nenhum texto, devolve "".
+function fieldLabel(element, labelText = cleanText(labelsFor(element))) {
+  const placeholder = cleanText(element.getAttribute("placeholder"));
+  return labelText || cleanText(element.getAttribute("aria-label")) ||
+    (/\p{L}/u.test(placeholder) ? placeholder : "") || element.getAttribute("name") || placeholder;
+}
+
 function fieldText(element) {
   return normalizeInferenceText([
     element.getAttribute("name"),
@@ -87,8 +98,19 @@ function inferenceRule(type, keywords = [], inputTypes = []) {
   };
 }
 
+// "E-mail secundário" e variações. O texto normalizado troca o hífen por espaço, então cada
+// combinação existe com "email" e com "e mail".
+const SECONDARY_EMAIL_KEYWORDS = ["email", "e mail"].flatMap((mail) => [
+  `segundo ${mail}`,
+  `second ${mail}`,
+  ...["secundario", "alternativo", "adicional", "de recuperacao", "recuperacao"].map((word) => `${mail} ${word}`),
+  // Em inglês a palavra vem antes no rótulo e às vezes depois no name (email_backup).
+  ...["secondary", "alternate", "alternative", "additional", "backup", "recovery"]
+    .flatMap((word) => [`${word} ${mail}`, `${mail} ${word}`])
+]);
+
 const INFERENCE_RULES = [
-  inferenceRule("secondaryEmail", ["segundo e mail", "segundo email", "e mail alternativo", "email alternativo", "email secundario", "secondary email"]),
+  inferenceRule("secondaryEmail", SECONDARY_EMAIL_KEYWORDS),
   inferenceRule("email", ["e mail", "email", "correo"], ["email"]),
   inferenceRule("invalidCpf", ["cpf invalido", "invalid cpf"]),
   inferenceRule("invalidCnpj", ["cnpj invalido", "invalid cnpj"]),
@@ -427,7 +449,7 @@ function captureNextClick(sendResponse) {
       captured: true,
       field: {
         ...describe(element, 0),
-        label: labelsFor(element).replace(/\s+/g, " ").trim() || element.getAttribute("name") || element.getAttribute("placeholder") || element.tagName.toLowerCase(),
+        label: fieldLabel(element) || element.tagName.toLowerCase(),
         inferredType: inferType(element),
         tagName: element.tagName.toLowerCase(),
         inputType: element.type || ""
@@ -446,9 +468,12 @@ function isRequiredField(element, labelText) {
 
 function describe(element, index, options = {}) {
   const locator = selectorFor(element, options);
-  const labelText = labelsFor(element).replace(/\s+/g, " ").trim();
-  const label = labelText ||
-    element.getAttribute("name") || element.getAttribute("placeholder") || `${element.tagName.toLowerCase()} ${index + 1}`;
+  const labelText = cleanText(labelsFor(element));
+  const label = fieldLabel(element, labelText) || `${element.tagName.toLowerCase()} ${index + 1}`;
+  // O locatorName é chave do JSON usado em automações: só o genérico "input N" cede lugar ao
+  // aria-label, e o número continua para campos com o mesmo aria-label não colidirem.
+  const locatorContext = labelText || element.getAttribute("name") || element.getAttribute("placeholder") ||
+    `${cleanText(element.getAttribute("aria-label")) || element.tagName.toLowerCase()} ${index + 1}`;
   return {
     key: `${locator.selector || locator.rule}::${index}`,
     selector: locator.selector,
@@ -462,7 +487,7 @@ function describe(element, index, options = {}) {
     selectorRule: locator.rule,
     selectorStatus: locator.status,
     selectorSuggestion: locator.suggestion || "",
-    locatorName: locatorName(element, label)
+    locatorName: locatorName(element, locatorContext)
   };
 }
 
@@ -644,9 +669,101 @@ function installNavigationObserver() {
   };
 }
 
+// Palavras de um texto, separadas por um espaço. "Solteiro(a)" vira "solteiro" e o "+"
+// fica, para "A+" e "A-" continuarem diferentes.
+function optionWords(value) {
+  return normalize(value)
+    .replace(/\((?:a|o|as|os)\)/g, " ")
+    .replace(/[^a-z0-9+]+/g, " ")
+    .trim();
+}
+
+const hasWords = (text, words) => words !== "" && ` ${text} `.includes(` ${words} `);
+
+// "SP - São Paulo", "Campinas - SP" ou "Campinas (SP)": nome e sigla em separado.
+function splitCodeAndName(value) {
+  const text = String(value).trim();
+  const leading = text.match(/^([A-Z]{2})\s*[-–—/]\s*(.+)$/);
+  const trailing = text.match(/^(.+?)\s*(?:[-–—/]\s*([A-Z]{2})|\(([A-Z]{2})\))$/);
+  if (!leading && !trailing) return null;
+  const [code, name] = leading ? [leading[1], leading[2]] : [trailing[2] || trailing[3], trailing[1]];
+  return { code: optionWords(code), name: optionWords(name) };
+}
+
+// A opção é só a sigla, só o nome ou os dois juntos; números (código IBGE) não contam.
+function isCodeOrName(words, { code, name }) {
+  const list = words.split(" ");
+  const rest = list.filter((word) => word !== code && !/^\d+$/.test(word)).join(" ");
+  return rest === name || (rest === "" && list.includes(code));
+}
+
+// Um texto começa em início de palavra do outro ("fem" em "feminino"). Com menos de 3
+// letras não vale: "pa" está em "paulo".
+function sharesExcerpt(first, second) {
+  const [short, long] = first.length <= second.length ? [first, second] : [second, first];
+  return short.length >= 3 && ` ${long}`.includes(` ${short}`);
+}
+
+// Índice da opção ({ value, text }) que corresponde ao valor, ou -1. Vale para o select
+// nativo e o customizado. Cada nível só é tentado se nenhuma opção atendeu ao anterior;
+// nos níveis de palavras e de trecho, vence o texto de tamanho mais próximo do valor
+// ("Mato Grosso" antes de "Mato Grosso do Sul"). O value vem antes do texto porque o
+// Desfazer devolve o value anterior.
+function findMatchingOption(options, value) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return -1;
+  const wanted = optionWords(raw);
+  const items = options.map((option) => ({
+    value: String(option.value || "").trim(),
+    text: String(option.text || "").trim(),
+    valueWords: optionWords(option.value),
+    textWords: optionWords(option.text)
+  }));
+  const first = (matches) => items.findIndex(matches);
+  const closest = (target, matches) => items.reduce((best, item, index) => {
+    if (!item.textWords || !matches(item)) return best;
+    const distance = (candidate) => Math.abs(candidate.textWords.length - target.length);
+    return best === -1 || distance(item) < distance(items[best]) ? index : best;
+  }, -1);
+
+  const levels = [
+    () => first((item) => item.value === raw),
+    () => first((item) => item.text === raw),
+    // Valor só com símbolos ("*") não tem palavras: vale apenas o texto idêntico.
+    () => first((item) => wanted !== "" && item.valueWords === wanted),
+    () => first((item) => wanted !== "" && item.textWords === wanted)
+  ];
+  const parts = splitCodeAndName(raw);
+  if (parts) {
+    const { code, name } = parts;
+    // Sem nível por trecho: "Pará" não pode ser escolhido no lugar de "Paraíba".
+    levels.push(
+      () => first((item) => isCodeOrName(item.textWords, parts)),
+      () => first((item) => isCodeOrName(item.valueWords, parts)),
+      () => first((item) => hasWords(item.textWords, name) && hasWords(item.textWords, code)),
+      () => first((item) => hasWords(item.textWords, code) || hasWords(item.valueWords, code)),
+      () => closest(name, (item) => hasWords(item.textWords, name))
+    );
+  } else {
+    // Opções de uma letra ("M", "F") correspondem à inicial de uma palavra.
+    const initial = /^[a-z]{4}/.test(wanted) ? wanted[0] : null;
+    levels.push(
+      () => closest(wanted, (item) => hasWords(item.textWords, wanted) ||
+        (item.textWords.length >= 3 && hasWords(wanted, item.textWords))),
+      () => first((item) => item.textWords === initial),
+      () => closest(wanted, (item) => sharesExcerpt(item.textWords, wanted))
+    );
+  }
+  for (const level of levels) {
+    const index = level();
+    if (index !== -1) return index;
+  }
+  return -1;
+}
 
 export {
   captureNextClick,
+  findMatchingOption,
   installNavigationObserver,
   inferType,
   isCustomSelect,
