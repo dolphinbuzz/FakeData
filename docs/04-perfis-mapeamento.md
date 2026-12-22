@@ -138,6 +138,7 @@ Ex: `https://exemplo.com/page::1700000000000::abc123`
 - Executa na inicialização (`migrateLegacyProfiles`)
 - Gera `legacyId` para cada mapeamento antigo: `${url}::legacy`
 - Preserva todos os dados, não perde mapeamentos
+- Tira usuário e senha embutidos em `pageUrl` e `id` (detalhes em [07](07-armazenamento-persistencia.md#usuário-e-senha-na-url))
 
 ## Auditoria
 `getMappingAudit()` gera relatório:

@@ -44,3 +44,17 @@ describe("url-utils", () => {
     });
   });
 });
+
+describe("normalizePageUrl sem credenciais", () => {
+  it("tira usuário e senha da URL, além de query e hash", async () => {
+    const { normalizePageUrl } = await import("../src/scripts/domain/url-utils.js");
+    expect(normalizePageUrl("https://maria:s3nh4@homolog.loja.test:8443/cadastro?token=1#topo")).toBe("https://homolog.loja.test:8443/cadastro");
+    expect(normalizePageUrl("https://somente-usuario@loja.test/a")).toBe("https://loja.test/a");
+  });
+
+  it("URL sem credenciais continua igual (perfis salvos seguem casando)", async () => {
+    const { normalizePageUrl } = await import("../src/scripts/domain/url-utils.js");
+    expect(normalizePageUrl("https://loja.test/cadastro?x=1")).toBe("https://loja.test/cadastro");
+    expect(normalizePageUrl("não é url")).toBe("não é url");
+  });
+});

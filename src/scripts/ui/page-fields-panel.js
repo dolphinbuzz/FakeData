@@ -774,12 +774,14 @@ export function initPageFieldsPanel({
           : "Não foi possível desfazer o preenchimento.";
         return;
       }
-      state.pageFields.forEach((field) => {
+      const failed = Array.isArray(response.failed) ? response.failed : [];
+      // Campo que não voltou continua preenchido na página: mantém o valor e a etiqueta.
+      const kept = new Set(failed.map((item) => item.selector));
+      state.pageFields.filter((field) => !kept.has(field.selector)).forEach((field) => {
         if (!field.fixed) field.value = "";
         updatePageFieldValueInput(field);
         setFieldFilled(field, false);
       });
-      const failed = Array.isArray(response.failed) ? response.failed : [];
       const resumo = `${response.restored} de ${response.total} campo(s) restaurado(s).`;
       pageFieldsStatus.textContent = failed.length ? `${resumo} ${failed.length} não foi(ram) restaurado(s).` : resumo;
     });

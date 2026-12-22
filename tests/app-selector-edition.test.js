@@ -1395,4 +1395,45 @@ describe("popup app - Editar seletores: Exportar todos os seletores", () => {
     expect(copied).toContain('public final By eMail = By.cssSelector("#email");');
     expect(document.querySelector(".selector-editor-feedback").textContent).toBe("Page Object Selenium (Java) copiado.");
   });
+
+  // Bug: o aviso "copiado" era escrito sem esperar a cópia, mesmo quando ela falhava.
+  describe("Copiar como quando a cópia falha", () => {
+    const feedback = () => document.querySelector(".selector-editor-feedback");
+    const openCard = async () => {
+      await setupExport();
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
+    };
+
+    it.each(["json", "playwright", "cypress", "selenium"])("%s: avisa na região viva que não foi possível copiar", async (format) => {
+      await openCard();
+      navigator.clipboard.writeText.mockRejectedValueOnce(new Error("Document is not focused."));
+
+      click(`[qa-selector="selector-editor-menuitem-copy-${format}"]`);
+      await nextTick();
+
+      expect(feedback().textContent).toBe("Não foi possível copiar. Tente novamente.");
+      expect(feedback().getAttribute("aria-live")).toBe("polite");
+      expect(document.querySelector(".selector-editor-copy-as").classList.contains("copied")).toBe(false);
+    });
+
+    it("só anuncia o resultado depois que a cópia termina e troca o aviso na tentativa seguinte", async () => {
+      await openCard();
+      let finish;
+      navigator.clipboard.writeText.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+      click(".selector-editor-copy-json");
+      await nextTick();
+      expect(feedback().textContent).toBe("");
+      finish();
+      await nextTick();
+      expect(feedback().textContent).toBe("JSON de seletores copiado.");
+
+      navigator.clipboard.writeText.mockRejectedValueOnce(new Error("negado"));
+      click(".selector-editor-copy-json");
+      // O aviso anterior sai na hora: não confirma esta cópia, e um texto igual volta a ser anunciado.
+      expect(feedback().textContent).toBe("");
+      await nextTick();
+      expect(feedback().textContent).toBe("Não foi possível copiar. Tente novamente.");
+    });
+  });
 });
