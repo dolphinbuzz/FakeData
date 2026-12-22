@@ -38,7 +38,8 @@ function decode(value) {
 }
 
 // Caminho da página: o do mapeamento automático (com :id e rota de hash) ou o da URL salva.
-function pagePath(profile) {
+// Também usado pela exportação como Page Object (domain/page-object-export.js).
+export function pagePath(profile) {
   if (profile.autoMap && profile.autoMap.path) return profile.autoMap.path;
   try {
     return decode(new URL(profile.pageUrl).pathname);
@@ -48,7 +49,7 @@ function pagePath(profile) {
 }
 
 // Host do site (com a porta trocada por hífen), para o nome do ZIP.
-function siteSlug(baseUrl) {
+export function siteSlug(baseUrl) {
   let host = "";
   try {
     host = new URL(baseUrl).host;
