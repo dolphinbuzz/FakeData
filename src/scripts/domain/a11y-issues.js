@@ -66,8 +66,11 @@ function toIssue(result) {
   };
 }
 
+// Gravidade primeiro; na mesma gravidade, critério WCAG antes de boa prática e depois quem
+// afeta mais elementos.
 function bySeverity(a, b) {
   return SEVERITY_IDS.indexOf(a.severity) - SEVERITY_IDS.indexOf(b.severity) ||
+    Number(a.kind === "best-practice") - Number(b.kind === "best-practice") ||
     b.nodes.length - a.nodes.length;
 }
 

@@ -95,6 +95,9 @@
         <button id="generator-tab" qa-selector="app-tab-generator" class="app-tab" type="button" role="tab" aria-selected="false" aria-controls="generator-panel" tabindex="-1">
           Gerar dados
         </button>
+        <button id="accessibility-tab" qa-selector="app-tab-accessibility" class="app-tab" type="button" role="tab" aria-selected="false" aria-controls="accessibility-panel" tabindex="-1">
+          Acessibilidade
+        </button>
       </nav>
 
       <div id="mapping-panel" qa-selector="app-panel-mapping" class="tab-panel active" role="tabpanel" aria-labelledby="mapping-tab">
@@ -434,6 +437,134 @@
         </div>
         <p id="result-search-empty" qa-selector="result-text-search-empty" class="result-search-empty" role="status" hidden></p>
         <div id="result-fields" qa-selector="result-list-fields" class="result-fields"></div>
+      </section>
+      </div>
+
+      <div id="accessibility-panel" qa-selector="app-panel-accessibility" class="tab-panel a11y-panel" role="tabpanel" aria-labelledby="accessibility-tab" hidden>
+      <section class="a11y-section" aria-labelledby="a11y-title">
+        <h2 id="a11y-title" class="visually-hidden">Acessibilidade</h2>
+        <!-- Popup: o popup fecha quando a pessoa clica na página, então a análise abre no painel. -->
+        <div id="a11y-popup-card" qa-selector="accessibility-panel-popup" class="a11y-empty" hidden>
+          <svg class="a11y-big-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M15 4v16M18 9v6"></path></svg>
+          <h3 class="a11y-heading">A análise abre no painel lateral</h3>
+          <p>Para localizar um problema você clica na página, e o popup fecha nesse clique. No painel lateral o relatório continua aberto enquanto você testa.</p>
+          <button id="a11y-open-sidepanel" qa-selector="accessibility-button-open-sidepanel" class="a11y-cta" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M15 4v16M18 9v6"></path></svg>Analisar no painel lateral</button>
+          <button id="a11y-open-tab" qa-selector="accessibility-button-open-tab" class="a11y-ghost" type="button">Abrir em uma aba</button>
+        </div>
+
+        <div id="a11y-main" class="a11y-main">
+          <div class="mapping-context a11y-context">
+            <label class="mapping-context-label" for="a11y-page-select">Página</label>
+            <select id="a11y-page-select" qa-selector="accessibility-select-page">
+              <option value="">Detectando páginas abertas...</option>
+            </select>
+            <label class="mapping-context-label" for="a11y-level-select">Regras</label>
+            <select id="a11y-level-select" qa-selector="accessibility-select-level"></select>
+          </div>
+          <div class="a11y-saved-row">
+            <button id="a11y-saved-button" qa-selector="accessibility-button-saved-reports" class="a11y-link" type="button" aria-controls="a11y-saved">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"></path><path d="M14 3v5h5M9 13h7M9 17h5"></path></svg>
+              <span>Relatórios salvos</span><span id="a11y-saved-count" class="a11y-count-pill">0</span>
+            </button>
+          </div>
+          <!-- Região viva sempre presente: anúncios de etapas, cópias, exportações e erros curtos. -->
+          <p id="a11y-live" qa-selector="accessibility-text-live" class="visually-hidden" role="status" aria-live="polite"></p>
+
+          <div id="a11y-empty" qa-selector="accessibility-panel-empty-state" class="a11y-empty">
+            <svg class="a11y-big-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"></path><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"></path></svg>
+            <h3 class="a11y-heading">Confira o que o leitor de tela vai dizer</h3>
+            <p>A análise lê a página aberta: nome de botões e campos, títulos, imagens, contraste e a ordem do Tab.</p>
+            <button id="a11y-analyze" qa-selector="accessibility-button-analyze" class="a11y-cta" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.5" r="1.8"></circle><path d="M5 8.5l7 1.5 7-1.5M12 10v4.5M12 14.5l-3.5 6M12 14.5l3.5 6"></path></svg>Analisar página</button>
+            <button id="a11y-analyze-rules" qa-selector="accessibility-button-analyze-rules" class="a11y-ghost" type="button">Só as regras WCAG, sem o leitor</button>
+            <div class="a11y-facts">
+              <span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2"></path></svg>Nada sai do navegador</span>
+              <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M12 8v4l3 2"></path></svg>Leva poucos segundos</span>
+            </div>
+          </div>
+
+          <!-- Aviso antes da primeira análise com o leitor: a faixa amarela do Chrome. -->
+          <div id="a11y-notice" qa-selector="accessibility-panel-notice" class="a11y-card a11y-notice" role="region" aria-labelledby="a11y-notice-title" hidden>
+            <h3 id="a11y-notice-title" class="a11y-heading" tabindex="-1">Antes de analisar</h3>
+            <p>Para saber o que o leitor de tela vai dizer, o FakeData usa o depurador do Chrome nesta aba, só durante a leitura.</p>
+            <ul class="a11y-notice-list">
+              <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="5" rx="1.5"></rect><path d="M3 14h18M3 18h12"></path></svg><span>Enquanto lê, o Chrome mostra uma faixa no topo da página: <span class="a11y-bar-strip">“FakeData” começou a depurar este navegador<span class="a11y-bar-cancel">Cancelar</span></span></span></li>
+              <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M12 8v4l3 2"></path></svg><span>Leva poucos segundos. Ao terminar, o FakeData desconecta sozinho e a faixa some.</span></li>
+              <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg><span>Para encerrar antes, clique em <b>Parar análise</b> aqui ou em <b>Cancelar</b> na faixa.</span></li>
+              <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2"></path></svg><span>Nada sai do seu navegador. O relatório só fica guardado se você salvar.</span></li>
+            </ul>
+            <div class="a11y-actions">
+              <button id="a11y-notice-confirm" qa-selector="accessibility-button-confirm-analyze" class="a11y-cta" type="button">Entendi, analisar</button>
+              <button id="a11y-notice-rules" qa-selector="accessibility-button-notice-rules" class="a11y-ghost" type="button">Só as regras WCAG, sem o leitor</button>
+            </div>
+          </div>
+
+          <div id="a11y-progress" qa-selector="accessibility-panel-progress" class="a11y-card" hidden>
+            <h3 id="a11y-progress-title" class="a11y-heading" tabindex="-1">Analisando a página</h3>
+            <div id="a11y-meter" class="a11y-meter" role="progressbar" aria-labelledby="a11y-progress-title" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0"><i id="a11y-meter-bar"></i></div>
+            <ol id="a11y-steps" qa-selector="accessibility-list-steps" class="a11y-steps" aria-label="Etapas"></ol>
+            <button id="a11y-stop" qa-selector="accessibility-button-stop" class="toolbar-button a11y-tool" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg><span>Parar análise</span></button>
+            <p id="a11y-progress-hint" class="a11y-hint">A faixa <b>“FakeData” começou a depurar este navegador</b> fica no topo da página enquanto a árvore é lida. É o Chrome avisando; some quando o FakeData desconecta.</p>
+          </div>
+
+          <div id="a11y-error" qa-selector="accessibility-panel-error" class="a11y-empty" role="alert" hidden>
+            <svg class="a11y-big-icon is-error" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 8l8 8M16 8l-8 8"></path></svg>
+            <h3 id="a11y-error-title" qa-selector="accessibility-text-error-title" class="a11y-heading" tabindex="-1"></h3>
+            <p id="a11y-error-message" qa-selector="accessibility-text-error-message"></p>
+            <p id="a11y-error-detail" class="a11y-error-detail" hidden></p>
+            <button id="a11y-error-retry" qa-selector="accessibility-button-retry" class="a11y-cta" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"></path></svg>Analisar de novo</button>
+            <button id="a11y-error-rules" qa-selector="accessibility-button-rules-only" class="a11y-ghost" type="button">Só as regras WCAG, sem o leitor</button>
+          </div>
+
+          <div id="a11y-results" qa-selector="accessibility-panel-results" hidden>
+            <div id="a11y-saved-banner" qa-selector="accessibility-bar-saved" class="a11y-banner" hidden>
+              <span id="a11y-saved-banner-text"></span>
+              <button id="a11y-close-saved" qa-selector="accessibility-button-close-saved" class="toolbar-button a11y-tool" type="button">Fechar relatório</button>
+            </div>
+            <div id="a11y-stale" qa-selector="accessibility-bar-stale" class="a11y-banner a11y-stale" hidden>
+              <span id="a11y-stale-text"></span>
+              <button id="a11y-stale-reanalyze" qa-selector="accessibility-button-stale-reanalyze" class="toolbar-button a11y-tool" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"></path></svg><span>Analisar de novo</span></button>
+            </div>
+            <div class="a11y-subtabs" qa-selector="accessibility-tabs-list" role="tablist" aria-label="Resultado da análise">
+              <button id="a11y-tab-issues" qa-selector="accessibility-tab-issues" class="a11y-subtab active" type="button" role="tab" aria-selected="true" aria-controls="a11y-issues-panel">Problemas<span id="a11y-issues-count" class="a11y-count-pill">0</span></button>
+              <button id="a11y-tab-reader" qa-selector="accessibility-tab-reader" class="a11y-subtab" type="button" role="tab" aria-selected="false" aria-controls="a11y-reader-panel" tabindex="-1">O que o leitor diz</button>
+            </div>
+            <div class="a11y-toolbar">
+              <span id="a11y-count" qa-selector="accessibility-text-count" class="a11y-count" tabindex="-1"></span>
+              <div class="a11y-tools">
+                <button id="a11y-reanalyze" qa-selector="accessibility-button-reanalyze" class="toolbar-button a11y-tool" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"></path></svg><span>Analisar<span class="a11y-wide-only"> de novo</span></span></button>
+                <button id="a11y-save" qa-selector="accessibility-button-save" class="toolbar-button a11y-tool" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"></path><path d="M8 4v5h7V4M8 20v-6h8v6"></path></svg><span>Salvar</span></button>
+                <div class="menu-anchor">
+                  <button id="a11y-options-button" qa-selector="accessibility-button-options" class="icon-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="a11y-options-menu" aria-label="Exportar e copiar relatório" title="Exportar e copiar relatório">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg>
+                  </button>
+                  <div id="a11y-options-menu" qa-selector="accessibility-menu-options" class="action-menu" role="menu" aria-label="Exportar e copiar relatório" hidden>
+                    <button id="a11y-export-markdown" qa-selector="accessibility-menuitem-export-markdown" class="action-menu-item" type="button" role="menuitem" data-a11y-export="markdown"><span>Exportar Markdown</span><kbd>para o bug</kbd></button>
+                    <button id="a11y-export-csv" qa-selector="accessibility-menuitem-export-csv" class="action-menu-item" type="button" role="menuitem" data-a11y-export="csv"><span>Exportar CSV</span><kbd>planilha</kbd></button>
+                    <button id="a11y-export-json" qa-selector="accessibility-menuitem-export-json" class="action-menu-item" type="button" role="menuitem" data-a11y-export="json"><span>Exportar JSON</span><kbd>automação</kbd></button>
+                    <button id="a11y-export-html" qa-selector="accessibility-menuitem-export-html" class="action-menu-item" type="button" role="menuitem" data-a11y-export="html"><span>Exportar HTML</span><kbd>para abrir no navegador</kbd></button>
+                    <button id="a11y-copy-summary" qa-selector="accessibility-menuitem-copy-summary" class="action-menu-item a11y-menu-sep" type="button" role="menuitem"><span>Copiar resumo em Markdown</span></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p id="a11y-status" qa-selector="accessibility-text-status" class="page-fields-status"></p>
+
+            <div id="a11y-issues-panel" qa-selector="accessibility-panel-issues" role="tabpanel" aria-labelledby="a11y-tab-issues">
+              <div id="a11y-filters" qa-selector="accessibility-group-filters" class="a11y-filters" role="group" aria-label="Mostrar por gravidade e tipo"></div>
+              <div id="a11y-issues" qa-selector="accessibility-box-issues" class="a11y-issues"></div>
+            </div>
+            <div id="a11y-reader-panel" qa-selector="accessibility-panel-reader" role="tabpanel" aria-labelledby="a11y-tab-reader" hidden>
+              <div id="a11y-reader" qa-selector="accessibility-box-reader"></div>
+            </div>
+          </div>
+
+          <div id="a11y-saved" qa-selector="accessibility-panel-saved" class="a11y-saved" hidden>
+            <button id="a11y-saved-back" qa-selector="accessibility-button-saved-back" class="a11y-back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>Voltar</button>
+            <h3 id="a11y-saved-title" class="a11y-heading" tabindex="-1">Relatórios salvos</h3>
+            <p id="a11y-saved-note" qa-selector="accessibility-text-saved-note" class="page-fields-status"></p>
+            <ul id="a11y-saved-list" qa-selector="accessibility-list-saved" class="a11y-saved-list"></ul>
+          </div>
+        </div>
       </section>
       </div>
 
