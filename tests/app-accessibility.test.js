@@ -494,3 +494,23 @@ describe("aba Acessibilidade: nome do botão de relatórios salvos", () => {
     expect(button.textContent.replace(/\s+/g, " ").trim()).toBe("Relatórios salvos 0 de 20");
   });
 });
+
+describe("aba Acessibilidade: página da extensão fechada no meio da análise", () => {
+  it("desconecta o depurador no pagehide", async () => {
+    await setup({ storage: { "fakedata-a11y-notice-seen": true } });
+    chromeMock.debugger.sendCommand.mockImplementationOnce(() => {});
+    await openTab();
+    qa("accessibility-button-analyze").click();
+    await settle();
+    expect(chromeMock.__testUtils.isDebuggerAttached(10)).toBe(true);
+    window.dispatchEvent(new window.Event("pagehide"));
+    await settle();
+    expect(chromeMock.__testUtils.isDebuggerAttached(10)).toBe(false);
+  });
+
+  it("pagehide sem análise em andamento não mexe no depurador", async () => {
+    await setup();
+    window.dispatchEvent(new window.Event("pagehide"));
+    expect(chromeMock.debugger.detach).not.toHaveBeenCalled();
+  });
+});

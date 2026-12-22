@@ -329,6 +329,15 @@ export function initAccessibilityPanel({ root, confirmDialog, downloadFile }) {
     announce(`Mostrando ${findLevel(ctx.levelId).label}.`);
   });
 
+  // Painel, aba ou popup fechado no meio da leitura: desconecta o depurador na hora, para a
+  // faixa do Chrome não ficar presa na página.
+  window.addEventListener("pagehide", () => {
+    if (!running) return;
+    running.cancel();
+    running = null;
+    runCounter += 1;
+  });
+
   // Popup: só o cartão; a análise roda no painel lateral ou numa aba.
   $("a11y-open-sidepanel").addEventListener("click", () => {
     if (chrome.storage && chrome.storage.session) chrome.storage.session.set({ [OPEN_TAB_SESSION_KEY]: "accessibility" }, () => void chrome.runtime.lastError);
