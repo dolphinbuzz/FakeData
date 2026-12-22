@@ -89,28 +89,94 @@ function shortLabel(element) {
 // value de input, option e button vira "***" (inclusive input hidden, como tokens CSRF), e
 // textarea fica vazio. Texto comum da página (inclusive de contenteditable) continua.
 
-function scrubValues(root) {
-  [root, ...root.querySelectorAll("*")].forEach((node) => {
-    const tag = node.localName;
-    if (tag === "textarea") node.textContent = "";
-    if ((tag === "input" || tag === "option" || tag === "button") && node.hasAttribute("value")) {
-      node.setAttribute("value", MASKED_VALUE);
-    }
+// Campos (e elementos que agem como campo) ficam só com atributos desta lista: o resto pode
+// espelhar o que foi digitado (data-*, atributos de frameworks, estado interno).
+const FIELD_TAGS = new Set(["input", "select", "textarea", "option", "button", "datalist", "output", "progress", "meter"]);
+const FIELD_ROLES = new Set(["textbox", "searchbox", "combobox", "spinbutton", "slider", "listbox", "option", "checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio"]);
+const FIELD_ATTRIBUTES = new Set([
+  "id", "name", "type", "role", "class", "for", "form", "list", "lang", "dir", "hidden", "disabled", "required",
+  "readonly", "multiple", "size", "tabindex", "title", "alt", "placeholder", "autocomplete", "inputmode", "pattern",
+  "min", "max", "step", "minlength", "maxlength", "accept", "label", "data-cy", "data-test", "data-testid", "value"
+]);
+// Em qualquer elemento: atributos que carregam valor viram "***"; estados de escolha saem.
+const VALUE_ATTRIBUTE = /^(value|data-value|aria-valuetext|aria-valuenow|ng-reflect-.+)$/;
+const STATE_ATTRIBUTES = new Set(["selected", "checked"]);
+const URL_ATTRIBUTES = new Set(["href", "src", "action", "formaction", "poster", "cite", "data", "background", "xlink:href", "ping"]);
+
+function isFieldLike(node) {
+  const tag = node.localName;
+  return FIELD_TAGS.has(tag) || tag.includes("-") || FIELD_ROLES.has((node.getAttribute("role") || "").trim());
+}
+
+// Sem query nem fragmento (tokens de sessão em links, imagens e formulários). data: vira só o tipo.
+function stripUrl(raw) {
+  const text = String(raw || "").trim();
+  if (/^data:/i.test(text)) return "data:…";
+  return text.split(/[?#]/)[0];
+}
+
+function stripSrcset(raw) {
+  return String(raw || "").split(",").map((candidate) => {
+    const [url, ...descriptor] = candidate.trim().split(/\s+/);
+    return [stripUrl(url), ...descriptor].join(" ");
+  }).join(", ");
+}
+
+// Defesa extra: atributo igual ao valor atual de algum campo, ou começo dele (ng-reflect-* corta
+// em cerca de 30 caracteres), também vira "***".
+function mirrorsLiveValue(text, liveValues) {
+  if (!text) return false;
+  return liveValues.some((live) => text === live || (text.length >= 4 && live.startsWith(text)) || (live.length >= 4 && text.startsWith(live)));
+}
+
+function liveValuesOf(element) {
+  const fields = [element, ...element.querySelectorAll("input, select, textarea, [contenteditable='true'], *")]
+    .filter((node) => node instanceof Element && (FIELD_TAGS.has(node.localName) || node.localName.includes("-")));
+  return [...new Set(fields.map((node) => (typeof node.value === "string" ? node.value.trim() : "")).filter(Boolean))];
+}
+
+function scrubElement(node, liveValues) {
+  const fieldLike = isFieldLike(node);
+  [...node.attributes].forEach((attribute) => {
+    const name = attribute.name.toLowerCase();
+    if (STATE_ATTRIBUTES.has(name)) node.removeAttribute(attribute.name);
+    else if (name === "srcdoc") node.setAttribute(attribute.name, "");
+    else if (URL_ATTRIBUTES.has(name)) node.setAttribute(attribute.name, stripUrl(attribute.value));
+    else if (name === "srcset" || name === "imagesrcset") node.setAttribute(attribute.name, stripSrcset(attribute.value));
+    else if (VALUE_ATTRIBUTE.test(name)) node.setAttribute(attribute.name, MASKED_VALUE);
+    else if (fieldLike && !FIELD_ATTRIBUTES.has(name) && !name.startsWith("aria-")) node.removeAttribute(attribute.name);
+    else if (mirrorsLiveValue(attribute.value.trim(), liveValues)) node.setAttribute(attribute.name, MASKED_VALUE);
   });
+  if (node.localName === "textarea") node.textContent = "";
+  if (node.localName === "template" && node.content) scrubTree(node.content, liveValues);
+}
+
+function scrubTree(root, liveValues = []) {
+  const nodes = root instanceof Element ? [root, ...root.querySelectorAll("*")] : [...root.querySelectorAll("*")];
+  nodes.forEach((node) => scrubElement(node, liveValues));
+}
+
+function scrubValues(root, liveValues = []) {
+  scrubTree(root, liveValues);
 }
 
 function truncateHtml(html) {
   return html.length > MAX_HTML ? `${html.slice(0, MAX_HTML)}…` : html;
 }
 
-export function sanitizedSnippet(element) {
+// Trecho limpo e inteiro (sem o corte de tamanho).
+export function sanitizedHtml(element) {
   if (!element || typeof element.cloneNode !== "function") return "";
   // Elemento grande (html, body, região inteira): só a etiqueta de abertura, sem clonar a página.
   const large = element.getElementsByTagName("*").length > LARGE_ELEMENT;
   const clone = element.cloneNode(!large);
-  scrubValues(clone);
+  scrubValues(clone, large ? [] : liveValuesOf(element));
   const html = clone.outerHTML || "";
-  return truncateHtml(large ? html.replace(/<\/[^>]+>$/, "…") : html);
+  return large ? html.replace(/<\/[^>]+>$/, "…") : html;
+}
+
+export function sanitizedSnippet(element) {
+  return truncateHtml(sanitizedHtml(element));
 }
 
 // Trecho que chega só como texto (sem referência ao elemento): interpretado num <template>,
@@ -118,7 +184,7 @@ export function sanitizedSnippet(element) {
 export function sanitizeHtmlString(html) {
   const template = document.createElement("template");
   template.innerHTML = String(html || "");
-  [...template.content.children].forEach(scrubValues);
+  scrubTree(template.content);
   return truncateHtml(template.innerHTML);
 }
 
@@ -394,13 +460,13 @@ export function tabOrder(selectorEngine) {
 // ---------- axe-core ----------
 
 // Checagens que falharam, para a extensão montar o "como corrigir" em português com textos
-// fixos (data/axe-texts-pt-br.js). "none" que falhou entra junto com "all": as duas pedem que
-// todos os pontos sejam corrigidos, como no failureSummary do axe.
+// fixos (data/axe-texts-pt-br.js). Só id e variante: a mensagem montada pelo axe pode embutir
+// valores de atributos da página (ex.: aria-valuetext="..."), então não sai daqui.
+// "none" que falhou entra junto com "all": as duas pedem que todos os pontos sejam corrigidos.
 function failedChecks(list) {
   return (list || []).map((check) => ({
     id: String(check.id || ""),
-    key: check.data && typeof check.data === "object" && typeof check.data.messageKey === "string" ? check.data.messageKey : "",
-    message: String(check.message || "")
+    key: check.data && typeof check.data === "object" && typeof check.data.messageKey === "string" ? check.data.messageKey : ""
   }));
 }
 

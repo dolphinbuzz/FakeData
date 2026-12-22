@@ -5,14 +5,14 @@ import { mapAuditToIssues } from "../src/scripts/domain/a11y-issues.js";
 describe("resumo da falha em português, com textos estáticos", () => {
   it("monta os pontos a corrigir pelas checagens do axe", () => {
     const summary = failureSummaryPt({
-      any: [{ id: "has-visible-text", message: "Element does not have text that is visible to screen readers" }],
-      all: [{ id: "checagem-desconhecida", message: "Unknown check message" }]
+      any: [{ id: "has-visible-text" }],
+      all: [{ id: "checagem-desconhecida", message: "aria-valuetext=\"valor digitado\"" }]
     });
     expect(summary).toBe([
       "Corrija pelo menos um destes pontos:",
       "  O elemento não tem texto que seja visível aos leitores de tela",
       "Corrija todos estes pontos:",
-      "  Unknown check message"
+      "  A checagem checagem-desconhecida do axe-core falhou."
     ].join("\n"));
   });
 

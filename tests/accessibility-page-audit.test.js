@@ -187,6 +187,8 @@ describe("checagens do axe-core em cada elemento", () => {
     const node = raw.results.find((result) => result.ruleId === "button-name").nodes[0];
     expect(configure).not.toHaveBeenCalled();
     expect(node.checks.any.map((check) => check.id)).toContain("button-has-visible-text");
+    // A mensagem do axe pode embutir valores de atributos: não sai da página.
+    expect(node.checks.any.every((check) => !("message" in check))).toBe(true);
     expect(node.summary).toBe("");
   });
 });
@@ -272,5 +274,78 @@ describe("trechos de HTML sem valores de campos", () => {
     const serialized = JSON.stringify(raw.results);
     expect(raw.results.length).toBeGreaterThan(0);
     SECRETS.forEach((secret) => expect(serialized).not.toContain(secret));
+  });
+});
+
+describe("atributos que espelham o valor e URLs com parâmetros nos trechos", () => {
+  const MIRROR_PAGE = `<!doctype html><html lang="pt-BR"><head><title>Espelhos</title></head><body><main>
+    <h1>Espelhos</h1>
+    <div id="caixa">
+      <input id="ang" data-cy="campo-nome" class="form-control" placeholder="Nome" data-value="CANARIO-DV" ng-reflect-model="CANARIO-NGREFLECT-TRUNC" aria-valuetext="CANARIO-AVT" aria-valuenow="9876543" data-state="CANARIO-STATE">
+      <span id="eco" data-echo="CANARIO-AO-VIVO">eco</span>
+      <my-input id="custom" value="CANARIO-CUSTOM" data-foo="CANARIO-CUSTOM-ATTR"></my-input>
+      <div id="papel" role="textbox" data-x="CANARIO-ROLE">texto da página</div>
+      <div id="dv" data-value="CANARIO-DIV">bloco</div>
+      <select id="sel"><option value="a" selected>Plano A</option></select>
+      <input id="chk" type="checkbox" checked>
+      <template id="tpl"><input value="CANARIO-TPL"><template><input value="CANARIO-TPL2"></template></template>
+      <a id="link" href="/conta?token=CANARIO-HREF#CANARIO-FRAG">Conta</a>
+      <img id="img" alt="Foto" src="/f.png?t=CANARIO-SRC" srcset="/a.png?x=CANARIO-SS 1x, /b.png#CANARIO-SS2 2x">
+      <form id="form" action="/enviar?sessao=CANARIO-ACT"><button id="btn" formaction="/outro?k=CANARIO-FA">Ir</button></form>
+      <iframe id="frame" title="Prévia" srcdoc="<p>CANARIO-SRCDOC</p>"></iframe>
+    </div>
+  </main></body></html>`;
+
+  async function snippetOfBox() {
+    setupPage(MIRROR_PAGE, { withAxe: false });
+    // Valor digitado ao vivo: o React/Angular espelha parte dele em atributos.
+    document.getElementById("ang").value = "CANARIO-NGREFLECT-TRUNCADO-COMPLETO";
+    document.getElementById("eco").setAttribute("data-echo", "CANARIO-NGREFLECT-TRUNCADO-COMPLETO");
+    const { audit } = await loadModules();
+    // Sem o corte de 400 caracteres, para conferir o trecho inteiro.
+    return audit.sanitizedHtml(document.getElementById("caixa"));
+  }
+
+  it("nenhum canário sobra no trecho", async () => {
+    const html = await snippetOfBox();
+    expect(html.match(/CANARIO[\w-]*/g)).toBe(null);
+  });
+
+  it("campos ficam só com atributos da lista de permissão; seletores estáveis continuam", async () => {
+    const html = await snippetOfBox();
+    expect(html).toContain('data-cy="campo-nome"');
+    expect(html).toContain('placeholder="Nome"');
+    expect(html).not.toContain("data-state");
+    expect(html).not.toContain("data-foo");
+    expect(html).not.toContain("data-x");
+    expect(html).toContain('data-value="***"');
+    expect(html).toContain('aria-valuenow="***"');
+  });
+
+  it("estados marcado e selecionado saem do trecho", async () => {
+    const html = await snippetOfBox();
+    expect(html).not.toMatch(/\sselected(=|\s|>)/);
+    expect(html).not.toMatch(/\schecked(=|\s|>)/);
+  });
+
+  it("links e imagens ficam sem query nem fragmento e srcdoc fica vazio", async () => {
+    const html = await snippetOfBox();
+    expect(html).toContain('href="/conta"');
+    expect(html).toContain('src="/f.png"');
+    expect(html).toContain('srcset="/a.png 1x, /b.png 2x"');
+    expect(html).toContain('action="/enviar"');
+    expect(html).toContain('formaction="/outro"');
+    expect(html).toContain('srcdoc=""');
+  });
+
+  it("a análise real não leva canários em trechos, seletores nem rótulos", async () => {
+    const win = setupPage(MIRROR_PAGE);
+    document.getElementById("ang").value = "CANARIO-NGREFLECT-TRUNCADO-COMPLETO";
+    document.getElementById("eco").setAttribute("data-echo", "CANARIO-NGREFLECT-TRUNCADO-COMPLETO");
+    const { audit, selectorEngine } = await loadModules();
+    const raw = await audit.runPageAudit({ axe: win.axe, selectorEngine, readerPaths: [audit.elementPath(document.getElementById("ang"))] });
+    const serialized = JSON.stringify(raw);
+    const leaks = [...serialized.matchAll(/.{120}CANARIO[\w-]*/g)].map((match) => match[0]);
+    expect(leaks).toEqual([]);
   });
 });
