@@ -383,6 +383,45 @@ describe("content script", () => {
     expect(randomSpy).not.toHaveBeenCalled();
   });
 
+  // Bug: option.disabled continua false quando quem está desabilitado é o <optgroup>.
+  describe("select com <optgroup disabled>", () => {
+    const fillPlan = (value, optionPick) =>
+      sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#uf", value, optionPick });
+
+    beforeEach(() => {
+      document.querySelector("#uf").innerHTML = `<option value="">Selecione</option>
+        <optgroup label="Esgotados" disabled><option value="ouro">Ouro</option><option value="prata">Prata</option></optgroup>
+        <optgroup label="Disponíveis"><option value="bronze">Bronze</option><option value="cobre" disabled>Cobre</option></optgroup>
+        <option value="ferro">Ferro</option>`;
+    });
+
+    it("não escolhe a opção do grupo desabilitado nem quando ela corresponde ao valor", async () => {
+      expect(await fillPlan("Ouro", 0)).toEqual({ filled: true });
+      expect(document.querySelector("#uf").value).toBe("bronze");
+    });
+
+    it.each([[0, "bronze"], [0.49, "bronze"], [0.5, "ferro"], [0.99, "ferro"]])("sorteio %s escolhe só entre as habilitadas", async (pick, expected) => {
+      await fillPlan("Valor inexistente", pick);
+      expect(document.querySelector("#uf").value).toBe(expected);
+    });
+
+    it("não preenche quando todas as opções estão em grupo desabilitado", async () => {
+      document.querySelector("#uf").innerHTML = `<option value="">Selecione</option>
+        <optgroup label="Esgotados" disabled><option value="ouro">Ouro</option></optgroup>`;
+      expect(await fillPlan("Ouro", 0)).toEqual({ filled: false });
+      expect(document.querySelector("#uf").value).toBe("");
+    });
+
+    it.each(["prata", "cobre"])("desfazer devolve a opção desabilitada que já vinha escolhida (%s)", async (initial) => {
+      const select = document.querySelector("#uf");
+      select.value = initial;
+      await sendContentMessage({ action: ACTIONS.FILL_ALL, fields: [{ selector: "#uf", value: "Ferro", optionPick: 0 }] });
+      expect(select.value).toBe("ferro");
+      await sendContentMessage({ action: ACTIONS.UNDO_FILL });
+      expect(select.value).toBe(initial);
+    });
+  });
+
   it("select customizado sem opção correspondente usa a escolha enviada pelo popup", async () => {
     const randomSpy = vi.spyOn(Math, "random");
     document.body.insertAdjacentHTML("beforeend", `

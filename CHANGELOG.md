@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Preencher: select nativo podia receber uma opção de um `<optgroup disabled>`. Ela agora fica fora da correspondência e do sorteio; Desfazer continua devolvendo a opção desabilitada que já vinha escolhida pela página
 - Editar seletores > **Copiar como**: o aviso dizia "copiado" mesmo quando o navegador recusava a cópia. Agora o texto sai depois do resultado e, na falha, diz "Não foi possível copiar. Tente novamente."
 - Mapear campos: com a opção **Valor próprio** na linha, o campo de valor do cartão ficava estreito demais (65 px no popup, 18 px no painel lateral) e, no painel de 361 px com texto Maior, o Preencher saía do cartão. O valor agora tem no mínimo 138 px; quando não cabe tudo em uma linha, Fixar, Valor próprio e Preencher descem para a linha de baixo, conforme a largura do cartão, inclusive nas colunas da aba.
 - Exportar tema: o aviso aparecia no clique, mesmo se a pessoa cancelasse o download. Agora o tema é gravado pelo "Salvar como" do navegador: o aviso só aparece depois que o arquivo foi salvo, com o nome escolhido, e cancelar não mostra nada. O aviso anterior some ao exportar ou importar de novo. Sem permissão nova.

@@ -148,12 +148,13 @@
     return container && selectorEngine.visible(container) ? container : null;
   }
 
-  function waitForSelectOptions(element, timeout = 700) {
+  // `:disabled` também cobre a opção dentro de <optgroup disabled>, em que option.disabled é false.
+  function waitForSelectOptions(element, { includeDisabled = false, timeout = 700 } = {}) {
     const startedAt = Date.now();
     return new Promise((resolve) => {
       const check = () => {
         const options = Array.from(element.options).filter((option) =>
-          !option.disabled && option.value.trim() !== "" && option.textContent.trim() !== ""
+          (includeDisabled || !option.matches(":disabled")) && option.value.trim() !== "" && option.textContent.trim() !== ""
         );
         if (options.length || Date.now() - startedAt >= timeout) {
           resolve(options);
@@ -175,7 +176,8 @@
     return options[index];
   }
 
-  function fillSelect(element, value, optionPick) {
+  // `restoring` (desfazer): o valor de antes pode estar numa opção que a página desabilitou.
+  function fillSelect(element, value, optionPick, restoring) {
     // Valor vazio (ex.: desfazer um select que estava no placeholder): as opções
     // vazias são filtradas para o preenchimento normal, mas precisam ser
     // restauradas no undo.
@@ -185,7 +187,7 @@
       element.dispatchEvent(new Event("change", { bubbles: true }));
       return Promise.resolve(true);
     }
-    return waitForSelectOptions(element).then((options) => {
+    return waitForSelectOptions(element, { includeDisabled: restoring }).then((options) => {
       if (!options.length) return false;
 
       const matchIndex = selectorEngine.findMatchingOption(
@@ -311,7 +313,7 @@
     return element.getAttribute("role") === "button";
   }
 
-  async function fill(selector, value, optionPick) {
+  async function fill(selector, value, optionPick, restoring = false) {
     const mappedElement = find(selector);
     const element = select2NativeField(mappedElement) || mappedElement;
     if (!element || element.disabled || isButtonLike(element)) return false;
@@ -324,7 +326,7 @@
       return fillCustomSelect(element, value, optionPick);
     }
     if (element.tagName === "SELECT") {
-      return await fillSelect(element, value, optionPick);
+      return await fillSelect(element, value, optionPick, restoring);
     }
     if (element.type === "date" && /^\d{2}\/\d{2}\/\d{4}$/.test(String(value))) {
       const parts = String(value).split("/");
@@ -1247,7 +1249,7 @@
       snapshot.reduce((chain, item) => chain.then(async (results) => {
         try {
           const valor = Object.prototype.hasOwnProperty.call(item, "checked") ? item.checked : item.value;
-          const restored = await fill(item.selector, valor);
+          const restored = await fill(item.selector, valor, undefined, true);
           results.push(restored);
           if (!restored) failed.push({ selector: item.selector, error: "Campo não encontrado ao desfazer." });
         } catch (error) {

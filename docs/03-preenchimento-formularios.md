@@ -61,6 +61,9 @@ O content script não usa `Math.random`: a escolha de opção sem correspondênc
 o preenchimento da página (Preencher, Preencher todos e o botão na página) sorteia de novo a cada clique.
 
 ## Correspondência da opção
+Opções desabilitadas do select nativo, por `disabled` próprio ou do `<optgroup>`, ficam fora da correspondência
+e do sorteio. Só Desfazer as considera, para devolver a que a página já trazia escolhida.
+
 `findMatchingOption` (`selector-engine.js`, lógica pura) escolhe a opção do select nativo e do
 customizado. Os níveis são tentados em ordem e o primeiro com resultado vence:
 
