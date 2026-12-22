@@ -18,6 +18,7 @@ import { initShortcutsModal } from "./ui/shortcuts-modal.js";
 import { createConfirmDialog } from "./ui/confirm-dialog.js";
 import { initEndpointMappingPanel } from "./ui/endpoint-mapping-panel.js";
 import { downloadFile } from "./ui/download.js";
+import { clearCopied, showCopied } from "./ui/copy-feedback.js";
 import { createAppearanceController } from "./ui/appearance-controller.js";
 import { initAppearanceMenu } from "./ui/appearance-menu.js";
 import { initCustomThemeEditor } from "./ui/custom-theme-editor.js";
@@ -588,15 +589,10 @@ function copyMappingJson(fields, button) {
 async function copyText(value, button) {
   try {
     await navigator.clipboard.writeText(value);
-    // Guarda o HTML (não só o texto) para devolver também o ícone SVG dos botões.
-    const original = button.innerHTML;
-    button.textContent = "✓";
-    button.classList.add("copied");
-    setTimeout(() => {
-      button.innerHTML = original;
-      button.classList.remove("copied");
-    }, 1200);
+    showCopied(button);
   } catch (error) {
+    // Sem isto, o "✓" de um clique anterior pareceria confirmar esta cópia.
+    clearCopied(button);
     console.error("Não foi possível copiar o dado.", error);
   }
 }

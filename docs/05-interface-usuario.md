@@ -243,6 +243,7 @@ Atributo para os testes automatizados da própria extensão (Playwright, Cypress
 - `src/scripts/app.js` - Composição dos controladores, bootstrap e coordenação de abas/mensagens
 - `src/scripts/ui/generator-panel.js` - Gerador, resultado e exportação JSON/CSV
 - `src/scripts/ui/vehicle-catalog-panel.js` - CRUD e modal do catálogo de veículos
+- `src/scripts/ui/copy-feedback.js` - Aviso "✓" dos botões de copiar (1,2 s a partir do último clique, com volta ao conteúdo original)
 - `src/scripts/ui/document-checker.js` e `src/scripts/domain/document-check.js` - Conferir documento (validação, detecção de tipo e máscara)
 - `src/scripts/ui/selector-playground.js` - Subaba Testar seletor
 - `src/scripts/ui/action-menu.js` - Menus ⋯ e painel de opções de preenchimento
