@@ -7,6 +7,7 @@ import { sendMessageToTab, findSelectedTab } from "./services/tabs-service.js";
 import { migrateLegacyProfiles, writeProfiles } from "./services/profiles-repository.js";
 import { initPageFieldsPanel } from "./ui/page-fields-panel.js";
 import { initGeneratorPanel } from "./ui/generator-panel.js";
+import { initDocumentChecker } from "./ui/document-checker.js";
 import { initVehicleCatalogPanel } from "./ui/vehicle-catalog-panel.js";
 import { initSelectorPlayground } from "./ui/selector-playground.js";
 import { initSelectorEditor } from "./ui/selector-editor.js";
@@ -103,6 +104,21 @@ const generatorPanel = initGeneratorPanel({
     passwordDigits: document.querySelector("#password-digits"),
     passwordSymbols: document.querySelector("#password-symbols"),
     typeButtons: [...document.querySelectorAll(".type-button")]
+  },
+  copyText
+});
+
+// "Conferir documento" na aba Gerar dados: só no navegador, sem storage nem rede.
+initDocumentChecker({
+  refs: {
+    panel: document.querySelector("#generator-panel"),
+    input: document.querySelector("#document-check-input"),
+    typeSelect: document.querySelector("#document-check-type"),
+    result: document.querySelector("#document-check-result"),
+    message: document.querySelector("#document-check-message"),
+    detail: document.querySelector("#document-check-detail"),
+    copyMaskedButton: document.querySelector("#document-check-copy-masked"),
+    copyRawButton: document.querySelector("#document-check-copy-raw")
   },
   copyText
 });

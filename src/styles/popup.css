@@ -4875,3 +4875,121 @@ h1 {
     transform: translateY(6px) scale(.98);
   }
 }
+
+/* Conferir documento (aba Gerar dados). Mesmo recolhível das opções; o resultado é uma faixa
+   com régua lateral, ícone e texto na cor do estado: sucesso, perigo ou neutro. Nunca o azul
+   de destaque, para "válido" não parecer um link ou uma seleção. */
+.document-check {
+  margin: 12px 0 0;
+}
+
+.document-check-body {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.document-check-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px 12px;
+}
+
+.document-check-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.document-check-field .option-select {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+}
+
+#document-check-input {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .02em;
+}
+
+.document-check-result {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--border);
+  border-radius: 0 6px 6px 0;
+  background: var(--surface-soft);
+  color: var(--muted);
+}
+
+/* Vazio: a região continua no documento (o leitor de tela anuncia a primeira conferência),
+   só não ocupa espaço. */
+.document-check-result[data-tone="idle"] {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.document-check-result[data-tone="valid"] {
+  border-left-color: var(--success);
+  background: var(--ok-soft);
+  color: var(--success);
+}
+
+.document-check-result[data-tone="invalid"] {
+  border-left-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.document-check-icon {
+  display: none;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 1px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.2;
+}
+
+.document-check-result[data-tone="valid"] .icon-valid,
+.document-check-result[data-tone="invalid"] .icon-invalid,
+.document-check-result[data-tone="neutral"] .icon-neutral {
+  display: block;
+}
+
+.document-check-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.document-check-message {
+  margin: 0;
+  font-size: calc(12px * var(--font-scale));
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.document-check-result[data-tone="neutral"] .document-check-message {
+  color: var(--text);
+}
+
+.document-check-detail {
+  margin: 0;
+  color: var(--text);
+  font-size: calc(11px * var(--font-scale));
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.document-check-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
