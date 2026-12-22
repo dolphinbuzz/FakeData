@@ -512,6 +512,21 @@ describe("content script", () => {
     expect(select.value).toBe("2");
   });
 
+  it("tipo sanguíneo por extenso: o Rh certo no select nativo e no customizado, sem sorteio", async () => {
+    const texts = ["A positivo", "A negativo", "O positivo", "O negativo"];
+    document.querySelector("#uf").innerHTML = texts.map((text, index) => `<option value="${index}">${text}</option>`).join("");
+    document.body.insertAdjacentHTML("beforeend", `<multi-select id="sangue"><input role="combobox"><div><ul class="ui-autocomplete">${
+      texts.map((text) => `<li list-select>${text}</li>`).join("")}</ul></div></multi-select>`);
+    const clicked = [];
+    document.querySelector("#sangue ul").addEventListener("click", (event) => clicked.push(event.target.textContent));
+
+    for (const [value, expected] of [["A-", "A negativo"], ["A+", "A positivo"], ["O-", "O negativo"], ["O+", "O positivo"]]) {
+      await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#uf", value, optionPick: 0.3 });
+      await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#sangue", value, optionPick: 0.3 });
+      expect([document.querySelector("#uf").selectedOptions[0].textContent, clicked.at(-1)]).toEqual([expected, expected]);
+    }
+  });
+
   // Bug: o select customizado clicava em opções desabilitadas; o nativo já as ignorava.
   describe("opções desabilitadas do select customizado", () => {
     const fillPlan = async (itemsHtml, value, optionPick) => {

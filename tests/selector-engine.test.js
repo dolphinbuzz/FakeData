@@ -1179,11 +1179,64 @@ describe("findMatchingOption", () => {
     ["ME", ["Médio porte", "Microempresa (ME)"], "Microempresa (ME)"],
     ["A-", ["Tipo A+", "Tipo A-"], "Tipo A-"],
     ["A-", ["A+", "A-"], "A-"],
+    // Nem todo "-" e "+" é Rh: sem tipo sanguíneo inteiro no valor, nada muda.
+    ["Classe A - Especial", ["Classe A + Bônus", "Classe A - Especial"], "Classe A - Especial"],
+    ["Pós-graduação", ["Graduação", "Pós graduação"], "Pós graduação"],
+    ["Meio-período", ["Período integral", "Meio período"], "Meio período"],
     ["*", ["Todos", "*"], "*"],
     ["SP", ["ES - Espírito Santo", "SP - São Paulo"], "SP - São Paulo"],
     ["Mato Grosso", ["Mato Grosso do Sul (MS)", "Mato Grosso (MT)"], "Mato Grosso (MT)"]
   ])("%s em %j escolhe %s", (value, texts, expected) => {
     expect(choose(value, texts)).toBe(expected);
+  });
+
+  // Bug: optionWords tira o "-" e mantém o "+", então "A-" virava "a" e escolhia "A positivo".
+  describe("tipo sanguíneo", () => {
+    const GROUPS = ["A", "B", "AB", "O"];
+    const TYPES = GROUPS.flatMap((group) => [`${group}+`, `${group}-`]);
+    const byRh = (positive, negative) => (type) => type.slice(0, -1) + (type.endsWith("+") ? positive : negative);
+    const FORMATS = {
+      "A positivo": byRh(" positivo", " negativo"),
+      "A Positivo (A+)": (type) => `${byRh(" Positivo", " Negativo")(type)} (${type})`,
+      "A+": byRh("+", "-"),
+      "A pos": byRh(" pos", " neg"),
+      "A Rh+": byRh(" Rh+", " Rh-"),
+      "A Rh positivo": byRh(" Rh positivo", " Rh negativo"),
+      "A (+)": byRh(" (+)", " (-)"),
+      "A - Positivo": byRh(" - Positivo", " - Negativo"),
+      "A-positivo": byRh("-positivo", "-negativo"),
+      "Tipo A+": (type) => `Tipo ${type}`,
+      "A +, com sinal de menos": byRh(" +", " \u2212"),
+      "A_POS": byRh("_POS", "_NEG"),
+      APOS: byRh("POS", "NEG"),
+      "A positive": byRh(" positive", " negative")
+    };
+    const orders = [(list) => list, (list) => [...list].reverse(), (list) => [...list.slice(3), ...list.slice(0, 3)]];
+
+    it.each(Object.entries(FORMATS))("os 8 tipos contra opções \"%s\", em qualquer ordem, no texto ou só no value", (_name, format) => {
+      orders.forEach((order) => {
+        const types = order(TYPES);
+        TYPES.forEach((type) => {
+          expect(choose(type, types.map(format))).toBe(format(type));
+          const index = findMatchingOption(types.map((item, position) => ({ value: format(item), text: `Opção ${position}` })), type);
+          expect(types[index]).toBe(type);
+        });
+      });
+    });
+
+    it("valor por extenso também encontra a opção abreviada", () => {
+      expect(choose("AB negativo", ["A-", "AB+", "AB-"])).toBe("AB-");
+    });
+
+    it("sem o tipo na lista, não escolhe o Rh oposto", () => {
+      expect(choose("A-", ["A positivo", "O negativo", "AB negativo"])).toBeNull();
+      expect(choose("O+", ["O negativo", "Não sei"])).toBeNull();
+    });
+
+    it("lista só com o grupo, sem Rh, usa o grupo", () => {
+      expect(choose("AB-", ["A", "B", "AB", "O"])).toBe("AB");
+      expect(choose("A+", ["Grupo AB", "Grupo A"])).toBe("Grupo A");
+    });
   });
 
   it.each([

@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Preencher: select de tipo sanguíneo por extenso ou abreviado ("A positivo", "A neg", "A Rh+") ficava com o Rh errado: "A-" virava "A positivo", e os positivos caíam numa opção sorteada. Agora grupo e Rh são comparados juntos, no select nativo e no customizado, e o Rh oposto nunca é escolhido
 - Mapear campos: placeholder de formato ou exemplo com letras ("nome@exemplo.com", "dd/mm/aaaa", "AAA-0A00") virava o nome do campo no lugar do `name`, e campos diferentes ficavam com o mesmo nome, inclusive na etiqueta Repete. Agora só o placeholder que descreve o campo ("Digite seu CPF") vem antes do `name`
 - Preencher: select nativo podia receber uma opção de um `<optgroup disabled>`. Ela agora fica fora da correspondência e do sorteio; Desfazer continua devolvendo a opção desabilitada que já vinha escolhida pela página
 - Editar seletores > **Copiar como**: o aviso dizia "copiado" mesmo quando o navegador recusava a cópia. Agora o texto sai depois do resultado e, na falha, diz "Não foi possível copiar. Tente novamente."

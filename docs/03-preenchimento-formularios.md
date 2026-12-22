@@ -71,9 +71,10 @@ customizado. Os níveis são tentados em ordem e o primeiro com resultado vence:
 2. **Sigla e nome**, quando o valor é "SP - São Paulo", "Campinas - SP" ou "Campinas (SP)":
    1. a opção é só a sigla, só o nome ou os dois juntos, no texto ou no `value`; números (código IBGE) são ignorados
    2. o texto contém nome e sigla; depois só a sigla, como palavra inteira ("BR-SP"); depois só o nome
-3. **Palavras inteiras** (demais valores): uma parte contém a outra ("Solteiro(a)" e "Solteiro", "4" e "4 portas"); texto de opção com menos de 3 letras não conta
-4. **Inicial**: opção de uma letra ("M", "F") igual à primeira letra do valor
-5. **Trecho** (último recurso): início de palavra e no mínimo 3 letras ("Fem." e "Feminino"). "Ativa" não corresponde a "Inativa"
+3. **Tipo sanguíneo**, quando o valor é só isso ("A-", "AB positivo"): mesmo grupo e mesmo Rh, no texto e depois no `value`, em qualquer escrita ("A+", "A positivo", "A pos", "A Rh+", "A (+)", "A_POS"); em lista sem Rh, só o grupo. Sem opção igual, nenhuma corresponde: nunca o Rh oposto
+4. **Palavras inteiras** (demais valores): uma parte contém a outra ("Solteiro(a)" e "Solteiro", "4" e "4 portas"); texto de opção com menos de 3 letras não conta
+5. **Inicial**: opção de uma letra ("M", "F") igual à primeira letra do valor
+6. **Trecho** (último recurso): início de palavra e no mínimo 3 letras ("Fem." e "Feminino"). "Ativa" não corresponde a "Inativa"
 
 Nos níveis por palavras e por trecho vence o texto de tamanho mais próximo ("Mato Grosso" antes de
 "Mato Grosso do Sul"). Valores com sigla e nome não chegam ao trecho: sem Paraíba na lista, "Pará"
