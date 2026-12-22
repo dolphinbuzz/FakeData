@@ -189,6 +189,10 @@
                 <input id="floating-controls-toggle" qa-selector="fields-checkbox-floating-controls" type="checkbox" checked data-shortcut-action="floating" data-shortcut-label="Mostrar ou ocultar botões flutuantes" aria-label="Mostrar ou ocultar botões flutuantes. Atalho: Alt+Shift+F">
                 <span>Botões flutuantes na página</span>
               </label>
+              <label class="floating-controls-toggle same-value-toggle" title="No Preencher todos, campos do mesmo tipo (CPF, e-mail, senha, telefone) recebem o mesmo valor. Marque Valor próprio no campo que deve ter um valor só dele.">
+                <input id="same-value-toggle" qa-selector="fields-checkbox-same-value" type="checkbox" checked>
+                <span>Mesmo valor em campos do mesmo tipo</span>
+              </label>
             </div>
           </section>
           <p id="page-fields-status" qa-selector="fields-text-status" class="page-fields-status">Abra uma página com um formulário para começar.</p>
@@ -239,10 +243,20 @@
         <div id="selector-edition-mapping-panel" qa-selector="mapping-panel-selector-editor" class="mapping-subpanel" role="tabpanel" aria-labelledby="selector-edition-mapping-tab" hidden>
           <p id="selector-editor-status" qa-selector="selector-editor-text-status" class="page-fields-status" aria-live="polite">Carregando seletores salvos…</p>
           <div class="selector-editor-export">
-            <button id="selector-editor-export-all" qa-selector="selector-editor-button-export-all" class="copy-all-button selector-editor-export-button" type="button" aria-describedby="selector-editor-export-hint" disabled>
-              <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg>
-              <span>Exportar todos os seletores</span>
-            </button>
+            <div class="menu-anchor">
+              <button id="selector-editor-export-all" qa-selector="selector-editor-button-export-all" class="copy-all-button selector-editor-export-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="selector-editor-export-menu" aria-describedby="selector-editor-export-hint" disabled>
+                <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg>
+                <span>Exportar como</span> <span class="menu-caret" aria-hidden="true">▾</span>
+              </button>
+              <!-- Itens de formato montados por ui/export-format-menu.js (um por formato pronto). -->
+              <div id="selector-editor-export-menu" qa-selector="selector-editor-menu-export" class="action-menu format-menu" role="menu" aria-label="Exportar todos os seletores do site como" hidden>
+                <div id="selector-editor-export-formats" class="format-menu-items" role="none"></div>
+                <button id="selector-editor-export-reveal" qa-selector="selector-editor-menuitemcheckbox-reveal-sensitive" class="action-menu-item appearance-check format-menu-check" type="button" role="menuitemcheckbox" aria-checked="false">
+                  <span class="appearance-checkbox" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+                  <span>Incluir senhas e cartões no fixture</span>
+                </button>
+              </div>
+            </div>
             <p id="selector-editor-export-hint" qa-selector="selector-editor-text-export-hint" class="selector-editor-hint selector-editor-export-hint">Abra uma página do site para exportar os seletores dele.</p>
           </div>
           <div id="selector-editor-list" qa-selector="selector-editor-list-profiles" class="selector-editor-list" tabindex="-1"></div>
@@ -407,6 +421,41 @@
           <svg class="generate-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3"></path></svg>
           <span>Gerar <span id="generate-label">Pessoa</span></span>
         </button>
+
+        <!-- Conferir documento colado pelo QA: processado só no navegador, nada é guardado. -->
+        <div class="format-options document-check">
+          <details id="document-check" class="format-options-collapsible">
+            <summary class="options-label" qa-selector="generator-summary-document-check">Conferir documento</summary>
+            <div class="document-check-body">
+              <div class="document-check-fields">
+                <label class="document-check-field" for="document-check-input">
+                  <span class="options-label">Documento</span>
+                  <input id="document-check-input" qa-selector="generator-input-document-check" class="option-select" type="text" placeholder="529.982.247-25" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="document-check-result">
+                </label>
+                <label class="document-check-field" for="document-check-type">
+                  <span class="options-label">Conferir como</span>
+                  <select id="document-check-type" qa-selector="generator-select-document-check-type" class="option-select">
+                    <option value="auto">Detectar automaticamente</option>
+                  </select>
+                </label>
+              </div>
+              <div id="document-check-result" qa-selector="generator-text-document-check-result" class="document-check-result" role="status" aria-live="polite" data-tone="idle">
+                <svg class="document-check-icon icon-valid" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"></path></svg>
+                <svg class="document-check-icon icon-invalid" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+                <svg class="document-check-icon icon-neutral" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v6M12 7.5v.5"></path></svg>
+                <div class="document-check-text">
+                  <p id="document-check-message" qa-selector="generator-text-document-check-message" class="document-check-message"></p>
+                  <p id="document-check-detail" qa-selector="generator-text-document-check-detail" class="document-check-detail"></p>
+                </div>
+              </div>
+              <div class="document-check-actions">
+                <button id="document-check-copy-masked" qa-selector="generator-button-document-check-copy-masked" class="copy-all-button" type="button" disabled>Copiar com máscara</button>
+                <button id="document-check-copy-raw" qa-selector="generator-button-document-check-copy-raw" class="copy-all-button" type="button" disabled>Copiar sem máscara</button>
+              </div>
+              <p class="options-hint">Conferido só neste navegador: o documento não é enviado nem guardado.</p>
+            </div>
+          </details>
+        </div>
       </section>
 
       <section id="result-section" qa-selector="result-section-main" class="result-section is-hidden" aria-live="polite">

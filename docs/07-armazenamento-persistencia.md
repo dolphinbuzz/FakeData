@@ -179,7 +179,7 @@ chrome.storage.local.set({ key: value }, () => { ... });
 ### Clonagem de campos
 ```javascript
 // Ao carregar/atualizar um campo, crie um novo objeto em vez de mutar o original
-{ ...field, fixed: Boolean(field.fixed), fixedValue: field.fixedValue || "" }
+{ ...field, fixed: Boolean(field.fixed), fixedValue: field.fixedValue || "", ownValue: Boolean(field.ownValue) }
 ```
 
 ## Segurança

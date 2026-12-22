@@ -24,13 +24,13 @@ Sistema de descoberta, inferência e mapeamento de campos de formulário em pág
 - **Salvar**: habilita só com alteração (nome, seletor ou tipo); valida a sintaxe CSS; seletor editado passa a ter `selectorRule: "manual"`
 - **Excluir mapeamento**: no rodapé do cartão aberto, exclui o mapeamento após confirmação no modal da extensão ("Excluir mapeamento?", com Cancelar e Excluir; Esc ou clique fora cancelam)
 - **Lixeira na linha**: à direita de cada mapeamento da lista, mesmo recolhido, exclui sem abrir o cartão. Usa o mesmo modal de confirmação (`Excluir o mapeamento "<nome>"?`) e a mesma exclusão do rodapé: some da lista, do select Mapeamento e da subaba Campos. Não abre nem fecha cartões; um cartão aberto de outro mapeamento continua com as edições não salvas. O foco vai para o próximo mapeamento (ou o anterior; sem nenhum, para a lista). Nomes longos terminam em reticências
-- **Copiar JSON**: `{ locatorName: seletor }` de todo o perfil salvo
-- **Adicionar seletor**: à direita de Copiar JSON; abre um formulário com Nome do campo, Seletor (CSS ou XPath começando com `/` ou `(`) e Tipo de dado. Inserir habilita com os três preenchidos, valida a sintaxe, recusa seletor já existente no mapeamento e grava o campo no fim do mesmo mapeamento (`selectorRule: "manual"`). Não exige que o elemento exista na página aberta: use Marcar na nova linha para conferir
+- **Copiar como ▾** (antes Copiar JSON): JSON de seletores (`{ locatorName: seletor }` de todo o perfil salvo) ou Page Object Playwright (TS) do mapeamento (veja abaixo)
+- **Adicionar seletor**: à direita de Copiar como; abre um formulário com Nome do campo, Seletor (CSS ou XPath começando com `/` ou `(`) e Tipo de dado. Inserir habilita com os três preenchidos, valida a sintaxe, recusa seletor já existente no mapeamento e grava o campo no fim do mesmo mapeamento (`selectorRule: "manual"`). Não exige que o elemento exista na página aberta: use Marcar na nova linha para conferir
 - **Excluir seletor**: botão Excluir (lixeira) à direita do rótulo de cada linha; após confirmar no modal ("Excluir seletor?", `Excluir o seletor "#cpf" do campo "CPF"?`), apaga só aquele campo do mapeamento salvo. O mapeamento continua aberto (mesmo vazio, com Adicionar seletor disponível), as edições não salvas das outras linhas continuam na tela e, se o campo estava marcado na página, ele é desmarcado
 - **Marcar/Desmarcar**: destaca o elemento na página monitorada, como na subaba Campos
-- **Exportar todos os seletores**: no topo da subaba, baixa um ZIP com os mapeamentos salvos do site da página monitorada (formato abaixo)
+- **Exportar como ▾** (antes Exportar todos os seletores): no topo da subaba, baixa um ZIP com os mapeamentos salvos do site da página monitorada, como seletores em JSON ou Page Objects Playwright com fixture (formatos abaixo)
 
-### Exportar todos os seletores
+### Exportar como > Seletores em JSON
 
 Leva de uma vez, para a automação de testes, os seletores de todas as páginas navegadas de uma aplicação. Lógica pura em `domain/selector-export.js` (`buildSelectorExport`), ZIP sem dependências em `domain/zip.js` (o mesmo `createZip` dos exports do Postman e do Bruno, reexportado por `endpoint-export.js`), download por `ui/download.js`. Nada sai da máquina.
 
@@ -88,6 +88,49 @@ Arquivo de cada mapeamento (campos na mesma ordem do mapeamento):
   ]
 }
 ```
+
+### Exportar como Page Object (Playwright TS) e Copiar como (ADR 020)
+
+Para quem automatiza: em vez de copiar o JSON de seletores e reescrever tudo como código, o FakeData gera o Page Object. Lógica pura em `domain/page-object-export.js` (modelo, identificadores, fixture e arquivos do ZIP), com **um adaptador por framework** (`domain/page-object-playwright.js`) e as regras de literal seguro em `domain/code-literals.js`. O ZIP sai do mesmo `createZip` (`domain/zip.js`) e o download do mesmo `ui/download.js`. Nada sai da máquina e não há permissão nova.
+
+- **Onde**: o botão do topo de Editar seletores virou o menu **Exportar como ▾** (Seletores em JSON, o formato de sempre, ou Page Objects Playwright (TS)), e o antigo Copiar JSON do cartão aberto virou **Copiar como ▾** (JSON de seletores ou Page Object Playwright (TS), só daquele mapeamento, sem fixture). O último formato usado fica em `chrome.storage.local` (`fakedata-export-format`) e recebe o foco quando qualquer um dos dois menus abre.
+- **Ordem dos frameworks** (decisão do usuário): Playwright, depois Cypress, depois Selenium e depois Robot Framework (`FRAMEWORK_ORDER`). Só os formatos com adaptador aparecem no menu; os futuros não aparecem desativados.
+- **ZIP** `fakedata-playwright-<host>-<AAAA-MM-DD>.zip`: `pages/<Classe>.ts`, um por mapeamento do site (cada estado do mapeamento automático é um mapeamento e vira uma classe), e `fixture.json` na raiz. Vai o que está salvo, como no JSON: edições pendentes não entram e o status avisa.
+- **Classe**: nome do mapeamento em PascalCase + `Page` (`Cadastro de cliente` → `CadastroDeClientePage`; repetidos ganham `2`, `3`…). Um `Locator` por campo com seletor e locator (os mesmos do Copiar JSON), nomeado pelo rótulo em camelCase (`Nome completo` → `nomeCompleto`), `static url`, `goto()` e `preencher(dados)`, tipado por uma interface `<Classe>Dados`. Botões entram só como locator; upload de arquivo entra como locator e um comentário com `setInputFiles`.
+- **API certa por elemento**: texto → `fill(String(valor))`; `select` → `selectOption`; caixa de seleção → `setChecked(Boolean(valor))`; botão de opção → `check()` só quando o valor é verdadeiro. XPath (começa com `/` ou `(`) vai para o mesmo `page.locator()` com o prefixo `xpath=`; CSS vai direto.
+- **Cabeçalho** de cada arquivo: `formato: fakedata-page-object | formatVersion: 1 | framework: playwright-ts`, `extensionVersion`, data da exportação, mapeamento e página. Seletor frágil (status diferente de estável) ganha o comentário `// Aviso: seletor frágil (regra: …). Sugestão: …` acima do locator.
+- **fixture.json**: `format: "fakedata-fixture"`, `formatVersion`, `extensionVersion`, `site`, `exportedAt`, `seed`, `seedSource` e `pages: { <Classe>: { <campo>: valor } }`, com as mesmas chaves do `preencher`. Valor fixado no mapeamento entra como está; os demais são gerados dentro de `withSeed` no domínio, com uma pessoa só para todas as telas (nome, e-mail e CPF batem entre cadastro e login). A seed é a digitada em **Gerar dados** (`seedSource: "generator"`); sem ela, a extensão gera uma (`fd-` + 12 hexadecimais, `seedSource: "random"`) e a escreve no fixture para reproduzir. Mesma seed, mesmos mapeamentos e mesma versão: o mesmo fixture. `<input type="date">` recebe `AAAA-MM-DD`.
+- **Mascarado por padrão**: senha (tipo Senha ou `input type=password`), cartão (número, validade, CVV), JWT e chave de API saem como `********`, listados em `masked` com uma nota. A opção **Incluir senhas e cartões no fixture** (item marcável no fim do menu, desmarcada a cada abertura da extensão) inclui os valores.
+- **Segurança do código gerado** (seletores, rótulos, URLs e nomes vêm da página e o arquivo roda no CI): strings sempre por `JSON.stringify` (com U+2028/U+2029 escapados), nunca template literal; identificadores só da allowlist `[A-Za-z_][A-Za-z0-9_]*`, com acento removido, deduplicados e com fuga de palavras reservadas de JS/TS e dos membros da classe (`class` → `class_`, `page` → `page_`); comentários sem quebra de linha (nem as Unicode) e sem `*/`. Os testes compilam o TS gerado (oxc do vite e espree), provam que não há template literal e executam a classe contra uma página falsa com seletores hostis.
+- **Elemento de cada campo**: pelo `tagName`/`inputType` salvos com o mapeamento; em perfis salvos antes desta versão (sem esses dados), pelo fim do `locatorName` (`-select`, `-checkbox`, `-radio`, `-password`, `-file`, `-submit`…).
+- **Limite conhecido**: valor gerado para um `select` pode não existir nas opções da página (o preenchimento da extensão escolhe a opção mais parecida; o Page Object não). Fixe o valor no mapeamento ou ajuste o fixture.
+
+Exemplo (`pages/CadastroPage.ts`, trecho):
+
+```ts
+export class CadastroPage {
+  static readonly url = "https://demo.automationtesting.in/Register.html";
+  readonly page: Page;
+  // First Name
+  readonly firstName: Locator;
+  // Password
+  // Aviso: seletor frágil (regra: xpath). Sugestão: Adicione data-testid
+  readonly password: Locator;
+
+  constructor(page: Page) {
+    this.page = page;
+    this.firstName = page.locator("input[ng-model='FirstName']");
+    this.password = page.locator("xpath=//input[@type='password'][1]");
+  }
+
+  async preencher(dados: CadastroPageDados): Promise<void> {
+    if (dados.firstName !== undefined) await this.firstName.fill(String(dados.firstName));
+    if (dados.password !== undefined) await this.password.fill(String(dados.password));
+  }
+}
+```
+
+**Novo framework**: um arquivo `domain/page-object-<framework>.js` exportando `{ id, label, qaName, directory, fileExtension, reserved, renderPage(model, header) }`, registrado em `ADAPTERS` (`page-object-export.js`). O menu monta os itens a partir de `availableExportFormats()`, com `qa-selector` `selector-editor-menuitem-export-<qaName>` e `selector-editor-menuitem-copy-<qaName>`; o texto do item fica em `ui/export-format-menu.js`. O adaptador escreve os literais com `stringLiteral`/`sanitizeComment` e usa a API de XPath do próprio framework (no Cypress, `cy.xpath` depende de plugin; no Selenium, `By.XPATH`; no Robot, o prefixo `xpath:`).
 
 ## Inferência de Tipo (33 tipos + `auto`)
 
@@ -197,5 +240,6 @@ Ao iniciar, a extensão grava a sessão em `chrome.storage.local` (`fakedata-aut
 - `src/scripts/selector-engine.js` - Scan, scanAutoMapElements, inferType, selectorFor, captureNextClick, installNavigationObserver (retorna cleanup), normalize, visible, isDynamicId, hasAngularAttributes
 - `src/scripts/content.js` - captureNextClick handler, fieldFromTarget, messageListener, installationProbe, dispose
 - `src/scripts/messages.js` - ACTIONS (SCAN_FIELDS, CAPTURE_NEXT_CLICK, PAGE_CONTENT_CHANGED, AUTO_MAP_SYNC, etc.)
-- `src/scripts/domain/auto-map.js` - Mapeamento automático: normalizeRoute, sanitizeAutoMapElement, applyAutoMapSnapshot, profileMatchesPage, limites
+- `src/scripts/domain/page-object-export.js` - Exportar como Page Object: modelo, identificadores, fixture com seed e arquivos do ZIP; `page-object-playwright.js` (adaptador) e `code-literals.js` (literais seguros)
+- `src/scripts/domain/auto-map.js - Mapeamento automático: normalizeRoute, sanitizeAutoMapElement, applyAutoMapSnapshot, profileMatchesPage, limites
 - `src/scripts/ui/auto-map-controls.js` - Iniciar/pausar/finalizar, sessão e registro do content script

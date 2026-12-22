@@ -7,6 +7,7 @@ import { sendMessageToTab, findSelectedTab } from "./services/tabs-service.js";
 import { migrateLegacyProfiles, writeProfiles } from "./services/profiles-repository.js";
 import { initPageFieldsPanel } from "./ui/page-fields-panel.js";
 import { initGeneratorPanel } from "./ui/generator-panel.js";
+import { initDocumentChecker } from "./ui/document-checker.js";
 import { initVehicleCatalogPanel } from "./ui/vehicle-catalog-panel.js";
 import { initSelectorPlayground } from "./ui/selector-playground.js";
 import { initSelectorEditor } from "./ui/selector-editor.js";
@@ -34,6 +35,7 @@ const saveMappingsButton = document.querySelector("#save-mappings-button");
 const fillAllButton = document.querySelector("#fill-all-button");
 const clearAllButton = document.querySelector("#clear-all-button");
 const floatingControlsToggle = document.querySelector("#floating-controls-toggle");
+const sameValueToggle = document.querySelector("#same-value-toggle");
 const emptyStateScanButton = document.querySelector("#empty-state-scan");
 const emptyStateElement = document.querySelector("#empty-state");
 const emptyStateTitle = document.querySelector("#empty-state-title");
@@ -108,6 +110,21 @@ const generatorPanel = initGeneratorPanel({
   copyText
 });
 
+// "Conferir documento" na aba Gerar dados: só no navegador, sem storage nem rede.
+initDocumentChecker({
+  refs: {
+    panel: document.querySelector("#generator-panel"),
+    input: document.querySelector("#document-check-input"),
+    typeSelect: document.querySelector("#document-check-type"),
+    result: document.querySelector("#document-check-result"),
+    message: document.querySelector("#document-check-message"),
+    detail: document.querySelector("#document-check-detail"),
+    copyMaskedButton: document.querySelector("#document-check-copy-masked"),
+    copyRawButton: document.querySelector("#document-check-copy-raw")
+  },
+  copyText
+});
+
 // Modal de confirmação único (no lugar do window.confirm), usado por todas as exclusões.
 const confirmDialog = createConfirmDialog(document.querySelector("#confirm-modal"));
 
@@ -164,7 +181,10 @@ const selectorEditor = initSelectorEditor({
   confirmDialog,
   sendToPage,
   copyMappingJson,
+  copyText,
   downloadFile,
+  // Fixture do "Exportar como" usa a seed digitada em Gerar dados (a seed só vale lá).
+  getSeed: () => (document.querySelector("#seed-value") || {}).value || "",
   // Marcar/desmarcar aqui reflete nos botões da subaba Campos (o estado é o mesmo).
   onMarksChanged: () => {
     pageFieldsPanel.updateMarkAllButton();
@@ -174,7 +194,10 @@ const selectorEditor = initSelectorEditor({
     list: document.querySelector("#selector-editor-list"),
     status: document.querySelector("#selector-editor-status"),
     exportButton: document.querySelector("#selector-editor-export-all"),
-    exportHint: document.querySelector("#selector-editor-export-hint")
+    exportHint: document.querySelector("#selector-editor-export-hint"),
+    exportMenu: document.querySelector("#selector-editor-export-menu"),
+    exportFormats: document.querySelector("#selector-editor-export-formats"),
+    revealToggle: document.querySelector("#selector-editor-export-reveal")
   },
   onProfilesSaved: ({ baseUrl, profiles, profileId, deleted }) => {
     if (baseUrl !== state.activeBaseUrl) return;
@@ -292,6 +315,7 @@ pageFieldsPanel = initPageFieldsPanel({
     fillAllButton,
     clearAllButton,
     floatingControlsToggle,
+    sameValueToggle,
     remapAllButton,
     monitoredTabSelect,
     copyAuditButton,
@@ -309,6 +333,7 @@ pageFieldsPanel = initPageFieldsPanel({
   getCurrentProfile: profileControls.getCurrentProfile,
   openMappingModal: profileControls.openMappingModal,
   persistPageMapping: profileControls.persistPageMapping,
+  persistSameValueByType: profileControls.persistSameValueByType,
   persistFloatingControls: (visible) => chrome.storage.local.set({ "fakedata-floating-controls": visible }),
   copyMappingJson,
   generateFieldFill: generatorPanel.generateFieldFill,

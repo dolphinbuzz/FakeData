@@ -28,7 +28,18 @@ describe("field-merge", () => {
         dataType: "email",
         fixed: false,
         fixedValue: "",
+        ownValue: false,
       });
+    });
+
+    it("preserva o Valor próprio do mapeamento salvo", () => {
+      const [merged] = mergeScannedFields({
+        scanned: [scannedField({ inferredType: "cpf" })],
+        saved: [{ key: "k", dataType: "cpf", ownValue: true }],
+        previous: [],
+      });
+
+      expect(merged.ownValue).toBe(true);
     });
 
     it("usa text quando o campo não tem inferredType", () => {

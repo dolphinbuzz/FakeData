@@ -11,7 +11,8 @@ export function mergeScannedFields({ scanned, saved, previous, remapping, preser
       selector: remapping ? field.selector : (mapping && mapping.selector ? mapping.selector : field.selector),
       label: mapping && mapping.label ? mapping.label : field.label,
       fixed: Boolean(mapping && mapping.fixed),
-      fixedValue: mapping && mapping.fixedValue != null ? mapping.fixedValue : ""
+      fixedValue: mapping && mapping.fixedValue != null ? mapping.fixedValue : "",
+      ownValue: Boolean(mapping && mapping.ownValue)
     };
   });
   // O escaneamento só lê campos: os botões do perfil salvo continuam na lista.

@@ -675,6 +675,57 @@ h2 {
   margin: 0;
 }
 
+/* Exportar como (topo) e Copiar como (cartão aberto): menus ▾ como o "Baixar" de Gerar dados.
+   Os botões ficam à esquerda, então o menu abre para a direita a partir da borda esquerda. */
+.selector-editor-export .action-menu,
+.selector-editor-actions .action-menu {
+  right: auto;
+  left: 0;
+}
+
+/* Sem espaço à direita (botão no fim da linha), o menu abre para a esquerda. */
+.selector-editor-export .action-menu.opens-left,
+.selector-editor-actions .action-menu.opens-left {
+  right: 0;
+  left: auto;
+}
+
+.menu-caret {
+  margin-left: 2px;
+  color: var(--muted);
+}
+
+.format-menu-items {
+  display: grid;
+}
+
+/* Cada formato diz o nome e, embaixo, o que sai (arquivo e conteúdo). */
+.action-menu.format-menu .format-menu-item {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 2px;
+  text-align: left;
+}
+
+.format-menu-name {
+  font-weight: 700;
+}
+
+.format-menu-detail {
+  color: var(--muted);
+  font-size: calc(11px * var(--font-scale));
+  white-space: normal;
+}
+
+/* Opção do fixture separada dos formatos: não exporta, só muda o que vai no fixture.json. */
+.format-menu-check {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 6px 6px;
+}
+
 .selector-editor-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -2182,6 +2233,19 @@ footer {
   color: var(--muted);
 }
 
+/* Confirmação ("Confirmar senha"): diz de qual campo o valor é copiado. */
+.chip-repeats {
+  max-width: 100%;
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.chip-repeats-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .page-field-selector {
   font-family: var(--font-code);
 }
@@ -2808,6 +2872,7 @@ h1 {
 }
 
 .page-field-fixed-toggle,
+.page-field-own-value-toggle,
 .floating-controls-toggle input,
 .checkbox-option input {
   accent-color: var(--accent);
@@ -4141,7 +4206,7 @@ h1 {
   border-width: 2px;
 }
 
-[data-theme^="hc-"] :is(.chip-filled, .chip-warning, .chip-required) {
+[data-theme^="hc-"] :is(.chip-filled, .chip-warning, .chip-required, .chip-repeats) {
   box-shadow: inset 0 0 0 1px currentColor;
 }
 
@@ -5821,4 +5886,121 @@ h1 {
   .a11y-sev-mark {
     stroke: Canvas;
   }
+
+/* Conferir documento (aba Gerar dados). Mesmo recolhível das opções; o resultado é uma faixa
+   com régua lateral, ícone e texto na cor do estado: sucesso, perigo ou neutro. Nunca o azul
+   de destaque, para "válido" não parecer um link ou uma seleção. */
+.document-check {
+  margin: 12px 0 0;
+}
+
+.document-check-body {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.document-check-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px 12px;
+}
+
+.document-check-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.document-check-field .option-select {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+}
+
+#document-check-input {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .02em;
+}
+
+.document-check-result {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--border);
+  border-radius: 0 6px 6px 0;
+  background: var(--surface-soft);
+  color: var(--muted);
+}
+
+/* Vazio: a região continua no documento (o leitor de tela anuncia a primeira conferência),
+   só não ocupa espaço. */
+.document-check-result[data-tone="idle"] {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.document-check-result[data-tone="valid"] {
+  border-left-color: var(--success);
+  background: var(--ok-soft);
+  color: var(--success);
+}
+
+.document-check-result[data-tone="invalid"] {
+  border-left-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.document-check-icon {
+  display: none;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 1px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.2;
+}
+
+.document-check-result[data-tone="valid"] .icon-valid,
+.document-check-result[data-tone="invalid"] .icon-invalid,
+.document-check-result[data-tone="neutral"] .icon-neutral {
+  display: block;
+}
+
+.document-check-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.document-check-message {
+  margin: 0;
+  font-size: calc(12px * var(--font-scale));
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.document-check-result[data-tone="neutral"] .document-check-message {
+  color: var(--text);
+}
+
+.document-check-detail {
+  margin: 0;
+  color: var(--text);
+  font-size: calc(11px * var(--font-scale));
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.document-check-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }

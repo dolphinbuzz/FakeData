@@ -25,6 +25,13 @@ Estrutura hierárquica por Base URL:
 }
 ```
 
+Cada campo salvo por **Salvar** guarda `key`, `selector`, `label`, `dataType`, `fixed`, `fixedValue`, `selectorRule`, `selectorStatus`, `selectorSuggestion` e `locatorName` e, quando o scan os informa, `tagName`, `inputType` e `inferredType` (metadados do elemento, nunca o valor digitado). Os três últimos servem ao **Exportar como** Page Object (API certa de cada elemento e valor gerado para campos em `auto`); perfis salvos antes não os têm, e a exportação deduz o elemento pelo fim do `locatorName` (`-select`, `-checkbox`, `-radio`, `-password`, `-file`…).
+
+#### `fakedata-export-format`
+```json
+"playwright-ts"  // último formato usado em Exportar como / Copiar como (Editar seletores)
+```
+
 #### `fakedata-vehicle-catalog`
 ```json
 [
@@ -144,6 +151,11 @@ Ex: `https://exemplo.com/page::1700000000000::abc123`
 | `fixed=false` | Gera novo valor a cada preenchimento |
 | `fixed=true` | Usa `fixedValue` (persistido) |
 | Após preenchimento | `value` é sempre atualizado; `fixedValue` só é gravado se `fixed=true` |
+| `ownValue=true` | "Valor próprio": no Preencher todos o campo gera um valor só dele em vez de repetir o do mesmo tipo (persistido; ausente = `false`) |
+
+O perfil guarda também `sameValueByType` ("Mesmo valor em campos do mesmo tipo"; ausente em
+perfis antigos = `true`). Mudar a opção com um perfil selecionado grava na hora só esse campo
+do perfil; Salvar grava a opção junto com os campos. Detalhes em `docs/03-preenchimento-formularios.md`.
 
 ## Fluxos Principais
 
@@ -156,7 +168,7 @@ Ex: `https://exemplo.com/page::1700000000000::abc123`
 ### Carregar Perfil
 1. Usuário seleciona no dropdown
 2. `loadSavedProfile(id)` → popula `pageFields`
-3. `fixed` → Boolean, `fixedValue` default ""
+3. `fixed` → Boolean, `fixedValue` default "", `ownValue` → Boolean; `sameValueByType` do perfil vai para o estado (ausente = ligado)
 4. Re-render UI
 
 ### Renomear/Excluir
