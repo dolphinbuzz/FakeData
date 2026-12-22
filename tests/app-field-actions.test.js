@@ -331,6 +331,21 @@ describe("popup app - etiqueta Preenchido", () => {
     expect(rows().some(isFilled)).toBe(false);
   });
 
+  it("Desfazer mantém a etiqueta do campo que não voltou e avisa quantos ficaram", () => {
+    const stuck = rows()[1].querySelector("[qa-selector='fields-item-input-selector'], .page-field-selector").value;
+    respondTo({
+      [ACTIONS.FILL_ALL]: (message) => ({ filled: message.fields.length, total: message.fields.length, failed: [] }),
+      [ACTIONS.UNDO_FILL]: () => ({ restored: 1, total: 2, failed: [{ selector: stuck, error: "O valor anterior não pôde ser restaurado." }] })
+    });
+
+    click("#fill-all-button");
+    click("#undo-fill-button");
+
+    expect(rows().map(isFilled)).toEqual([false, true]);
+    expect(document.querySelector("#page-fields-status").textContent)
+      .toBe("1 de 2 campo(s) restaurado(s). 1 não foi(ram) restaurado(s).");
+  });
+
   // Bug: Limpar durante o Preencher todos; a resposta atrasada do preenchimento
   // trazia de volta a etiqueta e o status, embora a página estivesse limpa.
   it("a resposta atrasada do Preencher todos não devolve a etiqueta depois do Limpar", async () => {

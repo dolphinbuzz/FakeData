@@ -64,13 +64,37 @@ function labelsFor(element) {
 
 const cleanText = (value) => String(value || "").replace(/\s+/g, " ").trim();
 
+// "Ex.: 123", "e.g. 123", "Por exemplo, 123": o que vem depois é um valor, não o nome do campo.
+const EXAMPLE_PREFIX = /^(?:ex\s*[.:]|e\.g\.|(?:por\s+|for\s+)?(?:exemplo|example)(?!\p{L}))/iu;
+// Trechos que são valor de exemplo: e-mail ou @usuário, URL e domínio.
+const EXAMPLE_TOKEN = /(?<![^\s:()])[^\s:()]*@\S*|\bhttps?:\/\/\S*|(?<!\S)[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}(?:\/\S*)?(?!\S)/gi;
+// Código com letras e números: placa (ABC-1234, ABC1D23), RG (MG-12.345.678) ou chassi (17 posições).
+const isCodeToken = (token) => /\d/.test(token) &&
+  (/^[A-HJ-NPR-Z0-9]{17}$/i.test(token) || !/\p{L}{4}/u.test(token));
+// Uma letra só ou repetida: dd, mm, aaaa, yyyy, hh, ss, AAA, XXX e o R de R$.
+const REPEATED_LETTER = /^([a-z])\1*$/i;
+// Ligações, unidades e moeda que acompanham um formato sem descrever o campo.
+const FORMAT_WORDS = new Set(["am", "pm", "de", "as", "às", "até", "ou", "or", "to", "kg", "km", "cm", "ml", "us"]);
+
+// O placeholder diz o que é o campo ("Digite seu CPF") ou só mostra um formato ou exemplo
+// ("dd/mm/aaaa", "nome@exemplo.com")? Basta sobrar uma palavra que não seja de formato.
+// Exemplo sem marca ("João da Silva") não tem como ser distinguido e conta como descrição.
+function describesField(placeholder) {
+  if (EXAMPLE_PREFIX.test(placeholder)) return false;
+  return placeholder.replace(EXAMPLE_TOKEN, " ")
+    .split(/[\s:()]+/)
+    .filter((token) => !isCodeToken(token))
+    .flatMap((token) => token.match(/\p{L}+/gu) || [])
+    .some((word) => /^ddd$/i.test(word) || (!REPEATED_LETTER.test(word) && !FORMAT_WORDS.has(word.toLowerCase())));
+}
+
 // Nome do campo para a pessoa: rótulo visível ou aria-labelledby (labelsFor), aria-label,
-// placeholder e name. Placeholder só de máscara ("000.000.000-00") não descreve o campo e
-// fica depois do name. Sem nenhum texto, devolve "".
+// placeholder que descreve o campo e name. Placeholder de máscara, formato ou exemplo fica
+// depois do name. Sem nenhum texto, devolve "".
 function fieldLabel(element, labelText = cleanText(labelsFor(element))) {
   const placeholder = cleanText(element.getAttribute("placeholder"));
   return labelText || cleanText(element.getAttribute("aria-label")) ||
-    (/\p{L}/u.test(placeholder) ? placeholder : "") || element.getAttribute("name") || placeholder;
+    (describesField(placeholder) ? placeholder : "") || element.getAttribute("name") || placeholder;
 }
 
 function fieldText(element) {
@@ -673,12 +697,21 @@ function installNavigationObserver() {
 }
 
 // Palavras de um texto, separadas por um espaço. "Solteiro(a)" vira "solteiro" e o "+"
-// fica, para "A+" e "A-" continuarem diferentes.
+// fica. O "-" sai, por isso o tipo sanguíneo tem níveis próprios (parseBloodType).
 function optionWords(value) {
   return normalize(value)
     .replace(/\((?:a|o|as|os)\)/g, " ")
     .replace(/[^a-z0-9+]+/g, " ")
     .trim();
+}
+
+// Resultado do primeiro nível que encontrou alguma opção, ou -1.
+function firstMatch(levels) {
+  for (const level of levels) {
+    const index = level();
+    if (index !== -1) return index;
+  }
+  return -1;
 }
 
 const hasWords = (text, words) => words !== "" && ` ${text} `.includes(` ${words} `);
@@ -707,6 +740,34 @@ function sharesExcerpt(first, second) {
   return short.length >= 3 && ` ${long}`.includes(` ${short}`);
 }
 
+// Grupo e Rh no começo ou no meio do texto: "A+", "A (-)", "A Rh+", "A pos", "A - Negativo",
+// "A_NEG". O sinal só vale sem palavra depois: "Classe A - Especial" não é tipo sanguíneo.
+const BLOOD_TYPE = /(?:^|[^a-z0-9])(ab|a|b|o)[\s_(,]*(?:[-\u2010-\u2015\u2212]\s*)?(?:(?:fator\s*)?rh\s*d?)?[\s_(:]*(?:(\+|pos(?:itiv[aeo]?)?(?![a-z]))|([-\u2010-\u2015\u2212](?!\s*[a-z0-9])|neg(?:ativ[aeo]?)?(?![a-z])))/;
+
+// { group: "ab", rh: "-", whole }: whole quando o texto é só o tipo sanguíneo. Sem tipo, null.
+function parseBloodType(value) {
+  const text = String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const match = text.match(BLOOD_TYPE);
+  if (!match) return null;
+  return { group: match[1], rh: match[2] ? "+" : "-", whole: match.index === 0 && /^\)?$/.test(text.slice(match[0].length)) };
+}
+
+// Níveis do tipo sanguíneo: grupo e Rh iguais e, em lista sem Rh, só o grupo ("AB", "Grupo A").
+// Não há nível por palavra: "A-" nunca pode cair em "A positivo".
+function bloodTypeLevels({ group, rh }, first) {
+  const matches = (text) => {
+    const type = parseBloodType(text);
+    return Boolean(type) && type.group === group && type.rh === rh;
+  };
+  const onlyGroup = (words) => words.replace(/^(?:(?:grupo|tipo|sangue|sanguineo) )+/, "") === group;
+  return [
+    () => first((item) => matches(item.text)),
+    () => first((item) => matches(item.value)),
+    () => first((item) => !parseBloodType(item.text) && !parseBloodType(item.value) &&
+      (onlyGroup(item.textWords) || onlyGroup(item.valueWords)))
+  ];
+}
+
 // Índice da opção ({ value, text }) que corresponde ao valor, ou -1. Vale para o select
 // nativo e o customizado. Cada nível só é tentado se nenhuma opção atendeu ao anterior;
 // nos níveis de palavras e de trecho, vence o texto de tamanho mais próximo do valor
@@ -731,12 +792,19 @@ function findMatchingOption(options, value) {
 
   const levels = [
     () => first((item) => item.value === raw),
-    () => first((item) => item.text === raw),
+    () => first((item) => item.text === raw)
+  ];
+  const bloodType = parseBloodType(raw);
+  const parts = splitCodeAndName(raw);
+  if (bloodType && bloodType.whole) {
+    levels.push(...bloodTypeLevels(bloodType, first));
+    return firstMatch(levels);
+  }
+  levels.push(
     // Valor só com símbolos ("*") não tem palavras: vale apenas o texto idêntico.
     () => first((item) => wanted !== "" && item.valueWords === wanted),
     () => first((item) => wanted !== "" && item.textWords === wanted)
-  ];
-  const parts = splitCodeAndName(raw);
+  );
   if (parts) {
     const { code, name } = parts;
     // Sem nível por trecho: "Pará" não pode ser escolhido no lugar de "Paraíba".
@@ -757,11 +825,7 @@ function findMatchingOption(options, value) {
       () => closest(wanted, (item) => sharesExcerpt(item.textWords, wanted))
     );
   }
-  for (const level of levels) {
-    const index = level();
-    if (index !== -1) return index;
-  }
-  return -1;
+  return firstMatch(levels);
 }
 
 export {

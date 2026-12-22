@@ -1,4 +1,6 @@
 // Exportação e importação de perfis de mapeamento em arquivo JSON.
+import { sanitizeProfiles } from "./profile-credentials.js";
+
 const FILE_VERSION = 1;
 
 function validarPerfil(profile, index) {
@@ -31,7 +33,8 @@ export function serializeProfiles(profiles, { exportedAt = new Date().toISOStrin
   return JSON.stringify({
     version: FILE_VERSION,
     exportedAt,
-    profiles: profiles.map(validarPerfil)
+    // Sem usuário e senha na URL, mesmo que a limpeza do storage ainda não tenha gravado.
+    profiles: sanitizeProfiles(profiles.map(validarPerfil))
   }, null, 2);
 }
 
@@ -44,7 +47,7 @@ export function parseProfilesFile(content) {
   }
   const lista = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.profiles) ? parsed.profiles : null;
   if (!lista) throw new TypeError("Arquivo de perfis inválido: lista de perfis ausente.");
-  return lista.map(validarPerfil);
+  return sanitizeProfiles(lista.map(validarPerfil));
 }
 
 export function mergeProfiles(existing, imported) {

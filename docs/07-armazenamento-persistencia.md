@@ -163,9 +163,18 @@ Ex: `https://exemplo.com/page::1700000000000::abc123`
 ```javascript
 // Detecta formato antigo: fakedata-field-mappings[url] = fields[]
 // Converte para: fakedata-field-mappings[baseUrl].pages[]
-// Gera legacyId: "${url}::legacy"
+// Gera legacyId: "${url}::legacy" (com sufixo -2, -3… se já houver outro com campos diferentes)
 // Preserva todos os dados, não perde mapeamentos
 ```
+
+### Usuário e senha na URL
+Mapeamentos antigos podem ter `pageUrl` e `id` com `https://usuario:senha@site`. A mesma função
+(`migrateLegacyProfiles`) tira essas credenciais dos dois campos (`domain/profile-credentials.js`):
+- roda ao abrir a extensão, é idempotente e só grava quando há o que mudar; não há marca de versão no storage
+- mapeamentos que ficam com a mesma URL continuam todos; um id repetido ganha sufixo `-2`, `-3`…
+- com falha de leitura ou gravação (`runtime.lastError`), a extensão abre, os dados não mudam e a próxima abertura tenta de novo
+- Importar e Exportar mapeamentos, o ZIP de seletores, os Page Objects e o Copiar como limpam por conta própria, sem depender da migração
+- a chave do grupo (`getBaseUrl`) e os endpoints capturados nunca tiveram credenciais: usam só protocolo, host e porta
 
 ## Padrões de Código
 

@@ -2,6 +2,7 @@
 // mapeamentos salvos de um site, um JSON por mapeamento mais um index.json.
 // Lógica pura: não acessa chrome.* nem o DOM. O empacotamento fica em domain/zip.js.
 import { automationFields, automationSelectors } from "./mapping-audit.js";
+import { sanitizeProfiles } from "./profile-credentials.js";
 
 export const SELECTOR_EXPORT_FORMAT = "fakedata-selectors";
 const FORMAT_VERSION = 1;
@@ -93,7 +94,7 @@ export function buildSelectorExport({ baseUrl, profiles, exportedAt, extensionVe
   const taken = new Set(["index.json"]);
   const exportedAtIso = exportedAt.toISOString();
   const pages = [];
-  const pageFiles = (profiles || []).map((profile) => {
+  const pageFiles = sanitizeProfiles(profiles || []).map((profile) => {
     const fields = profile.fields || [];
     const selectors = automationSelectors(fields);
     const usable = automationFields(fields);
