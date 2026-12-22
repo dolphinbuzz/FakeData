@@ -36,7 +36,10 @@ export function initProfileControls({ state, refs, renderPageFields, confirmDial
     const profile = state.savedProfiles.find((item) => item.id === id);
     if (!profile) return;
     state.selectedProfileId = id;
-    state.pageFields = profile.fields.map((field) => ({ ...field, fixed: Boolean(field.fixed), fixedValue: field.fixedValue || "" }));
+    state.pageFields = profile.fields.map((field) => ({
+      ...field, fixed: Boolean(field.fixed), fixedValue: field.fixedValue || "", ownValue: Boolean(field.ownValue)
+    }));
+    state.sameValueByType = profile.sameValueByType !== false;
     renderPageFields();
     if (pageFieldsStatus) pageFieldsStatus.textContent = `Mapeamento "${profile.name}" carregado.`;
   }
@@ -90,6 +93,7 @@ export function initProfileControls({ state, refs, renderPageFields, confirmDial
       dataType: field.dataType,
       fixed: Boolean(field.fixed),
       fixedValue: field.fixed ? field.fixedValue || "" : "",
+      ownValue: Boolean(field.ownValue),
       selectorRule: field.selectorRule || "",
       selectorStatus: field.selectorStatus || "stable",
       selectorSuggestion: field.selectorSuggestion || "",
@@ -106,6 +110,8 @@ export function initProfileControls({ state, refs, renderPageFields, confirmDial
         name: name.trim(),
         pageUrl: state.activePageUrl,
         fields: mappings,
+        // Perfis antigos não têm o campo: ausente vale como ligado.
+        sameValueByType: state.sameValueByType !== false,
         audit: getMappingAudit(state.pageFields)
       };
       application.pages = existing
@@ -113,9 +119,47 @@ export function initProfileControls({ state, refs, renderPageFields, confirmDial
         : application.pages.concat(profile);
       stored[state.activeBaseUrl] = application;
       chrome.storage.local.set({ "fakedata-field-mappings": stored }, () => {
+        if (chrome.runtime.lastError) {
+          if (pageFieldsStatus) pageFieldsStatus.textContent = "Não foi possível salvar o mapeamento.";
+          return;
+        }
         state.selectedProfileId = profile.id;
         updateSavedProfiles(application.pages);
         if (pageFieldsStatus) pageFieldsStatus.textContent = `Mapeamento "${profile.name}" salvo.`;
+      });
+    });
+  }
+
+  // Grava só a opção "Mesmo valor em campos do mesmo tipo" no perfil selecionado.
+  // callback(error): error é null quando gravou ou quando não há perfil selecionado.
+  function persistSameValueByType(enabled, callback = () => {}) {
+    const selectedId = state.selectedProfileId;
+    const baseUrl = state.activeBaseUrl;
+    if (!selectedId || !baseUrl) {
+      callback(null);
+      return;
+    }
+    chrome.storage.local.get({ "fakedata-field-mappings": {} }, (result) => {
+      if (chrome.runtime.lastError) {
+        callback(chrome.runtime.lastError);
+        return;
+      }
+      const stored = result["fakedata-field-mappings"] || {};
+      const application = stored[baseUrl];
+      const pages = application && Array.isArray(application.pages) ? application.pages : [];
+      if (!pages.some((profile) => profile.id === selectedId)) {
+        callback(null);
+        return;
+      }
+      application.pages = pages.map((profile) =>
+        profile.id === selectedId ? { ...profile, sameValueByType: enabled } : profile);
+      chrome.storage.local.set({ "fakedata-field-mappings": stored }, () => {
+        const error = chrome.runtime.lastError || null;
+        if (!error) {
+          state.savedProfiles = state.savedProfiles.map((profile) =>
+            profile.id === selectedId ? { ...profile, sameValueByType: enabled } : profile);
+        }
+        callback(error);
       });
     });
   }
@@ -184,6 +228,7 @@ export function initProfileControls({ state, refs, renderPageFields, confirmDial
     getCurrentProfile,
     openMappingModal,
     persistPageMapping,
+    persistSameValueByType,
     openRenameBrandModal,
     clearSelection
   };
