@@ -107,6 +107,29 @@ generateMappedValue(type, context, inputType, options)
 // O Renavam é sempre gerado com 11 dígitos, sem pontuação.
 ```
 
+## Conferência de documentos (`domain/document-check.js`)
+
+Usada por **Conferir documento** (aba Gerar dados) e pensada para ser reaproveitada. Pura: sem DOM, rede, storage ou console.
+
+```javascript
+validateDocument(type, raw)
+// → { type, value, length, valid: true | false | null, reason, expectedLength?, checkDigits?: { expected, informed } }
+// type: DOCUMENT_TYPES (cpf, cnpj, cnh, pis, titulo-eleitor, renavam, chassi, placa, cartao, rg, inscricao-estadual)
+// reason: VALIDATION_REASONS (valid, empty, unknown-type, invalid-characters, invalid-length,
+//         repeated-characters, check-digit-mismatch, invalid-format, no-check-digit)
+detectDocumentTypes(raw)          // todos os tipos em que o dígito fecha (sem RG/IE)
+analyzeDocument(raw, mode)        // mode "auto" ou um tipo → { activeType, validTypes, candidates, result }
+describeDocumentCheck(analysis)   // { tone, message, detail } em pt-BR para a interface
+formatDocument(type, raw)         // máscara do tipo ou null; tipos sem máscara oficial saem sem pontuação
+unformatDocument(type, raw)       // tira espaços, pontos, traços e barras
+```
+
+- Não há algoritmo novo: cada tipo usa o validador do gerador (`validarCPF`, `validarCNPJ`, `validarCnh`, `validarPis`, `validarTituloEleitor`, `validarRenavam`, `validarChassi`, `validarPlaca`, `validarLuhn`). O dígito esperado sai de testar, com o próprio validador, cada candidato das posições verificadoras (até 100)
+- A pontuação é tirada antes de validar (o Renavam colado como `006.398.849-62` é conferido como `00639884962`); letras viram maiúsculas
+- Sequência de um caractere só é `repeated-characters` em todos os tipos com dígito (o `validarPis` sozinho aceita `00000000000`)
+- RG e IE: `valid: null` com `no-check-digit`; nunca são "válidos". Placa: só formato (`valid: true` sem dígito)
+- PIS e Renavam usam os mesmos pesos: todo Renavam válido também fecha como PIS. Cartão só entra na detecção automática com 13, 15, 16 ou 19 dígitos, para o Luhn não aparecer por acaso em CNPJ (14) e título (12)
+
 ## Arquivos Relacionados
 - `src/scripts/generators.js` - API pública (barrel)
 - `src/scripts/generators/` - Implementação por domínio (`documents.js` concentra os dígitos verificadores)

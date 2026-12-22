@@ -408,6 +408,41 @@
           <svg class="generate-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3"></path></svg>
           <span>Gerar <span id="generate-label">Pessoa</span></span>
         </button>
+
+        <!-- Conferir documento colado pelo QA: processado só no navegador, nada é guardado. -->
+        <div class="format-options document-check">
+          <details id="document-check" class="format-options-collapsible">
+            <summary class="options-label" qa-selector="generator-summary-document-check">Conferir documento</summary>
+            <div class="document-check-body">
+              <div class="document-check-fields">
+                <label class="document-check-field" for="document-check-input">
+                  <span class="options-label">Documento</span>
+                  <input id="document-check-input" qa-selector="generator-input-document-check" class="option-select" type="text" placeholder="529.982.247-25" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="document-check-result">
+                </label>
+                <label class="document-check-field" for="document-check-type">
+                  <span class="options-label">Conferir como</span>
+                  <select id="document-check-type" qa-selector="generator-select-document-check-type" class="option-select">
+                    <option value="auto">Detectar automaticamente</option>
+                  </select>
+                </label>
+              </div>
+              <div id="document-check-result" qa-selector="generator-text-document-check-result" class="document-check-result" role="status" aria-live="polite" data-tone="idle">
+                <svg class="document-check-icon icon-valid" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"></path></svg>
+                <svg class="document-check-icon icon-invalid" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+                <svg class="document-check-icon icon-neutral" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v6M12 7.5v.5"></path></svg>
+                <div class="document-check-text">
+                  <p id="document-check-message" qa-selector="generator-text-document-check-message" class="document-check-message"></p>
+                  <p id="document-check-detail" qa-selector="generator-text-document-check-detail" class="document-check-detail"></p>
+                </div>
+              </div>
+              <div class="document-check-actions">
+                <button id="document-check-copy-masked" qa-selector="generator-button-document-check-copy-masked" class="copy-all-button" type="button" disabled>Copiar com máscara</button>
+                <button id="document-check-copy-raw" qa-selector="generator-button-document-check-copy-raw" class="copy-all-button" type="button" disabled>Copiar sem máscara</button>
+              </div>
+              <p class="options-hint">Conferido só neste navegador: o documento não é enviado nem guardado.</p>
+            </div>
+          </details>
+        </div>
       </section>
 
       <section id="result-section" qa-selector="result-section-main" class="result-section is-hidden" aria-live="polite">

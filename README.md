@@ -52,6 +52,10 @@ Pessoa e Empresa usam endereços reais: CEP, rua, bairro, cidade, UF e coordenad
 
 O painel mostra os campos do primeiro registro como amostra. O logradouro aparece como **Rua** (em Pessoa, dentro da seção Endereço, junto de CEP, número, bairro, cidade e estado); nos arquivos exportados e no histórico a coluna continua se chamando `Endereço`. Em Pessoa, os campos ficam agrupados por assunto (Identificação, Contato, Endereço, Documentos, Financeiro, Digital e técnico): todos começam fechados, e um grupo que você abrir continua aberto nas próximas gerações. O campo **Buscar dado**, acima dos campos, filtra pelo nome enquanto você digita (sem diferenciar maiúsculas nem acentos; "ome" mostra Nome, Nome fantasia etc.; "endereço" e "logradouro" também encontram a Rua). Em Pessoa, as seções com resultado abrem e as demais somem; limpar a busca (no X, com Esc ou apagando o texto) devolve as seções como estavam. O texto continua ao gerar de novo ou trocar de tipo, e o filtro vale para o novo resultado. Os arquivos CSV usam UTF-8, cabeçalho e proteção contra fórmulas de planilha.
 
+### Conferir documento
+
+Abaixo do botão Gerar, o recolhível **Conferir documento** valida um documento que você recebeu num bug ou numa planilha, sem recorrer a sites de terceiros. Cole o valor (com ou sem pontuação) e o resultado aparece na hora: "Válido como CPF" ou o motivo, como "Inválido como CPF: dígito verificador esperado 5". O tipo é detectado sozinho (CPF, CNPJ inclusive alfanumérico, CNH, PIS, título de eleitor, Renavam, chassi, placa e cartão); se o dígito fechar em mais de um, todos aparecem, e **Conferir como** escolhe o tipo. RG e inscrição estadual não têm dígito verificador nacional e aparecem como "sem validação de dígito". **Copiar com máscara** e **Copiar sem máscara** usam o tipo conferido. O documento é conferido só no navegador: não é enviado, não vai para o histórico nem para o armazenamento, e o campo é limpo ao trocar de painel.
+
 ### Pessoa
 
 Gera nome simples ou composto com dois sobrenomes distintos, CPF, RG, sexo, e-mail, telefone, data de nascimento, filiação, profissão, renda e endereço completo. O CPF pode ser exibido com ou sem pontuação.
@@ -187,7 +191,7 @@ Seletores inválidos são sinalizados no próprio campo. O gerador prioriza `id`
 
 ## Armazenamento e privacidade
 
-Perfis, valores fixos, valores usados, catálogo de veículos, preferência de UF e aparência são salvos apenas no armazenamento local do navegador. O mapeamento de endpoints fica só em memória (`chrome.storage.session`), com credenciais já mascaradas, e é apagado ao exportar, descartar ou fechar o navegador. A extensão não possui backend nem envia os dados para a internet. Consulte `PRIVACY_POLICY.md` ou o link **Privacidade** no rodapé para detalhes.
+Perfis, valores fixos, valores usados, catálogo de veículos, preferência de UF e aparência são salvos apenas no armazenamento local do navegador. Documentos colados em **Conferir documento** não são guardados nem enviados. O mapeamento de endpoints fica só em memória (`chrome.storage.session`), com credenciais já mascaradas, e é apagado ao exportar, descartar ou fechar o navegador. A extensão não possui backend nem envia os dados para a internet. Consulte `PRIVACY_POLICY.md` ou o link **Privacidade** no rodapé para detalhes.
 
 ## Segurança
 

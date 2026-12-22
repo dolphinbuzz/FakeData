@@ -51,6 +51,14 @@ chrome.windows.getCurrent((win) => {
 - Botão "Copiar JSON" → clipboard com objeto completo
 - Menu "Baixar" (`#download-menu-button`) com JSON, CSV, SQL e XML; desativado sem registros válidos
 
+### Conferir documento
+- Recolhível `<details id="document-check">` abaixo do botão Gerar, fora de "Opções de CPF"; só aparece onde a aba Gerar dados aparece (painel lateral e aba, não no popup)
+- Campo `#document-check-input` (`autocomplete="off"`, `spellcheck="false"`) e seletor **Conferir como** (`#document-check-type`): "Detectar automaticamente" (padrão) e um item por tipo, criados em `ui/document-checker.js` a partir de `DOCUMENT_TYPE_LABELS`
+- Confere a cada tecla (`analyzeDocument` + `describeDocumentCheck` de `domain/document-check.js`). Resultado em `#document-check-result` (`role="status"`, `aria-live="polite"`) com `data-tone`: `valid` (token `--success` sobre `--ok-soft`, ícone de visto), `invalid` (`--danger` sobre `--danger-soft`, ícone de X), `neutral` (RG/IE "sem validação de dígito" e "Tipo não reconhecido", ícone de informação) e `idle` (vazio, sem ocupar espaço). Ícone + texto, nunca só cor; "válido" nunca usa o azul de destaque
+- Automático: lista todos os tipos em que o dígito fecha ("Válido como CPF, PIS e Renavam"); a máscara segue o primeiro, ou o tipo cuja máscara bate com o texto colado. Sem tipo válido, confere pelo primeiro tipo com o mesmo tamanho e diz qual foi usado
+- **Copiar com máscara** / **Copiar sem máscara** (`copyText`): desativados sem entrada; com máscara exige tipo reconhecido e tamanho certo. CNH, Renavam, chassi e IE não têm máscara: as duas cópias saem iguais e o detalhe avisa
+- Privacidade: o valor é inserido só por `textContent`, nada vai para storage, histórico, rede ou console, e um `MutationObserver` no `hidden` de `#generator-panel` limpa campo, seletor e resultado ao sair do painel
+
 ### Catálogo de Veículos (Modal)
 - Trigger: Botão "Cadastrar Marca x Modelo" (só em Veículo)
 - Lista: todas as marcas (catálogo padrão + personalizadas) em ordem alfabética pt-BR, cada uma num `<details>` recolhido (`.vehicle-brand-row`) com etiqueta "Padrão" ou "Personalizada" e o total de modelos; a lista rola dentro do modal e as marcas abertas continuam abertas depois de salvar
@@ -234,6 +242,7 @@ Atributo para os testes automatizados da própria extensão (Playwright, Cypress
 - `src/scripts/app.js` - Composição dos controladores, bootstrap e coordenação de abas/mensagens
 - `src/scripts/ui/generator-panel.js` - Gerador, resultado e exportação JSON/CSV
 - `src/scripts/ui/vehicle-catalog-panel.js` - CRUD e modal do catálogo de veículos
+- `src/scripts/ui/document-checker.js` e `src/scripts/domain/document-check.js` - Conferir documento (validação, detecção de tipo e máscara)
 - `src/scripts/ui/selector-playground.js` - Subaba Testar seletor
 - `src/scripts/ui/action-menu.js` - Menus ⋯ e painel de opções de preenchimento
 - `src/scripts/domain/result-groups.js` - Grupos dos resultados de Pessoa
