@@ -47,14 +47,24 @@ function getAdapter(format) {
 // Senhas e cartões (e segredos como JWT e chave de API) saem mascarados no fixture por padrão.
 const SENSITIVE_TYPES = new Set(["password", "creditCard", "cardExpiry", "cardCvv", "jwt", "apiKey"]);
 
+// Perfis salvos pelo "Salvar" da subaba Campos não guardavam tagName/inputType; o locator
+// termina com o type (ou a tag) do elemento (rota-rótulo-tipo, selector-engine.js).
+const LOCATOR_KINDS = new Set(["select", "checkbox", "radio", "file", "password", "date", "textarea", "button", "submit", "reset", "image"]);
+
+function elementKind(field) {
+  if (field.inputType) return String(field.inputType).toLowerCase();
+  const last = String(field.locatorName || "").split("-").pop().toLowerCase();
+  return LOCATOR_KINDS.has(last) ? last : "";
+}
+
 function isSensitive(field) {
-  return field.inputType === "password" || SENSITIVE_TYPES.has(resolveFieldType(field));
+  return elementKind(field) === "password" || SENSITIVE_TYPES.has(resolveFieldType(field));
 }
 
 // O que o Page Object faz com o campo, pelo elemento salvo no mapeamento.
 function fieldAction(field) {
-  if (isSelectorOnlyField(field)) return "click";
-  const inputType = String(field.inputType || "").toLowerCase();
+  const inputType = elementKind(field);
+  if (isSelectorOnlyField(field) || ["button", "submit", "reset", "image"].includes(inputType)) return "click";
   const type = resolveFieldType(field);
   if (inputType === "file" || type === "file") return "upload";
   if (String(field.tagName || "").toLowerCase() === "select" || inputType.startsWith("select")) return "select";
@@ -115,7 +125,7 @@ function normalizeValue(field, value) {
   if (field.valueType === "boolean") return toBoolean(value);
   const text = String(value ?? "");
   const brDate = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text);
-  if (brDate && String(field.source.inputType || "").toLowerCase() === "date") return `${brDate[3]}-${brDate[2]}-${brDate[1]}`;
+  if (brDate && elementKind(field.source) === "date") return `${brDate[3]}-${brDate[2]}-${brDate[1]}`;
   return text;
 }
 

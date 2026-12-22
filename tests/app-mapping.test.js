@@ -444,6 +444,18 @@ describe("popup app - salvamento de mapeamentos", () => {
     expect(getPageFieldsStatus()).toBe('Mapeamento "Cadastro principal" salvo.');
   });
 
+  it("guarda o elemento e o tipo inferido de cada campo (para o Exportar como Page Object), nunca o valor", async () => {
+    click("#save-mappings-button");
+    document.querySelector("#mapping-name-input").value = "Cadastro principal";
+    click("#mapping-modal-confirm");
+    await nextTick();
+
+    const [email, cpf] = appUtils.getStorageData()["fakedata-field-mappings"]["https://sistema.example.test"].pages[0].fields;
+    expect(email).toMatchObject({ tagName: "input", inputType: "email", inferredType: "email" });
+    expect(cpf).toMatchObject({ tagName: "input", inputType: "text", inferredType: "cpf" });
+    expect(email).not.toHaveProperty("value");
+  });
+
   it("exporta os mapeamentos salvos em arquivo JSON", async () => {
     click("#save-mappings-button");
     document.querySelector("#mapping-name-input").value = "Cadastro principal";

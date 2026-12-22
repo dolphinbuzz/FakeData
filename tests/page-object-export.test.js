@@ -90,6 +90,21 @@ describe("buildPageModels", () => {
     ]);
   });
 
+  it("perfil salvo sem tagName/inputType: deduz o elemento pelo fim do locator", () => {
+    // "Salvar" da subaba Campos guardava só seletor, rótulo, tipo e locator (rota-rótulo-tipo do elemento).
+    const [model] = buildPageModels([{ id: "s", name: "Salvo", pageUrl: "https://app.test/s", fields: [
+      { key: "a", selector: "#uf", label: "Estado", dataType: "state", locatorName: "cadastro-estado-select" },
+      { key: "b", selector: "#aceito", label: "Aceito", dataType: "auto", locatorName: "cadastro-aceito-checkbox" },
+      { key: "c", selector: "#sexo-f", label: "Feminino", dataType: "auto", locatorName: "cadastro-feminino-radio" },
+      { key: "d", selector: "#senha", label: "Senha", dataType: "auto", locatorName: "cadastro-senha-password" },
+      { key: "e", selector: "#foto", label: "Foto", dataType: "auto", locatorName: "cadastro-foto-file" },
+      { key: "f", selector: "#ok", label: "Enviar", dataType: "auto", locatorName: "cadastro-enviar-submit" },
+      { key: "g", selector: "#nome", label: "Nome", dataType: "name", locatorName: "cadastro-nome-text" }
+    ] }]);
+    expect(model.fields.map((field) => field.action)).toEqual(["select", "check", "choose", "fill", "upload", "click", "fill"]);
+    expect(model.fields.find((field) => field.identifier === "senha").sensitive).toBe(true);
+  });
+
   it("deduz a ação de cada campo pelo elemento", () => {
     const [model] = buildPageModels([cadastro]);
     expect(Object.fromEntries(model.fields.map((field) => [field.identifier, field.action]))).toEqual({

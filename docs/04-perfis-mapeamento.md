@@ -25,6 +25,13 @@ Estrutura hierárquica por Base URL:
 }
 ```
 
+Cada campo salvo por **Salvar** guarda `key`, `selector`, `label`, `dataType`, `fixed`, `fixedValue`, `selectorRule`, `selectorStatus`, `selectorSuggestion` e `locatorName` e, quando o scan os informa, `tagName`, `inputType` e `inferredType` (metadados do elemento, nunca o valor digitado). Os três últimos servem ao **Exportar como** Page Object (API certa de cada elemento e valor gerado para campos em `auto`); perfis salvos antes não os têm, e a exportação deduz o elemento pelo fim do `locatorName` (`-select`, `-checkbox`, `-radio`, `-password`, `-file`…).
+
+#### `fakedata-export-format`
+```json
+"playwright-ts"  // último formato usado em Exportar como / Copiar como (Editar seletores)
+```
+
 #### `fakedata-vehicle-catalog`
 ```json
 [

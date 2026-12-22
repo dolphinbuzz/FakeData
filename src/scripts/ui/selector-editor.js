@@ -245,7 +245,7 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, c
     const openArticle = list.querySelector(".selector-editor-profile.is-open");
     if (openArticle) {
       const menu = openArticle.querySelector(".format-menu");
-      copyMenu = initActionMenu(openArticle.querySelector(".selector-editor-copy-as"), menu, { initialFocus: () => formatItem(menu, lastFormat) });
+      copyMenu = initActionMenu(openArticle.querySelector(".selector-editor-copy-as"), menu, { initialFocus: () => formatItem(menu, lastFormat), keepInViewport: true });
     }
   }
 
@@ -483,7 +483,7 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, c
 
   if (exportFormats) exportFormats.innerHTML = exportFormatItemsMarkup();
   if (exportButton && exportMenu) {
-    initActionMenu(exportButton, exportMenu, { initialFocus: () => formatItem(exportMenu, lastFormat) });
+    initActionMenu(exportButton, exportMenu, { initialFocus: () => formatItem(exportMenu, lastFormat), keepInViewport: true });
     exportMenu.addEventListener("click", (event) => {
       const item = event.target.closest("[data-format]");
       if (item) exportAll(item.dataset.format);

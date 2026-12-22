@@ -680,6 +680,13 @@ h2 {
   left: 0;
 }
 
+/* Sem espaço à direita (botão no fim da linha), o menu abre para a esquerda. */
+.selector-editor-export .action-menu.opens-left,
+.selector-editor-actions .action-menu.opens-left {
+  right: 0;
+  left: auto;
+}
+
 .menu-caret {
   margin-left: 2px;
   color: var(--muted);
@@ -690,10 +697,12 @@ h2 {
 }
 
 /* Cada formato diz o nome e, embaixo, o que sai (arquivo e conteúdo). */
-.format-menu-item {
+.action-menu.format-menu .format-menu-item {
   flex-direction: column;
   align-items: flex-start;
+  justify-content: flex-start;
   gap: 2px;
+  text-align: left;
 }
 
 .format-menu-name {
