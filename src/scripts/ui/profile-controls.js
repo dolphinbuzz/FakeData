@@ -97,7 +97,12 @@ export function initProfileControls({ state, refs, renderPageFields, confirmDial
       selectorRule: field.selectorRule || "",
       selectorStatus: field.selectorStatus || "stable",
       selectorSuggestion: field.selectorSuggestion || "",
-      locatorName: field.locatorName || ""
+      locatorName: field.locatorName || "",
+      // Elemento e tipo inferido: usados pelo "Exportar como" Page Object (API certa e valor
+      // gerado para campos em "auto"). Só metadados do scan, nunca o valor digitado.
+      ...(field.tagName ? { tagName: field.tagName } : {}),
+      ...(field.inputType ? { inputType: field.inputType } : {}),
+      ...(field.inferredType ? { inferredType: field.inferredType } : {})
     }));
     chrome.storage.local.get({ "fakedata-field-mappings": {} }, (result) => {
       const stored = result["fakedata-field-mappings"] || {};

@@ -1,14 +1,20 @@
 // Subaba "Editar seletores": lista todos os mapeamentos salvos (de todos os sites) e,
 // ao abrir um deles, permite editar o seletor CSS e o tipo de dado de cada campo.
-// "Exportar todos os seletores" baixa um ZIP com os mapeamentos do site monitorado.
+// "Exportar como" baixa um ZIP com os mapeamentos do site monitorado (seletores em JSON ou
+// Page Objects com fixture); "Copiar como", no cartão aberto, copia um mapeamento (ADR 020).
 import { ACTIONS } from "../messages.js";
 import { MAPPING_TYPES } from "../data/mapping-types.js";
 import { escapeHtml } from "../domain/html-utils.js";
 import { qaSelectorAttr } from "../domain/qa-selector.js";
 import { getMappingAudit } from "../domain/mapping-audit.js";
 import { buildSelectorExport } from "../domain/selector-export.js";
+import { buildPageObjectExport, createExportSeed, renderPageObject } from "../domain/page-object-export.js";
+import { normalizeSeed } from "../domain/random-source.js";
 import { createZip } from "../domain/zip.js";
 import { readAllProfiles, writeProfiles } from "../services/profiles-repository.js";
+import { readExportFormat, writeExportFormat } from "../services/export-preferences.js";
+import { initActionMenu } from "./action-menu.js";
+import { copyFormatItemsMarkup, exportFormatItemsMarkup, formatItem, formatText } from "./export-format-menu.js";
 
 // Valida só a sintaxe do seletor (o popup não enxerga a página monitorada).
 export function isValidCssSelector(selector) {
@@ -73,9 +79,14 @@ function extensionVersion() {
   }
 }
 
-export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, downloadFile, onProfilesSaved, onMarksChanged, confirmDialog = () => Promise.resolve(false) }) {
-  const { list, status, exportButton, exportHint } = refs;
+export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, copyText, downloadFile, getSeed = () => "", onProfilesSaved, onMarksChanged, confirmDialog = () => Promise.resolve(false) }) {
+  const { list, status, exportButton, exportHint, exportMenu, exportFormats, revealToggle } = refs;
   let groups = [];
+  // Último formato usado (Exportar como e Copiar como): recebe o foco quando o menu abre.
+  let lastFormat = "";
+  readExportFormat((format) => { lastFormat = format; });
+  // Menu "Copiar como" do cartão aberto: recriado a cada renderização.
+  let copyMenu = null;
   // Mapeamento aberto: { baseUrl, id }. Só um por vez, para a edição não se espalhar.
   let openProfile = null;
 
@@ -165,7 +176,10 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, d
     return `
       <div class="selector-editor-actions">
         <button class="generate-button compact-button selector-editor-save" qa-selector="selector-editor-button-save" type="button" disabled>${icon("save")}<span>Salvar alterações</span></button>
-        <button class="copy-all-button selector-editor-copy-json" qa-selector="selector-editor-button-copy-json" type="button">${icon("copy")}<span>Copiar JSON</span></button>
+        <div class="menu-anchor">
+          <button class="copy-all-button selector-editor-copy-as" qa-selector="selector-editor-button-copy-as" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="selector-editor-copy-menu">${icon("copy")}<span>Copiar como</span> <span class="menu-caret" aria-hidden="true">▾</span></button>
+          <div id="selector-editor-copy-menu" class="action-menu format-menu" qa-selector="selector-editor-menu-copy" role="menu" aria-label="Copiar este mapeamento como" hidden>${copyFormatItemsMarkup()}</div>
+        </div>
         <button class="copy-all-button selector-editor-add" qa-selector="selector-editor-button-add" type="button" aria-expanded="false">${icon("plus")}<span>Adicionar seletor</span></button>
       </div>${addFormMarkup()}
       <label class="selector-editor-name-field">
@@ -190,7 +204,7 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, d
     let message;
     if (!baseUrl) message = "Abra uma página do site para exportar os seletores dele.";
     else if (!group) message = `Nenhum mapeamento salvo para ${baseUrl}. Salve um mapeamento na subaba "Campos" para exportar.`;
-    else message = `Baixa um ZIP com os ${group.profiles.length} mapeamento(s) de ${baseUrl}, um arquivo JSON por página.`;
+    else message = `Baixa um ZIP com os ${group.profiles.length} mapeamento(s) de ${baseUrl}: seletores em JSON ou Page Objects com fixture.`;
     exportButton.disabled = !group;
     exportButton.title = message;
     if (exportHint) exportHint.textContent = message;
@@ -199,6 +213,9 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, d
   function render() {
     updateExportButton();
     if (!list) return;
+    // O menu do cartão anterior sai do DOM: fecha antes, para soltar o listener do documento.
+    if (copyMenu) copyMenu.close();
+    copyMenu = null;
     if (!groups.length) {
       list.innerHTML = "";
       setStatus('Nenhum seletor salvo ainda. Mapeie uma página na subaba "Campos" e clique em "Salvar".');
@@ -225,6 +242,11 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, d
             </article>`;
         }).join("")}
       </section>`).join("");
+    const openArticle = list.querySelector(".selector-editor-profile.is-open");
+    if (openArticle) {
+      const menu = openArticle.querySelector(".format-menu");
+      copyMenu = initActionMenu(openArticle.querySelector(".selector-editor-copy-as"), menu, { initialFocus: () => formatItem(menu, lastFormat), keepInViewport: true });
+    }
   }
 
   function refresh() {
@@ -314,10 +336,33 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, d
     });
   }
 
-  // Mesmo "Copiar JSON" da subaba Campos, aplicado a todo o perfil salvo.
-  function copyJson(article) {
+  function rememberFormat(format) {
+    lastFormat = format;
+    writeExportFormat(format);
+  }
+
+  // "Copiar como": JSON é o mesmo "Copiar JSON" da subaba Campos; os outros formatos copiam o
+  // Page Object do mapeamento salvo (edições não salvas não entram). A confirmação "✓" aparece
+  // no botão Copiar como, que recebe o foco de volta, e o texto é anunciado no aviso do cartão.
+  function copyAs(article, format) {
     const profile = findProfile(article.dataset.baseUrl, article.dataset.profileId);
-    if (profile && copyMappingJson) copyMappingJson(profile.fields || [], article.querySelector(".selector-editor-copy-json"));
+    const button = article.querySelector(".selector-editor-copy-as");
+    const feedback = article.querySelector(".selector-editor-feedback");
+    if (!profile) return;
+    rememberFormat(format);
+    if (button) button.focus();
+    let copying;
+    try {
+      copying = format === "json"
+        ? copyMappingJson && copyMappingJson(profile.fields || [], button)
+        : copyText && copyText(renderPageObject(format, profile, { extensionVersion: extensionVersion(), exportedAt: new Date() }), button);
+    } catch (error) {
+      console.error("Não foi possível gerar o código do mapeamento.", error);
+      if (feedback) feedback.textContent = "Não foi possível gerar o código deste mapeamento.";
+      return;
+    }
+    if (feedback) feedback.textContent = formatText(format).copied;
+    return copying;
   }
 
   function save(article) {
@@ -382,9 +427,11 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, d
   // Exporta o que está salvo no storage (relido agora, para incluir o que o mapeamento
   // automático gravou com a subaba aberta). Edições ainda não salvas do mapeamento aberto
   // não entram: o status avisa, e elas continuam na tela.
-  function exportAll() {
+  function exportAll(format = "json") {
     const baseUrl = state.activeBaseUrl;
     if (!baseUrl || !downloadFile) return;
+    rememberFormat(format);
+    if (exportButton) exportButton.focus();
     const openArticle = list && list.querySelector(".selector-editor-profile.is-open");
     const openSaved = openArticle && openArticle.dataset.baseUrl === baseUrl && isDirty(openArticle)
       ? findProfile(openArticle.dataset.baseUrl, openArticle.dataset.profileId)
@@ -401,12 +448,32 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, d
       }
       try {
         const exportedAt = new Date();
-        const exported = buildSelectorExport({ baseUrl, profiles: group.profiles, exportedAt, extensionVersion: extensionVersion() });
-        downloadFile(createZip(exported.files, exportedAt), exported.fileName, "application/zip");
         const pending = openSaved
           ? ` O mapeamento "${openSaved.name || "Sem nome"}" tem alterações não salvas, que não entraram no ZIP: clique em Salvar alterações e exporte de novo.`
           : "";
-        setStatus(`${exported.pageCount} página(s) de ${baseUrl} exportada(s) em ${exported.fileName}.${pending}`);
+        if (format === "json") {
+          const exported = buildSelectorExport({ baseUrl, profiles: group.profiles, exportedAt, extensionVersion: extensionVersion() });
+          downloadFile(createZip(exported.files, exportedAt), exported.fileName, "application/zip");
+          setStatus(`${exported.pageCount} página(s) de ${baseUrl} exportada(s) em ${exported.fileName}.${pending}`);
+          return;
+        }
+        // A seed de Gerar dados, se houver; sem ela, uma seed nova escrita no fixture para reproduzir.
+        const typedSeed = normalizeSeed(getSeed());
+        const seed = typedSeed || createExportSeed();
+        const exported = buildPageObjectExport({
+          format,
+          baseUrl,
+          profiles: group.profiles,
+          exportedAt,
+          extensionVersion: extensionVersion(),
+          seed,
+          seedSource: typedSeed ? "generator" : "random",
+          revealSensitive: revealToggle ? revealToggle.getAttribute("aria-checked") === "true" : false
+        });
+        downloadFile(createZip(exported.files, exportedAt), exported.fileName, "application/zip");
+        const seedText = typedSeed ? `a seed "${seed}" de Gerar dados` : `a seed "${seed}", gerada agora`;
+        const masked = exported.maskedCount ? ` ${exported.maskedCount} valor(es) de senha ou cartão saíram mascarados.` : "";
+        setStatus(`${exported.pageCount} Page Object(s) de ${baseUrl} exportado(s) em ${exported.fileName}, com fixture.json gerado com ${seedText}.${masked}${pending}`);
       } catch (error) {
         console.error("Não foi possível exportar os seletores.", error);
         setStatus("Não foi possível exportar os seletores. Tente novamente.");
@@ -414,7 +481,18 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, d
     });
   }
 
-  if (exportButton) exportButton.addEventListener("click", exportAll);
+  if (exportFormats) exportFormats.innerHTML = exportFormatItemsMarkup();
+  if (exportButton && exportMenu) {
+    initActionMenu(exportButton, exportMenu, { initialFocus: () => formatItem(exportMenu, lastFormat), keepInViewport: true });
+    exportMenu.addEventListener("click", (event) => {
+      const item = event.target.closest("[data-format]");
+      if (item) exportAll(item.dataset.format);
+      // Opção do fixture: marca e desmarca sem fechar o menu.
+      if (event.target.closest(".format-menu-check")) {
+        revealToggle.setAttribute("aria-checked", String(revealToggle.getAttribute("aria-checked") !== "true"));
+      }
+    });
+  }
 
   function addFormParts(article) {
     return {
@@ -682,7 +760,7 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, d
       else if (event.target.closest(".selector-editor-save")) save(article);
       else if (event.target.closest(".selector-editor-discard")) remove(article);
       else if (event.target.closest(".selector-editor-trash")) remove(article);
-      else if (event.target.closest(".selector-editor-copy-json")) copyJson(article);
+      else if (event.target.closest(".selector-editor-copy-format")) copyAs(article, event.target.closest(".selector-editor-copy-format").dataset.format);
       else if (event.target.closest(".selector-editor-add-insert")) insertSelector(article);
       else if (event.target.closest(".selector-editor-add-cancel")) setAddFormOpen(article, false);
       else if (event.target.closest(".selector-editor-add")) {
