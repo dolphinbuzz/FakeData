@@ -3,19 +3,23 @@
 //
 // O registro bruto vem da página (endpoint-recorder.js, no mundo MAIN), então é tratado
 // como entrada não confiável: tudo é validado e limitado antes de ir para o storage.
+import { sanitizeShape } from "./endpoint-shape.js";
 
 // Chaves em chrome.storage.session (some ao fechar o navegador).
 export const ENDPOINT_SESSION_KEY = "fakedata-endpoint-mapping";
 export const ENDPOINT_REQUEST_PREFIX = "fakedata-endpoint-request:";
 // Contador de requisições gravadas na sessão inteira (todas as páginas).
 export const ENDPOINT_COUNT_KEY = "fakedata-endpoint-count";
+// Soma, em bytes, das estruturas de resposta gravadas (teto TOTAL_SHAPE_BYTES_LIMIT).
+export const ENDPOINT_SHAPE_SIZE_KEY = "fakedata-endpoint-shape-size";
 // IDs dos content scripts registrados enquanto o mapeamento está ativo.
 export const ENDPOINT_SCRIPT_IDS = Object.freeze({
   recorder: "fakedata-endpoint-recorder",
   collector: "fakedata-endpoint-collector"
 });
 // Limites: corpo guardado (caracteres), requisições por página carregada e na sessão inteira.
-// 500 x 16 KB fica abaixo da cota de 10 MB do chrome.storage.session.
+// 500 x 16 KB somados ao teto das estruturas de resposta (1,5 MB, em endpoint-shape.js) ficam
+// abaixo da cota de 10 MB do chrome.storage.session.
 export const BODY_LIMIT = 16 * 1024;
 export const MAX_REQUESTS_PER_PAGE = 200;
 export const MAX_TOTAL_REQUESTS = 500;
@@ -97,7 +101,7 @@ function headerPlaceholder(name, value, keepPlaceholders = false) {
   return null;
 }
 
-function isSensitiveField(name) {
+export function isSensitiveField(name) {
   return SENSITIVE_FIELD_PATTERN.test(String(name));
 }
 
@@ -303,6 +307,8 @@ export function sanitizeCapturedRequest(rawRequest, { keepPlaceholders = false }
     durationMs: toNonNegativeInteger(rawRequest.durationMs, 3600000),
     responseContentType: isString(rawRequest.responseContentType) ? rawRequest.responseContentType.slice(0, 200) : "",
     tokenPaths,
+    // Só nomes e tipos dos campos da resposta; nunca valores.
+    responseShape: sanitizeShape(rawRequest.responseShape),
     sensitive
   };
 }
@@ -372,7 +378,8 @@ export function normalizePath(pathname) {
 /**
  * Agrupa por método + origem + path normalizado, evitando duplicatas da mesma chamada.
  * Ordena por host, path e método. Cada grupo guarda uma amostra (a primeira, ou a primeira
- * com token na resposta) e os ids de todas as capturas.
+ * com token na resposta), os ids e as requisições de todas as capturas (a documentação une os
+ * tipos e os status de todas).
  */
 export function groupRequests(requests) {
   const groups = new Map();
@@ -389,6 +396,7 @@ export function groupRequests(requests) {
     if (existing) {
       existing.count += 1;
       existing.ids.push(request.id);
+      existing.requests.push(request);
       if (!existing.sample.tokenPaths.length && request.tokenPaths && request.tokenPaths.length) {
         existing.sample = request;
         existing.pathVariables = variables;
@@ -404,6 +412,7 @@ export function groupRequests(requests) {
       pathVariables: variables,
       count: 1,
       ids: [request.id],
+      requests: [request],
       sample: request
     });
   });

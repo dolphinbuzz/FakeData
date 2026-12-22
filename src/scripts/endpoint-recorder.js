@@ -6,8 +6,10 @@
 // requisição, e repassa ao content script coletor (endpoint-collector.js) por
 // window.postMessage. Não tem acesso a chrome.* e não guarda nada.
 //
-// Da resposta, só lê status, Content-Type e o NOME dos campos que parecem token (ex.:
-// "data.accessToken"), para sugerir o script que guarda o token; o valor nunca é enviado.
+// Da resposta, só saem daqui o status, o Content-Type, o NOME dos campos que parecem token
+// (ex.: "data.accessToken", para sugerir o script que guarda o token) e a ESTRUTURA do JSON
+// (nomes e tipos dos campos, para o Swagger e a documentação). Nenhum valor é enviado, e nome
+// de campo que é um dado (CPF, e-mail, id) também não.
 (() => {
   "use strict";
 
@@ -79,6 +81,117 @@
     return found.slice(0, 5);
   }
 
+  // ---------- estrutura da resposta ----------
+  // Cópia de isDataName/describeValue de domain/endpoint-shape.js: este script é clássico e
+  // roda no mundo da página, sem import. tests/endpoint-shape.test.js confere que são iguais.
+  const MAX_DEPTH = 8;
+  const MAX_FIELDS = 60;
+  const MAX_NODES = 400;
+  const MAX_ITEMS = 100;
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+  const DATE_TIME = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,9})?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)$/;
+
+  // Nome de campo que é um dado (CPF, e-mail, UUID, número, id): não sai da página.
+  function isDataName(name) {
+    if (name === "__proto__" || name.length > 40) return true;
+    if (/^@odata\.[A-Za-z.]+$/.test(name)) return false;
+    if (!/^[@$]?[\p{L}_$][\p{L}0-9_$-]*$/u.test(name)) return true;
+    if (/^[A-Z]{3}-?\d[A-Z\d]\d{2}$/i.test(name)) return true;
+    if (name.length >= 20 && /\d/.test(name)) return true;
+    if (/^[0-9a-f]{12,}$/i.test(name) && /\d/.test(name)) return true;
+    // Id aleatório com maiúsculas e minúsculas misturadas (cus_NffrFeUfNV2Hib): pedaços curtos demais.
+    const parts = name.match(/[A-Z]?[a-z]+|[A-Z]+|\d+/g) || [];
+    if (name.length >= 12 && parts.length >= 5 && parts.join("").length < parts.length * 3) return true;
+    return (name.match(/\d/g) || []).length >= 4 || (name.match(/\d+/g) || []).length >= 3;
+  }
+
+  function kindOf(value) {
+    if (value === null) return "null";
+    if (Array.isArray(value)) return "array";
+    if (typeof value === "string") {
+      if (DATE.test(value)) return "date";
+      if (DATE_TIME.test(value)) return "date-time";
+      return UUID.test(value) ? "uuid" : "string";
+    }
+    if (typeof value === "number") return Number.isInteger(value) ? "integer" : "number";
+    return typeof value === "boolean" ? "boolean" : "object";
+  }
+
+  function newNode(parent, budget) {
+    if (budget.nodes <= 0) {
+      parent.cut = true;
+      return null;
+    }
+    budget.nodes -= 1;
+    return { types: [] };
+  }
+
+  function observeObject(node, value, depth, budget) {
+    const first = !node.props;
+    if (first) node.props = [];
+    const keys = Object.keys(value);
+    const isMap = keys.filter(isDataName).length * 2 > keys.length;
+    const seen = new Set();
+    keys.forEach((key) => {
+      if (isMap || isDataName(key)) {
+        const extra = node.extra || newNode(node, budget);
+        if (!extra) return;
+        node.extra = extra;
+        observe(extra, value[key], depth + 1, budget);
+        return;
+      }
+      seen.add(key);
+      let entry = node.props.find(([name]) => name === key);
+      if (!entry) {
+        const created = node.props.length < MAX_FIELDS ? newNode(node, budget) : null;
+        if (!created) {
+          node.cut = true;
+          return;
+        }
+        if (!first) created.optional = true;
+        entry = [key, created];
+        node.props.push(entry);
+      }
+      observe(entry[1], value[key], depth + 1, budget);
+    });
+    node.props.forEach(([name, item]) => {
+      if (!seen.has(name)) item.optional = true;
+    });
+  }
+
+  function observe(node, value, depth, budget) {
+    const kind = kindOf(value);
+    if (!node.types.includes(kind)) node.types.push(kind);
+    if (kind !== "array" && kind !== "object") return;
+    if (depth >= MAX_DEPTH) {
+      node.cut = true;
+      return;
+    }
+    if (kind === "object") {
+      observeObject(node, value, depth, budget);
+      return;
+    }
+    if (!value.length) return;
+    const items = node.items || newNode(node, budget);
+    if (!items) return;
+    node.items = items;
+    value.slice(0, MAX_ITEMS).forEach((item) => observe(items, item, depth + 1, budget));
+  }
+
+  const NOTHING_INSPECTED = { tokenPaths: [], responseShape: null };
+
+  // O que se aproveita de uma resposta JSON já interpretada: só nomes e tipos.
+  function inspectJson(json) {
+    const responseShape = { types: [] };
+    observe(responseShape, json, 0, { nodes: MAX_NODES });
+    return { tokenPaths: findTokenPaths(json), responseShape };
+  }
+
+  function inspectText(text) {
+    return text.length <= MAX_JSON_RESPONSE ? inspectJson(JSON.parse(text)) : NOTHING_INSPECTED;
+  }
+
   function isJson(contentType) {
     return /json/i.test(contentType || "");
   }
@@ -148,12 +261,12 @@
         const length = response && response.headers && typeof response.headers.get === "function"
           ? Number(response.headers.get("content-length") || 0)
           : 0;
-        const tokenPromise = response && isJson(contentType) && length <= MAX_JSON_RESPONSE && typeof response.clone === "function"
-          ? response.clone().json().then((json) => findTokenPaths(json), () => [])
-          : Promise.resolve([]);
-        Promise.all([pending.bodyPromise, tokenPromise]).then(([serialized, tokenPaths]) => {
+        const inspected = response && isJson(contentType) && length <= MAX_JSON_RESPONSE && typeof response.clone === "function"
+          ? response.clone().text().then(inspectText).catch(() => NOTHING_INSPECTED)
+          : Promise.resolve(NOTHING_INSPECTED);
+        Promise.all([pending.bodyPromise, inspected]).then(([serialized, details]) => {
           const { impliedType, ...bodyFields } = serialized;
-          const request = { ...pending.request, ...bodyFields, status: response ? response.status : 0, durationMs, responseContentType: contentType, tokenPaths };
+          const request = { ...pending.request, ...bodyFields, status: response ? response.status : 0, durationMs, responseContentType: contentType, ...details };
           withImpliedType(request, impliedType);
           emit(request);
         }).catch(() => {});
@@ -198,19 +311,17 @@
           const xhr = this;
           xhr.addEventListener("loadend", () => {
             const contentType = xhr.getResponseHeader("content-type") || "";
-            let tokenPaths = [];
+            let details = NOTHING_INSPECTED;
             try {
               if (isJson(contentType)) {
-                if (xhr.responseType === "json") tokenPaths = findTokenPaths(xhr.response);
-                else if ((xhr.responseType === "" || xhr.responseType === "text") && xhr.responseText.length <= MAX_JSON_RESPONSE) {
-                  tokenPaths = findTokenPaths(JSON.parse(xhr.responseText));
-                }
+                if (xhr.responseType === "json") details = inspectJson(xhr.response);
+                else if (xhr.responseType === "" || xhr.responseType === "text") details = inspectText(xhr.responseText);
               }
             } catch (_error) {
-              tokenPaths = [];
+              details = NOTHING_INSPECTED;
             }
             const { startedAt, ...request } = state;
-            emit({ ...request, status: xhr.status, durationMs: Math.round(now() - startedAt), responseContentType: contentType, tokenPaths });
+            emit({ ...request, status: xhr.status, durationMs: Math.round(now() - startedAt), responseContentType: contentType, ...details });
           });
         } catch (_error) {
           // A captura nunca impede o envio.

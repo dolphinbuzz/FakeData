@@ -165,6 +165,40 @@ describe("endpoint-recorder (mundo MAIN)", () => {
     });
   });
 
+  it("envia a estrutura da resposta e nenhum valor dela, em fetch e XHR", async () => {
+    const answer = { cliente: { nome: "CANARIO-NOME", cpf: "529.982.247-25" }, saldos: { "maria@canario.com": 77123 } };
+    const expected = {
+      types: ["object"],
+      props: [
+        ["cliente", { types: ["object"], props: [["nome", { types: ["string"] }], ["cpf", { types: ["string"] }]] }],
+        ["saldos", { types: ["object"], props: [], extra: { types: ["integer"] } }]
+      ]
+    };
+    window.fetch = vi.fn(async () => new Response(JSON.stringify(answer), { status: 200, headers: { "content-type": "application/json" } }));
+    await loadRecorder();
+    await expect((await window.fetch("/a")).json()).resolves.toEqual(answer);
+    ["", "json"].forEach((responseType) => {
+      const xhr = new window.XMLHttpRequest();
+      xhr.responseType = responseType;
+      xhr.open("GET", "/b");
+      xhr.send();
+      xhr.respond(200, JSON.stringify(answer));
+    });
+    await vi.waitFor(() => expect(posted).toHaveLength(3));
+    posted.forEach(({ data }) => expect(data.request.responseShape).toEqual(expected));
+    expect(JSON.stringify(posted)).not.toMatch(/CANARIO|canario|529|77123/);
+  });
+
+  it("resposta grande demais, vazia ou JSON inválido vai sem estrutura", async () => {
+    const bodies = [JSON.stringify({ a: "x".repeat(1024 * 1024) }), "", "{quebrado"];
+    let next = 0;
+    window.fetch = vi.fn(async () => new Response(bodies[next++], { status: 200, headers: { "content-type": "application/json" } }));
+    await loadRecorder();
+    for (const _body of bodies) await window.fetch("/a");
+    await vi.waitFor(() => expect(posted).toHaveLength(3));
+    expect(posted.map(({ data }) => data.request.responseShape)).toEqual([null, null, null]);
+  });
+
   it("lê token de XHR com responseType json e ignora resposta que não é JSON", async () => {
     await loadRecorder();
     const json = new window.XMLHttpRequest();
