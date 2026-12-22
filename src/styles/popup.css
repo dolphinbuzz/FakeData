@@ -3984,9 +3984,14 @@ h1 {
   justify-content: flex-end;
 }
 
-:root[data-text-size="large"] .bar-button.primary,
-:root[data-text-size="larger"] .bar-button.primary {
-  flex: 1 1 auto;
+/* Com texto maior, a barra quebra em duas linhas nas larguras estreitas e o botão
+   principal ocupa a linha dele. Nas larguras maiores ele mantém o tamanho normal,
+   encostado à direita, em vez de esticar pela barra toda. */
+@media (max-width: 360px) {
+  :root[data-text-size="large"] .bar-button.primary,
+  :root[data-text-size="larger"] .bar-button.primary {
+    flex: 1 1 auto;
+  }
 }
 
 /* Animações: seguem o sistema ou ficam sempre reduzidas. */
