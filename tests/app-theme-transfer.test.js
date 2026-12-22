@@ -54,6 +54,33 @@ async function start(storage = {}) {
   downloads = captureDownloads();
 }
 
+// Simula o "Salvar como" do navegador: a pessoa só decide quando o teste chama save() ou cancel().
+function installSavePicker({ writeError = null } = {}) {
+  const picker = { calls: [], written: null };
+  window.showSaveFilePicker = vi.fn((options) => new Promise((resolve, reject) => {
+    picker.calls.push(options);
+    picker.save = (name = options.suggestedName) => resolve({
+      name,
+      createWritable: async () => ({
+        write: async (content) => {
+          if (writeError) throw writeError;
+          picker.written = content;
+        },
+        close: async () => {},
+        abort: async () => {}
+      })
+    });
+    picker.cancel = () => reject(new DOMException("The user aborted a request.", "AbortError"));
+    picker.fail = (error) => reject(error);
+  }));
+  return picker;
+}
+
+function exportFromMenu() {
+  click("#appearance-button");
+  click("#export-theme-button");
+}
+
 const root = () => document.documentElement;
 const stored = () => appUtils.getStorageData().appearance;
 const modal = () => document.querySelector("#custom-theme-modal");
@@ -72,6 +99,7 @@ afterEach(() => {
   appUtils.cleanup();
   delete URL.createObjectURL;
   delete URL.revokeObjectURL;
+  delete window.showSaveFilePicker;
 });
 
 describe("tema - botões no menu Aparência", () => {
@@ -92,7 +120,71 @@ describe("tema - botões no menu Aparência", () => {
 });
 
 describe("tema - exportar", () => {
-  it("baixa um .json com o personalizado ativo e avisa o nome do arquivo", async () => {
+  it("não mostra aviso ao clicar: só depois que o arquivo foi salvo", async () => {
+    await start({ appearance: { theme: "custom", custom: praia } });
+    const picker = installSavePicker();
+    exportFromMenu();
+    await nextTick();
+    expect(picker.calls[0].suggestedName).toBe("fakedata-tema-praia-de-iracema.json");
+    expect(statusBox().hidden).toBe(true);
+    expect(document.querySelector("#appearance-live").textContent).toBe("");
+
+    picker.save("meu-tema.json");
+    await vi.waitFor(() => expect(statusBox().hidden).toBe(false));
+    expect(statusText()).toBe("Tema “Praia de Iracema” salvo em meu-tema.json.");
+    expect(JSON.parse(picker.written)).toMatchObject({ format: "fakedata-theme", name: "Praia de Iracema" });
+    // Não baixa uma segunda cópia pelo caminho antigo.
+    expect(downloads).toHaveLength(0);
+  });
+
+  it("cancelar o Salvar como não mostra nenhum aviso, nem o de uma exportação anterior", async () => {
+    await start({ appearance: { theme: "custom", custom: praia } });
+    const picker = installSavePicker();
+    exportFromMenu();
+    picker.save();
+    await vi.waitFor(() => expect(statusBox().hidden).toBe(false));
+
+    exportFromMenu();
+    expect(statusBox().hidden).toBe(true);
+    picker.cancel();
+    await nextTick();
+    expect(statusBox().hidden).toBe(true);
+    expect(statusText()).toBe("");
+    expect(downloads).toHaveLength(0);
+  });
+
+  it("falha ao gravar o arquivo aparece como erro", async () => {
+    await start({ appearance: { theme: "custom", custom: praia } });
+    const picker = installSavePicker({ writeError: new DOMException("sem espaço", "QuotaExceededError") });
+    exportFromMenu();
+    picker.save();
+    await vi.waitFor(() => expect(statusBox().hidden).toBe(false));
+    expect(statusBox().classList.contains("is-error")).toBe(true);
+    expect(statusText()).toBe("Tema não exportado: não foi possível gravar o arquivo.");
+  });
+
+  it("um segundo clique com o Salvar como aberto não abre outro", async () => {
+    await start({ appearance: { theme: "custom", custom: praia } });
+    const picker = installSavePicker();
+    exportFromMenu();
+    exportFromMenu();
+    expect(picker.calls).toHaveLength(1);
+    picker.cancel();
+    await nextTick();
+    exportFromMenu();
+    expect(picker.calls).toHaveLength(2);
+  });
+
+  it("se o navegador recusar o Salvar como, baixa do jeito comum e não afirma nada", async () => {
+    await start({ appearance: { theme: "custom", custom: praia } });
+    const picker = installSavePicker();
+    exportFromMenu();
+    picker.fail(new DOMException("bloqueado", "SecurityError"));
+    await vi.waitFor(() => expect(downloads).toHaveLength(1));
+    expect(statusBox().hidden).toBe(true);
+  });
+
+  it("sem o Salvar como do navegador, baixa um .json com o personalizado ativo e não afirma nada", async () => {
     await start({ appearance: { theme: "custom", custom: praia } });
     click("#appearance-button");
     click("#export-theme-button");
@@ -108,20 +200,20 @@ describe("tema - exportar", () => {
       base: "light",
       colors: { background: "#fff8e7", text: "#2b2118", accent: "#0b5d8c", mark: "#ffd23f" }
     });
-    expect(statusBox().hidden).toBe(false);
-    expect(statusText()).toBe("Download de fakedata-tema-praia-de-iracema.json iniciado (tema “Praia de Iracema”). Confira a pasta de downloads.");
-    // O download não tem retorno na página: o aviso não pode afirmar que o arquivo foi salvo.
-    expect(statusText()).not.toMatch(/exportad/);
+    // Este download não tem retorno na página: quem informa é o próprio navegador.
+    expect(statusBox().hidden).toBe(true);
   });
 
   it("com um tema pronto ativo, exporta as cores dele como personalizado e diz isso", async () => {
     await start({ appearance: { theme: "carbon" } });
-    click("#appearance-button");
-    click("#export-theme-button");
-    const content = JSON.parse(await downloads[0].blob.text());
+    const picker = installSavePicker();
+    exportFromMenu();
+    picker.save();
+    await vi.waitFor(() => expect(statusBox().hidden).toBe(false));
+    const content = JSON.parse(picker.written);
     const { base, ...colors } = customFromTheme("carbon");
     expect(content).toMatchObject({ name: getTheme("carbon").name, base, colors });
-    expect(statusText()).toBe(`Download de ${downloads[0].name} iniciado, com as cores de ${getTheme("carbon").name} como tema personalizado. Confira a pasta de downloads.`);
+    expect(statusText()).toBe(`Cores de ${getTheme("carbon").name} salvas como tema personalizado em ${picker.calls[0].suggestedName}.`);
   });
 
   it("não usa a rede: só cria o arquivo local", async () => {
@@ -254,9 +346,10 @@ describe("tema - importar arquivo recusado", () => {
 
   it("ao clicar em Importar tema, o aviso de uma ação anterior some", async () => {
     await start({ appearance: { theme: "custom", custom: praia } });
-    click("#appearance-button");
-    click("#export-theme-button");
-    expect(statusBox().hidden).toBe(false);
+    const picker = installSavePicker();
+    exportFromMenu();
+    picker.save();
+    await vi.waitFor(() => expect(statusBox().hidden).toBe(false));
     click("#appearance-button");
     click("#import-theme-button");
     expect(statusBox().hidden).toBe(true);

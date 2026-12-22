@@ -1,10 +1,10 @@
 // "Exportar tema" e "Importar tema" do menu Aparência: arquivo local para compartilhar o tema
 // personalizado entre pessoas, separado da exportação de mapeamentos. Nada sai da máquina:
-// download por Blob e leitura por FileReader, sem rede.
+// gravação pelo "Salvar como" do navegador e leitura por FileReader, sem rede.
 import { THEME_FILE_MAX_BYTES, exportableTheme, parseThemeFile, serializeTheme, themeFileName } from "../domain/theme-file.js";
-import { downloadFile } from "./download.js";
+import { saveFile } from "./download.js";
 
-const MIME = "application/json;charset=utf-8";
+const FILE_TYPE = { mimeType: "application/json", extension: ".json", description: "Tema do FakeData" };
 const READ_ERROR = "não foi possível ler o arquivo.";
 const TOO_LARGE = "O arquivo passa de 4 KB: um tema tem bem menos que isso.";
 
@@ -29,18 +29,29 @@ export function initThemeTransfer({ refs, controller, openImportPreview }) {
 
   const reject = (reason) => showStatus(`Tema não importado: ${reason}`, { error: true });
 
-  function exportTheme() {
-    const appearance = controller.get();
-    const theme = exportableTheme(appearance, controller.getMedia());
-    const filename = themeFileName(theme.name);
-    downloadFile(serializeTheme(theme), filename, MIME);
-    // O download por <a download> não devolve resultado: a pessoa pode cancelar o "Salvar como"
-    // ou o navegador pode bloquear. Por isso o aviso diz que o download começou, não que o
-    // arquivo foi salvo (confirmar exigiria a permissão chrome.downloads).
-    const isCustom = appearance.theme === "custom" && appearance.custom;
-    showStatus(isCustom
-      ? `Download de ${filename} iniciado (tema “${theme.name}”). Confira a pasta de downloads.`
-      : `Download de ${filename} iniciado, com as cores de ${theme.name} como tema personalizado. Confira a pasta de downloads.`);
+  let exporting = false;
+
+  async function exportTheme() {
+    // Com o "Salvar como" aberto, outro clique não abre um segundo.
+    if (exporting) return;
+    exporting = true;
+    // O aviso só volta depois que o arquivo existir; se a pessoa cancelar, não há o que avisar.
+    hideStatus();
+    try {
+      const appearance = controller.get();
+      const theme = exportableTheme(appearance, controller.getMedia());
+      const isCustom = appearance.theme === "custom" && appearance.custom;
+      const { outcome, name } = await saveFile(serializeTheme(theme), themeFileName(theme.name), FILE_TYPE);
+      if (outcome === "saved") {
+        showStatus(isCustom
+          ? `Tema “${theme.name}” salvo em ${name}.`
+          : `Cores de ${theme.name} salvas como tema personalizado em ${name}.`);
+      } else if (outcome === "failed") {
+        showStatus("Tema não exportado: não foi possível gravar o arquivo.", { error: true });
+      }
+    } finally {
+      exporting = false;
+    }
   }
 
   function preview(content) {
