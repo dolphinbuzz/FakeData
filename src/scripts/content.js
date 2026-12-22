@@ -1320,7 +1320,9 @@
     }
     if (message.action === actions.ACCESSIBILITY_ANALYZE) {
       // O axe-core foi injetado neste mesmo mundo isolado pela extensão logo antes da mensagem.
-      loadAccessibilityAudit()
+      // Espera o selector-engine (modulesReady) de forma explícita, como os outros handlers.
+      modulesReady
+        .then(() => loadAccessibilityAudit())
         .then((audit) => audit.runPageAudit({ axe: window.axe, selectorEngine, readerPaths: message.readerPaths }))
         .then((result) => sendResponse({ result }))
         .catch((error) => sendResponse({ error: String(error && error.message || error) }));

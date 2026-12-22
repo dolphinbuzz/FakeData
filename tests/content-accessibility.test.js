@@ -58,6 +58,19 @@ describe("content script: ACCESSIBILITY_ANALYZE", () => {
     });
   });
 
+  describe("mensagem logo depois da injeção", () => {
+    beforeEach(() => setup({ withAxe: true }));
+
+    it("espera os módulos carregarem antes de analisar", async () => {
+      vi.resetModules();
+      await import("../src/scripts/content.js");
+      // Sem aguardar __fakedataContentInstalled.ready: a análise precisa do selector-engine.
+      const response = await send({ action: ACTIONS.ACCESSIBILITY_ANALYZE, readerPaths: [] });
+      expect(response.error).toBeUndefined();
+      expect(response.result.results.find((item) => item.ruleId === "button-name").nodes[0].selector).toBe("#olho");
+    });
+  });
+
   describe("sem o axe-core", () => {
     beforeEach(async () => { setup({ withAxe: false }); await load(); });
 
