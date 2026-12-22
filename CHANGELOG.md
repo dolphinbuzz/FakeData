@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Botões de copiar (campos do resultado, Copiar JSON, Copiar como, Copiar cURL, Conferir documento): dois cliques em menos de 1,2 s deixavam o botão preso no "✓" até recarregar a extensão. Agora cada clique copia, o "✓" fica por 1,2 s a partir do último e o botão volta ao ícone e ao rótulo originais; se a nova cópia falhar, o "✓" anterior some na hora
 - Exportar tema: o aviso dizia "exportado" no clique, mesmo se o download fosse cancelado ou bloqueado. Agora diz que o download começou e pede para conferir a pasta de downloads; e o aviso anterior some ao clicar em Importar tema.
 - Com o tamanho de texto Grande ou Maior, o botão "Preencher todos" não estica mais pela barra inteira na aba e no painel largo: só ocupa a linha nas larguras de até 360 px, onde a barra quebra.
 - Preencher: select (nativo ou customizado) sem opção correspondente ao valor gerado era escolhido com `Math.random` no content script, então a opção mudava a cada preenchimento. Agora o popup tira a escolha (`optionPick`, número em [0, 1)) do `random()` do domínio e a envia em `FILL_FIELD` e em cada item de `FILL_ALL` (campo novo e opcional; sem ele, a primeira opção válida).
