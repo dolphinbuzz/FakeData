@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   createIdentifierRegistry,
+  JAVA_RESERVED,
+  javaComment,
+  javaStringLiteral,
   sanitizeComment,
   stringLiteral,
   toCamelIdentifier,
   toPascalIdentifier
 } from "../src/scripts/domain/code-literals.js";
+import { scanJava, translateJavaUnicode } from "./helpers/java-source.js";
 
 describe("stringLiteral", () => {
   it("gera literal com aspas duplas que volta ao valor original", () => {
@@ -88,5 +92,50 @@ describe("identificadores", () => {
     expect(registry.take("preencher", "campo")).toBe("preencher_");
     expect(registry.take("constructor", "campo")).toBe("constructor_");
     expect(registry.take("__proto__", "campo")).toBe("proto");
+  });
+});
+
+// Literal Java lido como o javac lê: tradução de \uXXXX e depois os escapes da string.
+function parseJavaLiteral(literal) {
+  const { strings, code } = scanJava(literal);
+  expect(code).toBe('""');
+  return strings[0];
+}
+
+describe("javaStringLiteral", () => {
+  const hostile = [
+    "a`b${x}\"c'd*/\\e\nf\r\tg",
+    "\\u000a quebra \\u0022 aspas \\u005c barra \\\\u0041",
+    "acento ção \u2028 \u2029 emoji 😀 \u0000 \u007f",
+    "\\u002a\\u002f fim de comentário"
+  ];
+
+  it("volta ao valor original depois da tradução de \\uXXXX do javac", () => {
+    hostile.forEach((value) => {
+      const literal = javaStringLiteral(value);
+      expect(parseJavaLiteral(literal)).toBe(value);
+    });
+  });
+
+  it("sai só em ASCII imprimível, sem quebra de linha crua", () => {
+    hostile.forEach((value) => expect(javaStringLiteral(value)).toMatch(/^"[\x20-\x7e]*"$/));
+  });
+});
+
+describe("javaComment", () => {
+  it("neutraliza a barra invertida: \\u000a e \\u002a\\u002f não escapam do comentário", () => {
+    const text = javaComment("rótulo \\u000a System.exit(1); \\u002a\\u002f */ \n x");
+    expect(text).not.toContain("\\");
+    expect(text).not.toContain("*/");
+    expect(translateJavaUnicode(`// ${text}`)).toBe(`// ${text}`);
+    expect(text).not.toMatch(/[\r\n]/);
+  });
+});
+
+describe("identificadores Java", () => {
+  it("foge de palavras reservadas e de métodos herdados de Object", () => {
+    const registry = createIdentifierRegistry({ reserved: JAVA_RESERVED });
+    expect(["class", "get class", "notify", "wait", "int", "record", "hash code", "to string"].map((label) => registry.take(label, "campo")))
+      .toEqual(["class_", "getClass_", "notify_", "wait_", "int_", "record_", "hashCode_", "toString_"]);
   });
 });
