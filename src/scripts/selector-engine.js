@@ -64,13 +64,37 @@ function labelsFor(element) {
 
 const cleanText = (value) => String(value || "").replace(/\s+/g, " ").trim();
 
+// "Ex.: 123", "e.g. 123", "Por exemplo, 123": o que vem depois é um valor, não o nome do campo.
+const EXAMPLE_PREFIX = /^(?:ex\s*[.:]|e\.g\.|(?:por\s+|for\s+)?(?:exemplo|example)(?!\p{L}))/iu;
+// Trechos que são valor de exemplo: e-mail ou @usuário, URL e domínio.
+const EXAMPLE_TOKEN = /(?<![^\s:()])[^\s:()]*@\S*|\bhttps?:\/\/\S*|(?<!\S)[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}(?:\/\S*)?(?!\S)/gi;
+// Código com letras e números: placa (ABC-1234, ABC1D23), RG (MG-12.345.678) ou chassi (17 posições).
+const isCodeToken = (token) => /\d/.test(token) &&
+  (/^[A-HJ-NPR-Z0-9]{17}$/i.test(token) || !/\p{L}{4}/u.test(token));
+// Uma letra só ou repetida: dd, mm, aaaa, yyyy, hh, ss, AAA, XXX e o R de R$.
+const REPEATED_LETTER = /^([a-z])\1*$/i;
+// Ligações, unidades e moeda que acompanham um formato sem descrever o campo.
+const FORMAT_WORDS = new Set(["am", "pm", "de", "as", "às", "até", "ou", "or", "to", "kg", "km", "cm", "ml", "us"]);
+
+// O placeholder diz o que é o campo ("Digite seu CPF") ou só mostra um formato ou exemplo
+// ("dd/mm/aaaa", "nome@exemplo.com")? Basta sobrar uma palavra que não seja de formato.
+// Exemplo sem marca ("João da Silva") não tem como ser distinguido e conta como descrição.
+function describesField(placeholder) {
+  if (EXAMPLE_PREFIX.test(placeholder)) return false;
+  return placeholder.replace(EXAMPLE_TOKEN, " ")
+    .split(/[\s:()]+/)
+    .filter((token) => !isCodeToken(token))
+    .flatMap((token) => token.match(/\p{L}+/gu) || [])
+    .some((word) => /^ddd$/i.test(word) || (!REPEATED_LETTER.test(word) && !FORMAT_WORDS.has(word.toLowerCase())));
+}
+
 // Nome do campo para a pessoa: rótulo visível ou aria-labelledby (labelsFor), aria-label,
-// placeholder e name. Placeholder só de máscara ("000.000.000-00") não descreve o campo e
-// fica depois do name. Sem nenhum texto, devolve "".
+// placeholder que descreve o campo e name. Placeholder de máscara, formato ou exemplo fica
+// depois do name. Sem nenhum texto, devolve "".
 function fieldLabel(element, labelText = cleanText(labelsFor(element))) {
   const placeholder = cleanText(element.getAttribute("placeholder"));
   return labelText || cleanText(element.getAttribute("aria-label")) ||
-    (/\p{L}/u.test(placeholder) ? placeholder : "") || element.getAttribute("name") || placeholder;
+    (describesField(placeholder) ? placeholder : "") || element.getAttribute("name") || placeholder;
 }
 
 function fieldText(element) {

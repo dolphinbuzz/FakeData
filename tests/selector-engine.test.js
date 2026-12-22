@@ -222,6 +222,39 @@ describe("selector engine", () => {
       expect(labelOf(html)).toBe(expected);
     });
 
+    // Bug: qualquer letra no placeholder o fazia vencer o name, e campos diferentes ficavam com o mesmo nome.
+    it.each([
+      "nome@exemplo.com", "Ex.: nome@exemplo.com", "@usuario",
+      "https://www.exemplo.com.br/pagina", "www.exemplo.com", "exemplo.com.br", "https://",
+      "dd/mm/aaaa", "DD/MM/AAAA", "mm/dd/yyyy", "yyyy-mm-dd", "mm/aa", "hh:mm", "HH:mm:ss", "hh:mm AM/PM", "dd/mm/aaaa às hh:mm",
+      "AAA-0A00", "ABC-1234", "ABC1D23", "9BWZZZ377VT004251", "MG-12.345.678", "XXX.XXX.XXX-XX", "xxxxx-xxx",
+      "000.000.000-00", "(00) 90000-0000", "R$ 0,00", "US$ 0.00", "0,00 kg", "00000-000 ou 00000000",
+      "Ex.: 123", "ex: João da Silva", "Exemplo: 123", "e.g. 123", "Por exemplo, 123"
+    ])("placeholder de formato ou exemplo %j fica depois do name e ainda vale sem ele", (placeholder) => {
+      expect(labelOf(`<input name="campo" placeholder="${placeholder}">`)).toBe("campo");
+      expect(labelOf(`<input placeholder="${placeholder}">`)).toBe(placeholder);
+      expect(labelOf(`<input name="campo" aria-label="Aria" placeholder="${placeholder}">`)).toBe("Aria");
+    });
+
+    it.each([
+      "Digite seu CPF", "Senha", "Buscar", "CPF", "CPF/CNPJ", "UF", "DDD", "Nº", "Exame", "Confirme o e-mail",
+      // Descrição acompanhada do formato ou de um exemplo.
+      "Data (dd/mm/aaaa)", "CPF 000.000.000-00", "CPF:000.000.000-00", "E-mail: nome@exemplo.com", "E-mail:nome@exemplo.com", "Placa ABC-1234", "Telefone com DDD", "Valor em R$",
+      // Ambíguos: exemplo sem marca nem formato, e formato escrito por extenso, continuam como descrição.
+      "João da Silva", "Rua das Flores, 123", "dia/mês/ano"
+    ])("placeholder descritivo %j vence o name", (placeholder) => {
+      expect(labelOf(`<input name="campo" placeholder="${placeholder}">`)).toBe(placeholder);
+    });
+
+    it("campos diferentes com o mesmo placeholder de exemplo ficam com nomes diferentes, sem mudar locator nem seletor", () => {
+      document.body.innerHTML = `<input type="email" name="email" placeholder="nome@exemplo.com">
+        <input type="email" name="email_confirmation" placeholder="nome@exemplo.com">`;
+      expect(scan().map(({ label, locatorName, selector }) => [label, locatorName, selector])).toEqual([
+        ["email", "form-email-email", 'input[placeholder="nome@exemplo.com"][name="email"]'],
+        ["email_confirmation", "form-email-confirmation-email", 'input[placeholder="nome@exemplo.com"][name="email_confirmation"]']
+      ]);
+    });
+
     it("o aria-label entra no locator no lugar de input N, sem repetir o nome", () => {
       document.body.innerHTML = `<input aria-label="Quantidade"><input aria-label="Quantidade">`;
       expect(scan().map((field) => field.locatorName)).toEqual(["form-quantidade-1-input", "form-quantidade-2-input"]);

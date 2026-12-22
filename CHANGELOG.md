@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Mapear campos: placeholder de formato ou exemplo com letras ("nome@exemplo.com", "dd/mm/aaaa", "AAA-0A00") virava o nome do campo no lugar do `name`, e campos diferentes ficavam com o mesmo nome, inclusive na etiqueta Repete. Agora só o placeholder que descreve o campo ("Digite seu CPF") vem antes do `name`
 - Preencher: select nativo podia receber uma opção de um `<optgroup disabled>`. Ela agora fica fora da correspondência e do sorteio; Desfazer continua devolvendo a opção desabilitada que já vinha escolhida pela página
 - Editar seletores > **Copiar como**: o aviso dizia "copiado" mesmo quando o navegador recusava a cópia. Agora o texto sai depois do resultado e, na falha, diz "Não foi possível copiar. Tente novamente."
 - Mapear campos: com a opção **Valor próprio** na linha, o campo de valor do cartão ficava estreito demais (65 px no popup, 18 px no painel lateral) e, no painel de 361 px com texto Maior, o Preencher saía do cartão. O valor agora tem no mínimo 138 px; quando não cabe tudo em uma linha, Fixar, Valor próprio e Preencher descem para a linha de baixo, conforme a largura do cartão, inclusive nas colunas da aba.
