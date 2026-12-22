@@ -109,7 +109,9 @@ describe("tema - exportar", () => {
       colors: { background: "#fff8e7", text: "#2b2118", accent: "#0b5d8c", mark: "#ffd23f" }
     });
     expect(statusBox().hidden).toBe(false);
-    expect(statusText()).toBe("Tema “Praia de Iracema” exportado em fakedata-tema-praia-de-iracema.json.");
+    expect(statusText()).toBe("Download de fakedata-tema-praia-de-iracema.json iniciado (tema “Praia de Iracema”). Confira a pasta de downloads.");
+    // O download não tem retorno na página: o aviso não pode afirmar que o arquivo foi salvo.
+    expect(statusText()).not.toMatch(/exportad/);
   });
 
   it("com um tema pronto ativo, exporta as cores dele como personalizado e diz isso", async () => {
@@ -119,7 +121,7 @@ describe("tema - exportar", () => {
     const content = JSON.parse(await downloads[0].blob.text());
     const { base, ...colors } = customFromTheme("carbon");
     expect(content).toMatchObject({ name: getTheme("carbon").name, base, colors });
-    expect(statusText()).toBe(`As cores de ${getTheme("carbon").name} foram exportadas como tema personalizado em ${downloads[0].name}.`);
+    expect(statusText()).toBe(`Download de ${downloads[0].name} iniciado, com as cores de ${getTheme("carbon").name} como tema personalizado. Confira a pasta de downloads.`);
   });
 
   it("não usa a rede: só cria o arquivo local", async () => {
@@ -248,6 +250,17 @@ describe("tema - importar arquivo recusado", () => {
     const readSpy = vi.spyOn(FileReader.prototype, "readAsText");
     await expectRejected("x".repeat(5000), "O arquivo passa de 4 KB: um tema tem bem menos que isso.");
     expect(readSpy).not.toHaveBeenCalled();
+  });
+
+  it("ao clicar em Importar tema, o aviso de uma ação anterior some", async () => {
+    await start({ appearance: { theme: "custom", custom: praia } });
+    click("#appearance-button");
+    click("#export-theme-button");
+    expect(statusBox().hidden).toBe(false);
+    click("#appearance-button");
+    click("#import-theme-button");
+    expect(statusBox().hidden).toBe(true);
+    expect(statusText()).toBe("");
   });
 
   it("o aviso de erro pode ser fechado", async () => {
