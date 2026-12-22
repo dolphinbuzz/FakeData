@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Desfazer preenchimento: select customizado (combobox ARIA, multi-select) ficava com a primeira opção da lista e contava como restaurado. Agora volta à opção de antes; se não havia escolha ou a opção não existe mais, nada é clicado e o campo conta como não restaurado, mantendo a etiqueta Preenchido. O select nativo também deixa de cair em outra opção quando a anterior sumiu, tem texto vazio ou `value` repetido, e a seleção múltipla volta inteira
 - Preencher: select de tipo sanguíneo por extenso ou abreviado ("A positivo", "A neg", "A Rh+") ficava com o Rh errado: "A-" virava "A positivo", e os positivos caíam numa opção sorteada. Agora grupo e Rh são comparados juntos, no select nativo e no customizado, e o Rh oposto nunca é escolhido
 - Mapear campos: placeholder de formato ou exemplo com letras ("nome@exemplo.com", "dd/mm/aaaa", "AAA-0A00") virava o nome do campo no lugar do `name`, e campos diferentes ficavam com o mesmo nome, inclusive na etiqueta Repete. Agora só o placeholder que descreve o campo ("Digite seu CPF") vem antes do `name`
 - Preencher: select nativo podia receber uma opção de um `<optgroup disabled>`. Ela agora fica fora da correspondência e do sorteio; Desfazer continua devolvendo a opção desabilitada que já vinha escolhida pela página

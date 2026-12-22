@@ -62,7 +62,7 @@ o preenchimento da página (Preencher, Preencher todos e o botão na página) so
 
 ## Correspondência da opção
 Opções desabilitadas do select nativo, por `disabled` próprio ou do `<optgroup>`, ficam fora da correspondência
-e do sorteio. Só Desfazer as considera, para devolver a que a página já trazia escolhida.
+e do sorteio.
 
 `findMatchingOption` (`selector-engine.js`, lógica pura) escolhe a opção do select nativo e do
 customizado. Os níveis são tentados em ordem e o primeiro com resultado vence:
@@ -79,6 +79,13 @@ customizado. Os níveis são tentados em ordem e o primeiro com resultado vence:
 Nos níveis por palavras e por trecho vence o texto de tamanho mais próximo ("Mato Grosso" antes de
 "Mato Grosso do Sul"). Valores com sigla e nome não chegam ao trecho: sem Paraíba na lista, "Pará"
 não é escolhido e vale o `optionPick`.
+
+## Desfazer em select
+Desfazer nunca sorteia nem usa a primeira opção: ou o campo volta ao que era, ou entra em `failed` e o popup
+informa quantos não foram restaurados (esses mantêm o valor e a etiqueta Preenchido).
+- **Nativo e Select2**: guarda as opções escolhidas (índice, `value` e texto) e volta para elas, inclusive placeholder, opção vazia ou desabilitada, nenhuma escolha e seleção múltipla. Espera até 700 ms por opções que voltam a carregar
+- **Customizado**: guarda o texto mostrado, o `value` dos inputs internos e as opções com `aria-selected`. Volta clicando na opção com exatamente o texto de antes; na lista com `aria-multiselectable`, só nas que mudaram. Se só o input interno mudou e antes estava vazio, limpa o input
+- **Não restaurado**: não havia escolha e não dá para limpar, a opção sumiu ou foi desabilitada, ou o componente não deixa ver o que está escolhido. Nesses casos nenhuma opção é clicada
 
 ## Select2 Support
 - Detecta `select.select2-hidden-accessible`
