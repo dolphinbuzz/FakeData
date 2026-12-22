@@ -420,42 +420,28 @@ describe("popup app - etiqueta Preenchido", () => {
     return last;
   }
 
-  it("com seed, Preencher todos repete os valores e a escolha de opção dos selects", () => {
+  it("a seed de Gerar dados não vale no preenchimento: Preencher todos sorteia de novo a cada clique", () => {
     const last = recordFills();
     document.querySelector("#seed-value").value = "qa-2026";
-    const sendFillAll = () => {
-      click("#fill-all-button");
-      return last.fillAll.fields;
-    };
-
-    const first = sendFillAll();
-    const second = sendFillAll();
-
-    expect(second).toEqual(first);
-    first.forEach((field) => {
-      expect(field.optionPick).toBeGreaterThanOrEqual(0);
-      expect(field.optionPick).toBeLessThan(1);
-    });
-    document.querySelector("#seed-value").value = "outra-seed";
-    expect(sendFillAll()).not.toEqual(first);
+    const picks = [0.1, 0.9];
+    vi.spyOn(Math, "random").mockImplementation(() => picks[0]);
+    click("#fill-all-button");
+    const first = last.fillAll.fields.map((field) => field.optionPick);
+    Math.random.mockImplementation(() => picks[1]);
+    click("#fill-all-button");
+    const second = last.fillAll.fields.map((field) => field.optionPick);
+    expect(first).toEqual([0.1, 0.1]);
+    expect(second).toEqual([0.9, 0.9]);
   });
 
-  it("com seed, Preencher de um campo e o botão da página repetem valor e escolha de opção", () => {
+  it("a seed de Gerar dados não vale em Preencher de um campo nem no botão da página", () => {
     const last = recordFills();
     document.querySelector("#seed-value").value = "qa-2026";
-    const fillFirstField = () => {
-      click(".page-field [data-action='fill']");
-      return last.fillField;
-    };
-    const fillFromPage = () => {
-      appUtils.getAppMessageListener()({ action: ACTIONS.PAGE_FIELD_FILL_REQUEST, key: "#email::0", selector: "#email" }, { tab: { id: 10 } }, () => {});
-      return last.fillField;
-    };
-
-    const first = fillFirstField();
-    expect(typeof first.optionPick).toBe("number");
-    expect(fillFirstField()).toEqual(first);
-    expect(fillFromPage()).toEqual(first);
+    vi.spyOn(Math, "random").mockReturnValue(0.42);
+    click(".page-field [data-action='fill']");
+    expect(last.fillField.optionPick).toBe(0.42);
+    appUtils.getAppMessageListener()({ action: ACTIONS.PAGE_FIELD_FILL_REQUEST, key: "#email::0", selector: "#email" }, { tab: { id: 10 } }, () => {});
+    expect(last.fillField.optionPick).toBe(0.42);
   });
 
   it("sem seed, a escolha de opção vem da fonte random() do domínio", () => {

@@ -527,21 +527,16 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     }
   }
 
-  function currentSeed() {
-    return seedValue ? seedValue.value : "";
-  }
-
   // Valor de um campo da página e `optionPick`: número em [0, 1) com que o content script
-  // escolhe a opção de um select quando nenhuma corresponde ao valor. Os dois saem do
-  // random() do domínio sob a seed de Gerar dados, então com seed repetem a cada preenchimento.
+  // escolhe a opção de um select quando nenhuma corresponde ao valor (o content não sorteia
+  // mais com Math.random). Os dois saem do random() do domínio. A seed vale só em Gerar
+  // dados: o preenchimento da página sorteia de novo a cada clique, por decisão do usuário.
   function generateFieldFill(field) {
-    return withSeed(currentSeed(), () => {
-      const value = resolveFieldValue(field, (type, inputType) => {
-        const vehicleContext = resolveVehicleContext(state.vehicleCatalog, state.pageFields, pick, type);
-        return generateMappedValuePure(type, data.person.context(), inputType, { ...generatorConfig, vehicleContext });
-      });
-      return { value, optionPick: random() };
+    const value = resolveFieldValue(field, (type, inputType) => {
+      const vehicleContext = resolveVehicleContext(state.vehicleCatalog, state.pageFields, pick, type);
+      return generateMappedValuePure(type, data.person.context(), inputType, { ...generatorConfig, vehicleContext });
     });
+    return { value, optionPick: random() };
   }
 
   // Only pinned fields constrain vehicle brand/model selection for bulk fills.
@@ -550,14 +545,14 @@ export function initGeneratorPanel({ state, refs, copyText }) {
   // chamada) e devolve uma Promise; sem eles, devolve os valores na hora.
   // Devolve `{ value, optionPick }` por campo (veja generateFieldFill).
   function generateAllFieldFills(fields) {
-    const build = (pool) => withAddressPool(pool, () => withSeed(currentSeed(), () => {
+    const build = (pool) => withAddressPool(pool, () => {
       const context = data.person.context();
       const pinnedFields = fields.map((field) => (field.fixed ? field : { ...field, value: "" }));
       const vehicleContext = resolveVehicleContext(state.vehicleCatalog, pinnedFields, pick);
       const values = fields.map((field) => resolveFieldValue(field, (type, inputType) =>
         generateMappedValuePure(type, context, inputType, { ...generatorConfig, vehicleContext })));
       return values.map((value) => ({ value, optionPick: random() }));
-    }));
+    });
     const fillsAddress = fields.some((field) => !field.fixed && ADDRESS_FIELD_TYPES.has(resolveFieldType(field)));
     if (!fillsAddress || addressOverride || !canFetchRealAddress()) return build(null);
     const filter = { uf: ufSelect ? ufSelect.value : "ALL", city: cityInput ? cityInput.value : "" };

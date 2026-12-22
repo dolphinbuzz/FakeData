@@ -46,8 +46,8 @@ Sistema de preenchimento automático de campos mapeados, suportando múltiplos t
 | Custom select | `multi-select`, `[role=combobox]`, `.ui-autocomplete-multiselect`; sem correspondência, mesma regra do `optionPick` |
 
 O content script não usa `Math.random`: a escolha de opção sem correspondência vem do popup
-(`optionPick`, do `random()` de `domain/random-source.js`). Os valores e o `optionPick` do
-preenchimento são gerados sob a seed de Gerar dados, então com seed o preenchimento se repete.
+(`optionPick`, do `random()` de `domain/random-source.js`). A seed vale só em Gerar dados:
+o preenchimento da página (Preencher, Preencher todos e o botão na página) sorteia de novo a cada clique.
 
 ## Select2 Support
 - Detecta `select.select2-hidden-accessible`

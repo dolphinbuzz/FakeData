@@ -14,7 +14,7 @@ const ACTIONS = Object.freeze({
   SCAN_FIELDS: "SCAN_FIELDS",                        // {} → { fields: Field[] }
   FILL_FIELD: "FILL_FIELD",                          // { selector, value, optionPick? } → { filled: boolean }
   FILL_ALL: "FILL_ALL",                              // { fields: [{selector, value, optionPick?}] } → { filled, total, failed[] }
-  // optionPick: número em [0, 1) tirado do random() do domínio (semeado com seed) no popup;
+  // optionPick: número em [0, 1) tirado do random() do domínio no popup (sem seed: a seed vale só em Gerar dados);
   // escolhe a opção de select sem correspondência com o valor. Ausente → primeira opção válida.
   HIGHLIGHT_FIELD: "HIGHLIGHT_FIELD",                // { selector } → { highlighted }
   MARK_FIELD: "MARK_FIELD",                          // { selector } → { marked }
