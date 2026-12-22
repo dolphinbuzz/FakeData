@@ -226,3 +226,51 @@ describe("opções do axe-core: sem rede e sem mensagens entre frames", () => {
     expect(typeof messenger.open(() => {})).toBe("function");
   });
 });
+
+describe("trechos de HTML sem valores de campos", () => {
+  const SECRET_PAGE = `<!doctype html><html lang="pt-BR"><head><title>Login</title></head><body><main>
+    <h1>Entrar</h1>
+    <input type="password" id="senha" value="segredo123">
+    <textarea id="obs">texto digitado pela pessoa</textarea>
+    <select id="doc"><option value="cpf-123.456.789-00">CPF</option></select>
+    <div id="area" onclick="void 0"><form id="f"><input type="hidden" name="csrf" value="tok-abc"></form>Enviar</div>
+    <button id="b" value="valor-do-botao"></button>
+  </main></body></html>`;
+  const SECRETS = ["segredo123", "texto digitado pela pessoa", "cpf-123.456.789-00", "tok-abc", "valor-do-botao"];
+
+  it("mascara value de input, option e button, esvazia textarea e mascara input hidden", async () => {
+    setupPage(SECRET_PAGE, { withAxe: false });
+    const { audit } = await loadModules();
+    const html = ["senha", "obs", "doc", "area", "b"].map((id) => audit.sanitizedSnippet(document.getElementById(id))).join("\n");
+    SECRETS.forEach((secret) => expect(html).not.toContain(secret));
+    expect(html).toContain('type="password"');
+    expect(html).toContain('value="***"');
+    expect(html).toContain("<textarea id=\"obs\"></textarea>");
+    // A página continua intacta: a limpeza é feita num clone.
+    expect(document.getElementById("senha").getAttribute("value")).toBe("segredo123");
+    expect(document.getElementById("obs").value).toBe("texto digitado pela pessoa");
+  });
+
+  it("trecho de elemento grande não clona a página inteira e continua sem valores", async () => {
+    setupPage(SECRET_PAGE, { withAxe: false });
+    const { audit } = await loadModules();
+    const html = audit.sanitizedSnippet(document.documentElement);
+    expect(html.startsWith("<html")).toBe(true);
+    SECRETS.forEach((secret) => expect(html).not.toContain(secret));
+  });
+
+  it("trecho que chega só como texto (sem elemento) também é limpo", async () => {
+    setupPage(SECRET_PAGE, { withAxe: false });
+    const { audit } = await loadModules();
+    expect(audit.sanitizeHtmlString('<input type="hidden" name="t" value="tok-abc"><textarea>oi</textarea>')).toBe('<input type="hidden" name="t" value="***"><textarea></textarea>');
+  });
+
+  it("nenhum resultado da análise real leva os valores", async () => {
+    const win = setupPage(SECRET_PAGE);
+    const { audit, selectorEngine } = await loadModules();
+    const raw = await audit.runPageAudit({ axe: win.axe, selectorEngine });
+    const serialized = JSON.stringify(raw.results);
+    expect(raw.results.length).toBeGreaterThan(0);
+    SECRETS.forEach((secret) => expect(serialized).not.toContain(secret));
+  });
+});

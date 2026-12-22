@@ -13,6 +13,9 @@ const RUN_TAGS = ["wcag2a", "wcag2aa", "wcag2aaa", "wcag21a", "wcag21aa", "wcag2
 const MAX_OWN_NODES = 50;
 const MAX_TAB_ITEMS = 500;
 const MAX_HTML = 400;
+const MASKED_VALUE = "***";
+// Acima disso o trecho leva só a etiqueta de abertura, sem clonar a página inteira.
+const LARGE_ELEMENT = 50;
 
 export const OWN_RULES = Object.freeze([
   { id: "fakedata-placeholder-label", tags: ["wcag2a", "wcag332"], impact: "moderate" },
@@ -66,15 +69,61 @@ function textOf(element) {
   return (element.textContent || "").replace(/\s+/g, " ").trim();
 }
 
+// Texto visível do elemento sem o que foi digitado: campos não contam e textarea fica vazio.
+// Elemento grande (html, body) não ganha rótulo: o texto dele seria a página inteira.
+function visibleTextWithoutValues(element) {
+  if (element.matches("input, textarea, select") || element.getElementsByTagName("*").length > LARGE_ELEMENT) return "";
+  const clone = element.cloneNode(true);
+  clone.querySelectorAll("textarea").forEach((field) => { field.textContent = ""; });
+  return textOf(clone);
+}
+
 function shortLabel(element) {
-  const text = element.getAttribute("aria-label") || textOf(element) || element.getAttribute("alt") ||
+  const text = element.getAttribute("aria-label") || visibleTextWithoutValues(element) || element.getAttribute("alt") ||
     element.getAttribute("placeholder") || element.getAttribute("name") || element.getAttribute("title") || "";
   return text.trim().slice(0, 80);
 }
 
-function snippet(element) {
-  const html = element.outerHTML || "";
+// Trechos de HTML vão para a tela, para os relatórios salvos e para as exportações: nunca
+// levam o que foi digitado ou pré-preenchido. A limpeza é feita num clone (a página não muda):
+// value de input, option e button vira "***" (inclusive input hidden, como tokens CSRF), e
+// textarea fica vazio. Texto comum da página (inclusive de contenteditable) continua.
+
+function scrubValues(root) {
+  [root, ...root.querySelectorAll("*")].forEach((node) => {
+    const tag = node.localName;
+    if (tag === "textarea") node.textContent = "";
+    if ((tag === "input" || tag === "option" || tag === "button") && node.hasAttribute("value")) {
+      node.setAttribute("value", MASKED_VALUE);
+    }
+  });
+}
+
+function truncateHtml(html) {
   return html.length > MAX_HTML ? `${html.slice(0, MAX_HTML)}…` : html;
+}
+
+export function sanitizedSnippet(element) {
+  if (!element || typeof element.cloneNode !== "function") return "";
+  // Elemento grande (html, body, região inteira): só a etiqueta de abertura, sem clonar a página.
+  const large = element.getElementsByTagName("*").length > LARGE_ELEMENT;
+  const clone = element.cloneNode(!large);
+  scrubValues(clone);
+  const html = clone.outerHTML || "";
+  return truncateHtml(large ? html.replace(/<\/[^>]+>$/, "…") : html);
+}
+
+// Trecho que chega só como texto (sem referência ao elemento): interpretado num <template>,
+// que não executa script nem carrega imagem, e limpo do mesmo jeito.
+export function sanitizeHtmlString(html) {
+  const template = document.createElement("template");
+  template.innerHTML = String(html || "");
+  [...template.content.children].forEach(scrubValues);
+  return truncateHtml(template.innerHTML);
+}
+
+function snippet(element) {
+  return sanitizedSnippet(element);
 }
 
 function isOwnControl(element) {
@@ -84,7 +133,9 @@ function isOwnControl(element) {
 function selectorOf(selectorEngine, element) {
   if (!element || element.getRootNode() !== document) return null;
   try {
-    return selectorEngine.selectorFor(element).selector || null;
+    // Sem o atributo value no seletor: alguns frameworks espelham nele o que foi digitado
+    // (inclusive em senha), e o seletor vai para relatórios e exportações.
+    return selectorEngine.selectorFor(element, { allowTypedValue: false }).selector || null;
   } catch (_error) {
     return null;
   }
@@ -357,7 +408,7 @@ function axeNode(selectorEngine, node) {
   const element = node.element instanceof Element ? node.element : null;
   return {
     selector: element ? selectorOf(selectorEngine, element) : null,
-    html: String(node.html || "").slice(0, MAX_HTML),
+    html: element ? sanitizedSnippet(element) : sanitizeHtmlString(node.html),
     summary: "",
     checks: { any: failedChecks(node.any), all: [...failedChecks(node.all), ...failedChecks(node.none)] },
     label: element ? shortLabel(element) : ""
