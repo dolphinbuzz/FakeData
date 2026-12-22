@@ -87,8 +87,19 @@ function inferenceRule(type, keywords = [], inputTypes = []) {
   };
 }
 
+// "E-mail secundário" e variações. O texto normalizado troca o hífen por espaço, então cada
+// combinação existe com "email" e com "e mail".
+const SECONDARY_EMAIL_KEYWORDS = ["email", "e mail"].flatMap((mail) => [
+  `segundo ${mail}`,
+  `second ${mail}`,
+  ...["secundario", "alternativo", "adicional", "de recuperacao", "recuperacao"].map((word) => `${mail} ${word}`),
+  // Em inglês a palavra vem antes no rótulo e às vezes depois no name (email_backup).
+  ...["secondary", "alternate", "alternative", "additional", "backup", "recovery"]
+    .flatMap((word) => [`${word} ${mail}`, `${mail} ${word}`])
+]);
+
 const INFERENCE_RULES = [
-  inferenceRule("secondaryEmail", ["segundo e mail", "segundo email", "e mail alternativo", "email alternativo", "email secundario", "secondary email"]),
+  inferenceRule("secondaryEmail", SECONDARY_EMAIL_KEYWORDS),
   inferenceRule("email", ["e mail", "email", "correo"], ["email"]),
   inferenceRule("invalidCpf", ["cpf invalido", "invalid cpf"]),
   inferenceRule("invalidCnpj", ["cnpj invalido", "invalid cnpj"]),

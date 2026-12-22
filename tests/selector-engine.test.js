@@ -202,6 +202,44 @@ describe("selector engine", () => {
     expect(inferType(document.querySelector("input"))).toBe(expectedType);
   });
 
+  describe("e-mail secundário", () => {
+    const inferFromLabel = (label) => {
+      document.body.innerHTML = `<label for="x">${label}</label><input id="x" type="email">`;
+      return inferType(document.querySelector("#x"));
+    };
+
+    it.each([
+      "E-mail secundário", "Email secundário", "E-mail alternativo", "Email alternativo",
+      "Segundo e-mail", "Segundo email", "E-mail adicional", "Email adicional",
+      "E-mail de recuperação", "Email de recuperação", "Endereço de e-mail (secundário)",
+      "Secondary email", "Secondary e-mail address", "Alternate email", "Alternate e-mail",
+      "Alternative email", "Alternative e-mail", "Backup email", "Backup e-mail",
+      "Recovery email", "Recovery e-mail", "Confirme o e-mail secundário"
+    ])("reconhece %s", (label) => {
+      expect(inferFromLabel(label)).toBe("secondaryEmail");
+    });
+
+    it.each(["emailSecundario", "e_mail_secundario", "email-recuperacao", "backupEmail", "email_recovery"])(
+      "reconhece pelo name %s", (name) => {
+        document.body.innerHTML = `<input id="x" name="${name}">`;
+        expect(inferType(document.querySelector("#x"))).toBe("secondaryEmail");
+      }
+    );
+
+    it.each([
+      "E-mail", "Email", "Confirme o e-mail", "Confirmar email", "Repita o e-mail",
+      "E-mail principal", "Confirm email address", "E-mail para receber o código",
+      "Informe seu e-mail para recuperar a senha"
+    ])("mantém %s como e-mail", (label) => {
+      expect(inferFromLabel(label)).toBe("email");
+    });
+
+    it("não confunde outros campos secundários ou de recuperação", () => {
+      document.body.innerHTML = `<label for="x">Telefone secundário</label><input id="x">`;
+      expect(inferType(document.querySelector("#x"))).toBe("phone");
+    });
+  });
+
   it("não infere tipos por coincidência parcial de texto", () => {
     document.body.innerHTML = `
       <input name="target">

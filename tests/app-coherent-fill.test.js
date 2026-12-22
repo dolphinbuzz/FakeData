@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ACTIONS } from "../src/scripts/messages.js";
 import { validarCPF } from "../src/scripts/generators.js";
 import { createChromeMock } from "./fixtures/chrome-mock.js";
-import { createPopupDOM } from "./fixtures/dom-factory.js";
+import { createContentPageDOM, createPopupDOM } from "./fixtures/dom-factory.js";
 import { loadApp, nextTick } from "./helpers/app-loader.js";
 import { click, getLastSentMessage } from "./helpers/interaction.js";
 
@@ -256,5 +256,41 @@ describe("Persistência da opção e do Valor próprio", () => {
 
     expect(document.querySelector("#page-fields-status").textContent).toBe("Não foi possível salvar a opção no mapeamento.");
     chromeMock.storage.local.set.mockImplementation(originalSet);
+  });
+});
+
+// Página real lida pelo selector-engine, como o content script faz, e entregue ao popup.
+async function setupFromPage(html, overrides = {}) {
+  createContentPageDOM({ html: `<!doctype html><body>${html}</body>` });
+  const { scan } = await import("../src/scripts/selector-engine.js");
+  const scanFields = scan();
+  await setup({ scanFields, ...overrides });
+  return scanFields;
+}
+
+describe("Campos lidos da página: e-mail secundário", () => {
+  const page = `
+    <label for="m1">E-mail</label><input id="m1" type="email">
+    <label for="m2">E-mail secundário</label><input id="m2" type="email">
+    <label for="m3">Confirme o e-mail</label><input id="m3" type="email">`;
+
+  it("recebe outro endereço, e a confirmação copia o principal", async () => {
+    await setupFromPage(page);
+
+    const values = fillAllValues();
+
+    expect(values["#m2"]).toMatch(/@/);
+    expect(values["#m2"]).not.toBe(values["#m1"]);
+    expect(values["#m3"]).toBe(values["#m1"]);
+  });
+
+  it("a confirmação copia o principal também com a opção desligada", async () => {
+    await setupFromPage(page);
+    toggle(sameValueToggle(), false);
+
+    const values = fillAllValues();
+
+    expect(values["#m3"]).toBe(values["#m1"]);
+    expect(values["#m2"]).not.toBe(values["#m1"]);
   });
 });

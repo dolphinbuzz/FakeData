@@ -137,12 +137,14 @@ export class CadastroPage {
 | Categoria | Tipos | Heurística |
 |-----------|-------|------------|
 | Identificação | `name`, `cpf`, `cnpj`, `rg` | name, placeholder, autocomplete, pattern |
-| Contato | `email`, `phone` | type=email/tel, autocomplete, label |
+| Contato | `email`, `secondaryEmail`, `phone` | type=email/tel, autocomplete, label |
 | Endereço | `cep`, `address` (exibido como **Rua**: só o logradouro), `number`, `neighborhood`, `city`, `state` | autocomplete, label, select options (UF); campos chamados endereco, address, logradouro, rua etc. continuam inferidos como `address` |
 | Pessoal | `birthDate`, `gender`, `mother`, `father`, `profession`, `income` | label, type=date/month, select options |
 | Veículo | `brand`, `model`, `color`, `year`, `plate`, `chassi`, `renavam` | label, placeholder |
 | Empresa | `company`, `stateRegistration`, `openingDate`, `segment`, `website` | autocomplete=organization, label |
 | UI | `checkbox`, `radio`, `text`, `number` | type attribute |
+
+**E-mail secundário** (`secondaryEmail`): testado antes de `email`, com as palavras de `SECONDARY_EMAIL_KEYWORDS` (`selector-engine.js`): secundário, alternativo, segundo, adicional, (de) recuperação; em inglês, secondary, second, alternate, alternative, additional, backup, recovery. Cada uma vale com "email" e "e-mail". "Confirme o e-mail" continua `email`; "Confirme o e-mail secundário" é `secondaryEmail` e repete o secundário. Perfis salvos mantêm o tipo salvo.
 
 No menu de tipos (Mapear campos > Campos e Editar seletores), `address` aparece como "Rua"; a busca do menu também o encontra por "endereço" e "logradouro" (`TYPE_SEARCH_SYNONYMS` em `data/mapping-types.js`). Os perfis salvos guardam o identificador `address`, não o rótulo, por isso mapeamentos antigos abrem e preenchem como antes, já mostrando "Rua".
 

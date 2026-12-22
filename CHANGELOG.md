@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Mapear campos: "E-mail secundário" (com hífen) era reconhecido como E-mail e recebia o mesmo endereço do principal no Preencher todos. Agora secundário, alternativo, segundo, adicional e de recuperação (e, em inglês, secondary, second, alternate, alternative, additional, backup e recovery) viram Segundo e-mail, com ou sem hífen no rótulo e no `name`. "Confirme o e-mail" continua sendo a confirmação do principal. Mapeamentos já salvos mantêm o tipo salvo: troque o tipo do campo para corrigir.
 - Exportar tema: o aviso dizia "exportado" no clique, mesmo se o download fosse cancelado ou bloqueado. Agora diz que o download começou e pede para conferir a pasta de downloads; e o aviso anterior some ao clicar em Importar tema.
 - Com o tamanho de texto Grande ou Maior, o botão "Preencher todos" não estica mais pela barra inteira na aba e no painel largo: só ocupa a linha nas larguras de até 360 px, onde a barra quebra.
 - Preencher: select (nativo ou customizado) sem opção correspondente ao valor gerado era escolhido com `Math.random` no content script, então a opção mudava a cada preenchimento. Agora o popup tira a escolha (`optionPick`, número em [0, 1)) do `random()` do domínio e a envia em `FILL_FIELD` e em cada item de `FILL_ALL` (campo novo e opcional; sem ele, a primeira opção válida).
