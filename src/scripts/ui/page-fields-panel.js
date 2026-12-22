@@ -34,8 +34,8 @@ export function initPageFieldsPanel({
   persistPageMapping,
   persistFloatingControls,
   copyMappingJson,
-  generateFieldValue,
-  generateAllFieldValues
+  generateFieldFill,
+  generateAllFieldFills
 }) {
   const {
     pageFieldsElement,
@@ -639,8 +639,8 @@ export function initPageFieldsPanel({
       setStatus("Botões guardam só o seletor e não são preenchidos.");
       return;
     }
-    const value = generateFieldValue(field);
-    sendToPage({ action: ACTIONS.FILL_FIELD, selector: field.selector, value }, (response, error) => {
+    const { value, optionPick } = generateFieldFill(field);
+    sendToPage({ action: ACTIONS.FILL_FIELD, selector: field.selector, value, optionPick }, (response, error) => {
       if (!error && response && response.filled) {
         field.value = String(value);
         if (field.fixed) field.fixedValue = String(value);
@@ -674,7 +674,7 @@ export function initPageFieldsPanel({
     }
     // P1: só campos fixados participam da escolha do veículo; os demais entram
     // com `value` vazio para não influenciar a coerência marca/modelo.
-    const generated = generateAllFieldValues(fillable);
+    const generated = generateAllFieldFills(fillable);
     // Com campos de endereço, os valores dependem da BrasilAPI e chegam por Promise.
     if (generated && typeof generated.then === "function") {
       if (pageFieldsStatus) pageFieldsStatus.textContent = "Buscando endereço real na BrasilAPI...";
@@ -684,10 +684,11 @@ export function initPageFieldsPanel({
     sendFillAll(generated, fillable);
   }
 
-  function sendFillAll(values, fillable) {
+  function sendFillAll(fills, fillable) {
     const fields = fillable.map((field, index) => ({
       selector: field.selector,
-      value: values[index]
+      value: fills[index].value,
+      optionPick: fills[index].optionPick
     }));
     const request = ++fillAllRequest;
     sendToPage({ action: ACTIONS.FILL_ALL, fields, delay: parseFillDelay() }, (response, error) => {

@@ -34,10 +34,13 @@ export function initThemeTransfer({ refs, controller, openImportPreview }) {
     const theme = exportableTheme(appearance, controller.getMedia());
     const filename = themeFileName(theme.name);
     downloadFile(serializeTheme(theme), filename, MIME);
+    // O download por <a download> não devolve resultado: a pessoa pode cancelar o "Salvar como"
+    // ou o navegador pode bloquear. Por isso o aviso diz que o download começou, não que o
+    // arquivo foi salvo (confirmar exigiria a permissão chrome.downloads).
     const isCustom = appearance.theme === "custom" && appearance.custom;
     showStatus(isCustom
-      ? `Tema “${theme.name}” exportado em ${filename}.`
-      : `As cores de ${theme.name} foram exportadas como tema personalizado em ${filename}.`);
+      ? `Download de ${filename} iniciado (tema “${theme.name}”). Confira a pasta de downloads.`
+      : `Download de ${filename} iniciado, com as cores de ${theme.name} como tema personalizado. Confira a pasta de downloads.`);
   }
 
   function preview(content) {
@@ -68,7 +71,11 @@ export function initThemeTransfer({ refs, controller, openImportPreview }) {
   }
 
   exportButton.addEventListener("click", exportTheme);
-  importButton.addEventListener("click", () => input.click());
+  importButton.addEventListener("click", () => {
+    // Uma ação nova começa: o aviso da anterior (ex.: o download) não pode parecer resultado dela.
+    hideStatus();
+    input.click();
+  });
   input.addEventListener("change", () => {
     const [file] = input.files || [];
     // Limpa o campo para que o mesmo arquivo possa ser escolhido de novo.

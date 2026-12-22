@@ -355,6 +355,50 @@ describe("content script", () => {
     expect(await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#uf", value: "SP" })).toEqual({ filled: false });
   });
 
+  it("select sem opção correspondente usa a escolha enviada pelo popup, sem Math.random", async () => {
+    const randomSpy = vi.spyOn(Math, "random");
+    const select = document.querySelector("#uf");
+    select.innerHTML = "<option value=''>Selecione</option><option value='CE'>Ceará</option>" +
+      "<option value='SP'>São Paulo</option><option value='RJ'>Rio de Janeiro</option>";
+    const fillWithPick = async (optionPick) => {
+      select.value = "";
+      await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#uf", value: "Valor inexistente", optionPick });
+      return select.value;
+    };
+
+    // Índice = floor(optionPick × opções válidas); a mesma escolha repete a mesma opção.
+    expect(await fillWithPick(0.5)).toBe("SP");
+    expect(await fillWithPick(0.5)).toBe("SP");
+    expect(await fillWithPick(0.99)).toBe("RJ");
+    // Sem o campo (ou com valor inválido) cai na primeira opção válida, sempre a mesma.
+    expect(await fillWithPick(undefined)).toBe("CE");
+    expect(await fillWithPick(7)).toBe("CE");
+
+    await sendContentMessage({
+      action: ACTIONS.FILL_ALL,
+      fields: [{ selector: "#uf", value: "Outro inexistente", optionPick: 0.4 }]
+    });
+    expect(select.value).toBe("SP");
+    expect(randomSpy).not.toHaveBeenCalled();
+  });
+
+  it("select customizado sem opção correspondente usa a escolha enviada pelo popup", async () => {
+    const randomSpy = vi.spyOn(Math, "random");
+    document.body.insertAdjacentHTML("beforeend", `
+      <multi-select id="pais"><input role="combobox"><div><ul class="ui-autocomplete">
+        <li list-select>Argentina</li><li list-select>Brasil</li><li list-select>Chile</li>
+      </ul></div></multi-select>
+    `);
+    const clicked = [];
+    document.querySelectorAll("#pais li").forEach((item) => item.addEventListener("click", () => clicked.push(item.textContent)));
+
+    await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#pais", value: "Uruguai", optionPick: 0.7 });
+    await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#pais", value: "Uruguai" });
+
+    expect(clicked).toEqual(["Chile", "Argentina"]);
+    expect(randomSpy).not.toHaveBeenCalled();
+  });
+
   it("retorna falha para campo desabilitado e aceita mensagem desconhecida", async () => {
     document.querySelector("#email").disabled = true;
     expect(await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#email", value: "x" })).toEqual({ filled: false });

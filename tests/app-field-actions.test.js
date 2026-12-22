@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACTIONS } from "../src/scripts/messages.js";
 import { createChromeMock } from "./fixtures/chrome-mock.js";
 import { createPopupDOM, scannedFields } from "./fixtures/dom-factory.js";
@@ -402,6 +402,53 @@ describe("popup app - etiqueta Preenchido", () => {
     );
     await nextTick();
     expect(rows().every(isFilled)).toBe(true);
+  });
+
+  // Guarda a última mensagem de cada action respondida (respondTo substitui o mock que grava).
+  function recordFills() {
+    const last = {};
+    respondTo({
+      [ACTIONS.FILL_ALL]: (message) => {
+        last.fillAll = message;
+        return { filled: message.fields.length, total: message.fields.length, failed: [] };
+      },
+      [ACTIONS.FILL_FIELD]: (message) => {
+        last.fillField = message;
+        return { filled: true };
+      }
+    });
+    return last;
+  }
+
+  it("a seed de Gerar dados não vale no preenchimento: Preencher todos sorteia de novo a cada clique", () => {
+    const last = recordFills();
+    document.querySelector("#seed-value").value = "qa-2026";
+    const picks = [0.1, 0.9];
+    vi.spyOn(Math, "random").mockImplementation(() => picks[0]);
+    click("#fill-all-button");
+    const first = last.fillAll.fields.map((field) => field.optionPick);
+    Math.random.mockImplementation(() => picks[1]);
+    click("#fill-all-button");
+    const second = last.fillAll.fields.map((field) => field.optionPick);
+    expect(first).toEqual([0.1, 0.1]);
+    expect(second).toEqual([0.9, 0.9]);
+  });
+
+  it("a seed de Gerar dados não vale em Preencher de um campo nem no botão da página", () => {
+    const last = recordFills();
+    document.querySelector("#seed-value").value = "qa-2026";
+    vi.spyOn(Math, "random").mockReturnValue(0.42);
+    click(".page-field [data-action='fill']");
+    expect(last.fillField.optionPick).toBe(0.42);
+    appUtils.getAppMessageListener()({ action: ACTIONS.PAGE_FIELD_FILL_REQUEST, key: "#email::0", selector: "#email" }, { tab: { id: 10 } }, () => {});
+    expect(last.fillField.optionPick).toBe(0.42);
+  });
+
+  it("sem seed, a escolha de opção vem da fonte random() do domínio", () => {
+    const last = recordFills();
+    vi.spyOn(Math, "random").mockReturnValue(0.75);
+    click("#fill-all-button");
+    expect(last.fillAll.fields.map((field) => field.optionPick)).toEqual([0.75, 0.75]);
   });
 
   it("mostra a etiqueta ao preencher pelo botão flutuante da página", () => {

@@ -36,6 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Exportar tema: o aviso dizia "exportado" no clique, mesmo se o download fosse cancelado ou bloqueado. Agora diz que o download começou e pede para conferir a pasta de downloads; e o aviso anterior some ao clicar em Importar tema.
+- Com o tamanho de texto Grande ou Maior, o botão "Preencher todos" não estica mais pela barra inteira na aba e no painel largo: só ocupa a linha nas larguras de até 360 px, onde a barra quebra.
+- Preencher: select (nativo ou customizado) sem opção correspondente ao valor gerado era escolhido com `Math.random` no content script, então a opção mudava a cada preenchimento. Agora o popup tira a escolha (`optionPick`, número em [0, 1)) do `random()` do domínio e a envia em `FILL_FIELD` e em cada item de `FILL_ALL` (campo novo e opcional; sem ele, a primeira opção válida).
 - Editar seletores: os cartões recolhidos anunciavam `aria-expanded="null"` quando nenhum estava aberto; agora anunciam `false`
 - Sete pares de contraste abaixo do mínimo da WCAG nos temas Claro e Escuro: borda do campo marcado e etiqueta Preenchido no Claro, etiqueta Seletor frágil, Excluir no menu e texto de ação no Escuro, e o contorno dos campos de texto nos dois
 
