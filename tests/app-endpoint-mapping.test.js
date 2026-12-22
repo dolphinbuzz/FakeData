@@ -74,7 +74,10 @@ async function startMapping() {
   await settle();
 }
 
-afterEach(() => {
+afterEach(async () => {
+  // Gravar no storage agenda uma atualização da lista (150 ms): espera antes de tirar o chrome,
+  // senão ela dispara depois do teste.
+  await advanceTimers(170);
   appUtils?.cleanup();
   delete URL.createObjectURL;
   delete URL.revokeObjectURL;
