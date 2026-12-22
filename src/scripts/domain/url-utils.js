@@ -38,6 +38,9 @@ export function normalizePageUrl(url) {
     const parsed = new URL(url);
     parsed.hash = "";
     parsed.search = "";
+    // Usuário e senha na URL (https://user:pass@host) nunca vão para perfis, relatórios nem exportações.
+    parsed.username = "";
+    parsed.password = "";
     return parsed.toString();
   } catch {
     return url;

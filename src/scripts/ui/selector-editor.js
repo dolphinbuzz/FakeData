@@ -343,14 +343,17 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, c
 
   // "Copiar como": JSON é o mesmo "Copiar JSON" da subaba Campos; os outros formatos copiam o
   // Page Object do mapeamento salvo (edições não salvas não entram). A confirmação "✓" aparece
-  // no botão Copiar como, que recebe o foco de volta, e o texto é anunciado no aviso do cartão.
-  function copyAs(article, format) {
+  // no botão Copiar como, que recebe o foco de volta, e o resultado (copiado ou não) é
+  // anunciado no aviso do cartão quando a cópia termina.
+  async function copyAs(article, format) {
     const profile = findProfile(article.dataset.baseUrl, article.dataset.profileId);
     const button = article.querySelector(".selector-editor-copy-as");
     const feedback = article.querySelector(".selector-editor-feedback");
     if (!profile) return;
     rememberFormat(format);
     if (button) button.focus();
+    // Tira o resultado anterior: ele não vale para esta cópia, e um texto igual é anunciado de novo.
+    if (feedback) feedback.textContent = "";
     let copying;
     try {
       copying = format === "json"
@@ -361,8 +364,8 @@ export function initSelectorEditor({ state, refs, sendToPage, copyMappingJson, c
       if (feedback) feedback.textContent = "Não foi possível gerar o código deste mapeamento.";
       return;
     }
-    if (feedback) feedback.textContent = formatText(format).copied;
-    return copying;
+    const copied = await copying;
+    if (feedback) feedback.textContent = copied ? formatText(format).copied : "Não foi possível copiar. Tente novamente.";
   }
 
   function save(article) {

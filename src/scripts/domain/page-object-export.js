@@ -7,6 +7,7 @@
 // modelo já seguro (identificadores da allowlist, seletor separado de XPath) e escreve o texto.
 // Empacotamento em domain/zip.js. Decisões no ADR 020.
 import { automationFields } from "./mapping-audit.js";
+import { stripUrlCredentials } from "./profile-credentials.js";
 import { createIdentifierRegistry, toPascalIdentifier } from "./code-literals.js";
 import { isSelectorOnlyField, resolveFieldType, resolveFieldValue } from "./field-value.js";
 import { withSeed } from "./random-source.js";
@@ -113,7 +114,7 @@ export function buildPageModels(profiles, { reserved = [], classReserved = [] } 
       className,
       dataTypeName: `${className}Dados`,
       mapping: profile.name || "Sem nome",
-      pageUrl: profile.pageUrl || "",
+      pageUrl: stripUrlCredentials(profile.pageUrl || ""),
       path: pagePath(profile) || "/",
       fields
     };

@@ -222,6 +222,39 @@ describe("selector engine", () => {
       expect(labelOf(html)).toBe(expected);
     });
 
+    // Bug: qualquer letra no placeholder o fazia vencer o name, e campos diferentes ficavam com o mesmo nome.
+    it.each([
+      "nome@exemplo.com", "Ex.: nome@exemplo.com", "@usuario",
+      "https://www.exemplo.com.br/pagina", "www.exemplo.com", "exemplo.com.br", "https://",
+      "dd/mm/aaaa", "DD/MM/AAAA", "mm/dd/yyyy", "yyyy-mm-dd", "mm/aa", "hh:mm", "HH:mm:ss", "hh:mm AM/PM", "dd/mm/aaaa às hh:mm",
+      "AAA-0A00", "ABC-1234", "ABC1D23", "9BWZZZ377VT004251", "MG-12.345.678", "XXX.XXX.XXX-XX", "xxxxx-xxx",
+      "000.000.000-00", "(00) 90000-0000", "R$ 0,00", "US$ 0.00", "0,00 kg", "00000-000 ou 00000000",
+      "Ex.: 123", "ex: João da Silva", "Exemplo: 123", "e.g. 123", "Por exemplo, 123"
+    ])("placeholder de formato ou exemplo %j fica depois do name e ainda vale sem ele", (placeholder) => {
+      expect(labelOf(`<input name="campo" placeholder="${placeholder}">`)).toBe("campo");
+      expect(labelOf(`<input placeholder="${placeholder}">`)).toBe(placeholder);
+      expect(labelOf(`<input name="campo" aria-label="Aria" placeholder="${placeholder}">`)).toBe("Aria");
+    });
+
+    it.each([
+      "Digite seu CPF", "Senha", "Buscar", "CPF", "CPF/CNPJ", "UF", "DDD", "Nº", "Exame", "Confirme o e-mail",
+      // Descrição acompanhada do formato ou de um exemplo.
+      "Data (dd/mm/aaaa)", "CPF 000.000.000-00", "CPF:000.000.000-00", "E-mail: nome@exemplo.com", "E-mail:nome@exemplo.com", "Placa ABC-1234", "Telefone com DDD", "Valor em R$",
+      // Ambíguos: exemplo sem marca nem formato, e formato escrito por extenso, continuam como descrição.
+      "João da Silva", "Rua das Flores, 123", "dia/mês/ano"
+    ])("placeholder descritivo %j vence o name", (placeholder) => {
+      expect(labelOf(`<input name="campo" placeholder="${placeholder}">`)).toBe(placeholder);
+    });
+
+    it("campos diferentes com o mesmo placeholder de exemplo ficam com nomes diferentes, sem mudar locator nem seletor", () => {
+      document.body.innerHTML = `<input type="email" name="email" placeholder="nome@exemplo.com">
+        <input type="email" name="email_confirmation" placeholder="nome@exemplo.com">`;
+      expect(scan().map(({ label, locatorName, selector }) => [label, locatorName, selector])).toEqual([
+        ["email", "form-email-email", 'input[placeholder="nome@exemplo.com"][name="email"]'],
+        ["email_confirmation", "form-email-confirmation-email", 'input[placeholder="nome@exemplo.com"][name="email_confirmation"]']
+      ]);
+    });
+
     it("o aria-label entra no locator no lugar de input N, sem repetir o nome", () => {
       document.body.innerHTML = `<input aria-label="Quantidade"><input aria-label="Quantidade">`;
       expect(scan().map((field) => field.locatorName)).toEqual(["form-quantidade-1-input", "form-quantidade-2-input"]);
@@ -1146,11 +1179,64 @@ describe("findMatchingOption", () => {
     ["ME", ["Médio porte", "Microempresa (ME)"], "Microempresa (ME)"],
     ["A-", ["Tipo A+", "Tipo A-"], "Tipo A-"],
     ["A-", ["A+", "A-"], "A-"],
+    // Nem todo "-" e "+" é Rh: sem tipo sanguíneo inteiro no valor, nada muda.
+    ["Classe A - Especial", ["Classe A + Bônus", "Classe A - Especial"], "Classe A - Especial"],
+    ["Pós-graduação", ["Graduação", "Pós graduação"], "Pós graduação"],
+    ["Meio-período", ["Período integral", "Meio período"], "Meio período"],
     ["*", ["Todos", "*"], "*"],
     ["SP", ["ES - Espírito Santo", "SP - São Paulo"], "SP - São Paulo"],
     ["Mato Grosso", ["Mato Grosso do Sul (MS)", "Mato Grosso (MT)"], "Mato Grosso (MT)"]
   ])("%s em %j escolhe %s", (value, texts, expected) => {
     expect(choose(value, texts)).toBe(expected);
+  });
+
+  // Bug: optionWords tira o "-" e mantém o "+", então "A-" virava "a" e escolhia "A positivo".
+  describe("tipo sanguíneo", () => {
+    const GROUPS = ["A", "B", "AB", "O"];
+    const TYPES = GROUPS.flatMap((group) => [`${group}+`, `${group}-`]);
+    const byRh = (positive, negative) => (type) => type.slice(0, -1) + (type.endsWith("+") ? positive : negative);
+    const FORMATS = {
+      "A positivo": byRh(" positivo", " negativo"),
+      "A Positivo (A+)": (type) => `${byRh(" Positivo", " Negativo")(type)} (${type})`,
+      "A+": byRh("+", "-"),
+      "A pos": byRh(" pos", " neg"),
+      "A Rh+": byRh(" Rh+", " Rh-"),
+      "A Rh positivo": byRh(" Rh positivo", " Rh negativo"),
+      "A (+)": byRh(" (+)", " (-)"),
+      "A - Positivo": byRh(" - Positivo", " - Negativo"),
+      "A-positivo": byRh("-positivo", "-negativo"),
+      "Tipo A+": (type) => `Tipo ${type}`,
+      "A +, com sinal de menos": byRh(" +", " \u2212"),
+      "A_POS": byRh("_POS", "_NEG"),
+      APOS: byRh("POS", "NEG"),
+      "A positive": byRh(" positive", " negative")
+    };
+    const orders = [(list) => list, (list) => [...list].reverse(), (list) => [...list.slice(3), ...list.slice(0, 3)]];
+
+    it.each(Object.entries(FORMATS))("os 8 tipos contra opções \"%s\", em qualquer ordem, no texto ou só no value", (_name, format) => {
+      orders.forEach((order) => {
+        const types = order(TYPES);
+        TYPES.forEach((type) => {
+          expect(choose(type, types.map(format))).toBe(format(type));
+          const index = findMatchingOption(types.map((item, position) => ({ value: format(item), text: `Opção ${position}` })), type);
+          expect(types[index]).toBe(type);
+        });
+      });
+    });
+
+    it("valor por extenso também encontra a opção abreviada", () => {
+      expect(choose("AB negativo", ["A-", "AB+", "AB-"])).toBe("AB-");
+    });
+
+    it("sem o tipo na lista, não escolhe o Rh oposto", () => {
+      expect(choose("A-", ["A positivo", "O negativo", "AB negativo"])).toBeNull();
+      expect(choose("O+", ["O negativo", "Não sei"])).toBeNull();
+    });
+
+    it("lista só com o grupo, sem Rh, usa o grupo", () => {
+      expect(choose("AB-", ["A", "B", "AB", "O"])).toBe("AB");
+      expect(choose("A+", ["Grupo AB", "Grupo A"])).toBe("Grupo A");
+    });
   });
 
   it.each([

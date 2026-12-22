@@ -178,10 +178,15 @@ Ordem em `fieldLabel` (`selector-engine.js`), no scan, no mapeamento automático
 1. Rótulo visível: `<label>` associado ou em volta e texto do irmão anterior, junto do texto de `aria-labelledby` quando existir
 2. `aria-labelledby` sozinho
 3. `aria-label`
-4. Placeholder com alguma letra
+4. Placeholder que descreve o campo ("Digite seu CPF", "Senha")
 5. `name`
-6. Placeholder só de máscara (`000.000.000-00`)
+6. Placeholder só de máscara, formato ou exemplo (`000.000.000-00`, `dd/mm/aaaa`, `nome@exemplo.com`)
 7. Tag + posição (`input 2`)
+
+O placeholder descreve o campo quando sobra ao menos uma palavra depois de tirar os formatos e exemplos (`describesField`):
+- **Formato ou exemplo**: e-mail e `@usuário`; URL e domínio; letra única ou repetida (`dd/mm/aaaa`, `mm/dd/yyyy`, `hh:mm`, `AAA-0A00`, `XXX`); código com letras e números (`ABC-1234`, `MG-12.345.678`, chassi); moeda e unidade (`R$ 0,00`, `0,00 kg`); e tudo que começa por "Ex.:", "Exemplo", "e.g." ou "Por exemplo"
+- **Descrição com formato junto** continua descrição: "Data (dd/mm/aaaa)", "CPF 000.000.000-00", "Placa ABC-1234"
+- **Casos ambíguos**: "DDD" é descrição, embora seja letra repetida. Exemplo sem marca ("João da Silva") e formato por extenso ("dia/mês/ano") não têm como ser distinguidos com segurança e contam como descrição
 
 A ordem não afeta a prioridade dos seletores nem a inferência de tipo, que lê todos esses textos. Perfis salvos mantêm o rótulo salvo; para trocar, renomeie o campo no cartão. O `locatorName` vem do escaneamento e só muda onde era genérico, por isso confirmações com `aria-label` de perfis antigos passam a ser reconhecidas mesmo com o nome "input 2".
 

@@ -148,12 +148,13 @@
     return container && selectorEngine.visible(container) ? container : null;
   }
 
+  // `:disabled` também cobre a opção dentro de <optgroup disabled>, em que option.disabled é false.
   function waitForSelectOptions(element, timeout = 700) {
     const startedAt = Date.now();
     return new Promise((resolve) => {
       const check = () => {
         const options = Array.from(element.options).filter((option) =>
-          !option.disabled && option.value.trim() !== "" && option.textContent.trim() !== ""
+          !option.matches(":disabled") && option.value.trim() !== "" && option.textContent.trim() !== ""
         );
         if (options.length || Date.now() - startedAt >= timeout) {
           resolve(options);
@@ -176,9 +177,7 @@
   }
 
   function fillSelect(element, value, optionPick) {
-    // Valor vazio (ex.: desfazer um select que estava no placeholder): as opções
-    // vazias são filtradas para o preenchimento normal, mas precisam ser
-    // restauradas no undo.
+    // Valor vazio: volta ao placeholder, que o preenchimento normal ignora.
     if (selectorEngine.normalize(value) === "") {
       element.value = "";
       element.dispatchEvent(new Event("input", { bubbles: true }));
@@ -223,21 +222,145 @@
       Array.from(option.classList).some((name) => /(^|[-_])disabled$/i.test(name) && !/^(not|non)-/i.test(name));
   }
 
-  function fillCustomSelect(element, value, optionPick) {
-    const trigger = element.querySelector("input, [role='combobox'], .ui-autocomplete-multiselect") || element;
-    trigger.click();
+  const cleanText = (value) => String(value || "").replace(/\s+/g, " ").trim();
+
+  // Texto da última opção clicada em cada select customizado, para o Desfazer.
+  const customPicks = new WeakMap();
+
+  function customTrigger(element) {
+    return element.querySelector("input, [role='combobox'], .ui-autocomplete-multiselect") || element;
+  }
+
+  // Opções visíveis e habilitadas com a lista aberta (dentro do componente ou solta na página).
+  function openCustomOptions(element) {
     const localOptions = Array.from(element.querySelectorAll(selectorEngine.SELECT2_OPTION_SELECTOR));
-    const options = (localOptions.length ? localOptions : Array.from(document.querySelectorAll(selectorEngine.SELECT2_OPTION_SELECTOR)))
+    return (localOptions.length ? localOptions : Array.from(document.querySelectorAll(selectorEngine.SELECT2_OPTION_SELECTOR)))
       .filter((option) => selectorEngine.visible(option) && !isOptionDisabled(option));
+  }
+
+  function fillCustomSelect(element, value, optionPick) {
+    customTrigger(element).click();
+    const options = openCustomOptions(element);
     if (!options.length) {
       closeCustomMenu(element);
       return false;
     }
     const matchIndex = selectorEngine.findMatchingOption(options.map((item) => ({ text: item.textContent })), value);
     const option = options[matchIndex] || pickOption(options, optionPick);
+    customPicks.set(element, cleanText(option.textContent));
     option.click();
     closeCustomMenu(element);
     return true;
+  }
+
+  // ----- Desfazer em select: volta ao que era ou devolve false. Nunca sorteia nem usa a primeira opção. -----
+
+  // Opções escolhidas no select nativo; lista vazia = nada escolhido (selectedIndex -1).
+  function readNativeSelection(element) {
+    return Array.from(element.selectedOptions).map(({ index, value, textContent }) => ({ index, value, text: textContent }));
+  }
+
+  // Aceita opção vazia ou desabilitada, porque era a da página. Espera as opções voltarem
+  // (listas em cascata) pelo mesmo tempo do preenchimento.
+  async function restoreNativeSelection(element, selection) {
+    const locate = ({ index, value, text }) => {
+      const options = Array.from(element.options);
+      const same = (option) => Boolean(option) && option.value === value && option.textContent === text;
+      return same(options[index]) ? options[index] : options.find(same) || options.find((option) => option.value === value);
+    };
+    if (element.disabled || !await waitUntil(() => selection.every(locate), 700)) return false;
+    const targets = selection.map(locate);
+    if (element.multiple) Array.from(element.options).forEach((option) => { option.selected = targets.includes(option); });
+    else element.selectedIndex = targets.length ? targets[0].index : -1;
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+    element.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  }
+
+  const isOptionSelected = (option) =>
+    option.getAttribute("aria-selected") === "true" || option.getAttribute("aria-checked") === "true";
+
+  // Opções do componente mesmo com a lista fechada: dentro dele ou na lista de aria-controls/aria-owns.
+  function linkedCustomOptions(element) {
+    const containers = [element];
+    [element, customTrigger(element)].forEach((node) => ["aria-controls", "aria-owns"].forEach((attribute) => {
+      (node.getAttribute(attribute) || "").split(/\s+/).filter(Boolean).forEach((id) => {
+        const list = document.getElementById(id);
+        if (list) containers.push(list);
+      });
+    }));
+    return [...new Set(containers.flatMap((container) => Array.from(container.querySelectorAll(selectorEngine.SELECT2_OPTION_SELECTOR))))];
+  }
+
+  const customInputs = (element) => (element.matches("input, textarea") ? [element] : Array.from(element.querySelectorAll("input, textarea")));
+
+  // O que o select customizado deixa ver da escolha: texto mostrado (sem a lista), value dos
+  // inputs internos e opções com aria-selected. A opção só em foco (aria-activedescendant) não conta.
+  function readCustomState(element) {
+    const copy = element.cloneNode(true);
+    copy.querySelectorAll(`[role='listbox'], ul.ui-autocomplete, ${selectorEngine.SELECT2_OPTION_SELECTOR}`).forEach((node) => node.remove());
+    const options = linkedCustomOptions(element);
+    const activeId = customTrigger(element).getAttribute("aria-activedescendant");
+    const list = options.length ? options[0].closest("[role='listbox']") : null;
+    return {
+      shown: cleanText(copy.textContent),
+      values: customInputs(element).map((input) => (["checkbox", "radio"].includes(input.type) ? String(input.checked) : input.value)),
+      selected: options.filter((option) => isOptionSelected(option) && !(activeId && option.id === activeId)).map((option) => cleanText(option.textContent)),
+      multiple: Boolean(list) && list.getAttribute("aria-multiselectable") === "true"
+    };
+  }
+
+  const sameList = (first, second) => first.length === second.length && first.every((item, index) => item === second[index]);
+  const sameDisplay = (first, second) => first.shown === second.shown && sameList(first.values, second.values);
+  const sameCustomState = (first, second) => sameDisplay(first, second) && sameList(first.selected, second.selected);
+
+  // Clica na opção com exatamente este texto; sem ela, fecha a lista e não clica em nada.
+  async function clickCustomOption(element, texts) {
+    const linked = linkedCustomOptions(element);
+    const locate = (options) => {
+      const text = texts.find((item) => options.some((option) => cleanText(option.textContent) === item));
+      return options.find((option) => cleanText(option.textContent) === text);
+    };
+    if (linked.length && !locate(linked.filter((option) => !isOptionDisabled(option)))) return false;
+    customTrigger(element).click();
+    await waitUntil(() => openCustomOptions(element).length);
+    const option = locate(openCustomOptions(element));
+    if (option) option.click();
+    closeCustomMenu(element);
+    return Boolean(option);
+  }
+
+  async function restoreCustomSelect(element, { custom: before, after, picked }) {
+    const current = readCustomState(element);
+    if (sameCustomState(current, before)) {
+      // Já está como antes. Se nem o preenchimento mudou o que se vê, só dá para afirmar
+      // isso quando ele escolheu a mesma opção de antes.
+      return !picked || !after || !sameCustomState(after, before) ||
+        [before.shown, ...before.values, ...before.selected].includes(picked);
+    }
+    // O input interno estava vazio e é a única diferença: basta limpar.
+    const trigger = customTrigger(element);
+    const triggerIndex = customInputs(element).indexOf(trigger);
+    if (triggerIndex !== -1 && before.values[triggerIndex] === "" &&
+      sameCustomState({ ...current, values: current.values.map((value, index) => (index === triggerIndex ? "" : value)) }, before)) {
+      setNativeValue(trigger, "");
+      closeCustomMenus();
+      return waitUntil(() => sameCustomState(readCustomState(element), before));
+    }
+    if (before.multiple) {
+      const changed = current.selected.filter((text) => !before.selected.includes(text))
+        .concat(before.selected.filter((text) => !current.selected.includes(text)));
+      for (const text of changed) {
+        if (!await clickCustomOption(element, [text])) return false;
+      }
+      return waitUntil(() => sameCustomState(readCustomState(element), before));
+    }
+    const texts = [before.shown, ...before.values, ...before.selected].filter(Boolean);
+    if (!texts.length || !await clickCustomOption(element, texts)) return false;
+    return waitUntil(() => {
+      const state = readCustomState(element);
+      return sameDisplay(state, before) && (!before.selected.length || sameList(state.selected, before.selected));
+    });
   }
 
   function setNativeValue(element, value) {
@@ -290,6 +413,16 @@
     return new Promise((resolve) => setTimeout(resolve, milliseconds));
   }
 
+  // true assim que check() valer; false se não valer dentro do prazo.
+  async function waitUntil(check, timeout = 300) {
+    const startedAt = Date.now();
+    while (!check()) {
+      if (Date.now() - startedAt >= timeout) return false;
+      await wait(20);
+    }
+    return true;
+  }
+
   function snapshotField(selector) {
     try {
       const mappedElement = find(selector);
@@ -298,10 +431,26 @@
       if (element.type === "checkbox" || element.type === "radio") {
         return { selector, checked: Boolean(element.checked) };
       }
+      if (selectorEngine.isCustomSelect(element)) return { selector, custom: readCustomState(element) };
+      if (element.tagName === "SELECT") return { selector, selection: readNativeSelection(element) };
       return { selector, value: element.value == null ? "" : String(element.value) };
     } catch {
       return null;
     }
+  }
+
+  function fieldElement(selector) {
+    const mappedElement = find(selector);
+    return select2NativeField(mappedElement) || mappedElement;
+  }
+
+  // Volta um campo ao estado do snapshot; false quando não dá para garantir que voltou.
+  async function restoreField(item) {
+    const element = fieldElement(item.selector);
+    if (!element) return false;
+    if (item.selection) return restoreNativeSelection(element, item.selection);
+    if (item.custom) return restoreCustomSelect(element, item);
+    return fill(item.selector, Object.prototype.hasOwnProperty.call(item, "checked") ? item.checked : item.value);
   }
 
   // Botões entram no mapeamento automático só como seletor: preencher nunca clica neles.
@@ -1218,6 +1367,7 @@
             return results;
           }
           results.push(filled);
+          if (filled && anterior && anterior.custom) anterior.picked = customPicks.get(fieldElement(item.selector));
           if (!filled) {
             failed.push({ selector: item.selector, error: "Campo não encontrado, desabilitado ou não preenchível." });
           }
@@ -1232,6 +1382,11 @@
           sendResponse({ filled: 0, total: fields.length, failed: [], cancelled: true });
           return;
         }
+        // Estado depois do preenchimento: mostra se o componente deixa ver o que foi escolhido.
+        snapshot.filter((item) => item.custom).forEach((item) => {
+          const element = fieldElement(item.selector);
+          item.after = element ? readCustomState(element) : null;
+        });
         if (snapshot.length) lastFillSnapshot = snapshot;
         sendResponse({ filled: results.filter(Boolean).length, total: results.length, failed });
       });
@@ -1246,10 +1401,14 @@
       const failed = [];
       snapshot.reduce((chain, item) => chain.then(async (results) => {
         try {
-          const valor = Object.prototype.hasOwnProperty.call(item, "checked") ? item.checked : item.value;
-          const restored = await fill(item.selector, valor);
+          const restored = await restoreField(item);
           results.push(restored);
-          if (!restored) failed.push({ selector: item.selector, error: "Campo não encontrado ao desfazer." });
+          if (!restored) {
+            failed.push({
+              selector: item.selector,
+              error: fieldElement(item.selector) ? "O valor anterior não pôde ser restaurado." : "Campo não encontrado ao desfazer."
+            });
+          }
         } catch (error) {
           failed.push({ selector: item.selector, error: String(error && error.message || error) });
           results.push(false);

@@ -588,14 +588,17 @@ function copyMappingJson(fields, button) {
   return copyText(auditJson(fields), button);
 }
 
+// Devolve se a cópia deu certo, para quem anuncia o resultado em texto.
 async function copyText(value, button) {
   try {
     await navigator.clipboard.writeText(value);
     showCopied(button);
+    return true;
   } catch (error) {
     // Sem isto, o "✓" de um clique anterior pareceria confirmar esta cópia.
     clearCopied(button);
     console.error("Não foi possível copiar o dado.", error);
+    return false;
   }
 }
 
