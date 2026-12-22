@@ -134,6 +134,14 @@ Ex: `https://exemplo.com/page::1700000000000::abc123`
 // type: inputType/tagName lowercased
 ```
 
+## Aba Acessibilidade (ADR 019)
+
+- `fakedata-a11y-level`: nível WCAG escolhido (ex.: `wcag21aa`).
+- `fakedata-a11y-notice-seen`: `true` depois do aviso da faixa do depurador.
+- `fakedata-a11y-reports`: índice dos relatórios salvos (id, datas, título, URL normalizada, nível, contagens).
+- `fakedata-a11y-report-<id>`: o relatório (problemas com seletores e trechos de HTML até 400 caracteres, até 100 elementos por problema, ordem de leitura e do Tab até 1000 linhas). Limite de 20 relatórios e 512 KB por relatório (`domain/a11y-report-store.js`); acesso com callbacks e `chrome.runtime.lastError` em `services/a11y-reports-repository.js`.
+- `storage.session` `fakedata-open-tab`: pedido do popup para o painel lateral abrir na aba Acessibilidade; apagado ao ser lido.
+
 ## Normalização de URLs
 
 ### getBaseUrl(url)

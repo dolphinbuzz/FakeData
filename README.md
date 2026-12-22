@@ -19,7 +19,7 @@ Extensão para Chrome e Microsoft Edge que gera dados fictícios para testes de 
 5. Selecione a pasta raiz deste projeto, a que contém `manifest.json`.
 6. Clique no ícone do FakeData para abrir o popup.
 
-A extensão solicita `activeTab`, `scripting`, `storage` e `sidePanel`. Essas permissões permitem ler a aba escolhida, injetar o content script quando necessário, salvar perfis localmente e abrir o painel lateral. Nenhum dado é enviado para um servidor.
+A extensão solicita `activeTab`, `scripting`, `storage`, `sidePanel` e `debugger`. Essas permissões permitem ler a aba escolhida, injetar o content script quando necessário, salvar perfis localmente, abrir o painel lateral e, na aba Acessibilidade, ler a árvore de acessibilidade do Chrome (o aviso de instalação diz "Acessar o back-end do depurador de páginas"). Nenhum dado é enviado para um servidor.
 
 ## Modos de abertura
 
@@ -185,6 +185,17 @@ Limites: 200 requisições por página carregada e 500 por mapeamento. Requisiç
 
 Seletores inválidos são sinalizados no próprio campo. O gerador prioriza `id` único, atributos de teste, ARIA/semânticos, `value`, `ng-model`, `name` e `type`; classes e estilos não são usados. Fallbacks estruturais ficam marcados como frágeis. **Copiar JSON dos seletores**, no menu **⋯** da subaba Campos, copia somente os pares `locatorName: selector`.
 
+## Acessibilidade
+
+A aba **Acessibilidade** confere a página aberta com o [axe-core](https://github.com/dequelabs/axe-core) (empacotado na extensão, MPL 2.0) e mostra o que o leitor de tela diz, pela árvore de acessibilidade do Chrome.
+
+- Escolha a página e as **regras**: WCAG 2.0, 2.1 ou 2.2, nível A, AA ou AAA (padrão 2.1 AA). As boas práticas do axe aparecem marcadas como "Boa prática" e podem ser filtradas.
+- **Analisar página** só roda no clique. Enquanto lê a árvore, o Chrome mostra a faixa "“FakeData” começou a depurar este navegador"; ao terminar a extensão desconecta e a faixa some. **Parar análise** ou **Cancelar** na faixa encerram antes. **Só as regras WCAG, sem o leitor** não usa o depurador.
+- Cada problema traz gravidade (ícone e palavra), critério WCAG ou "Boa prática", como corrigir, **Localizar** na página e **Copiar seletor**. Além das regras do axe, o FakeData aponta rótulo só no placeholder, mensagem de erro solta do campo, campo inválido sem explicação, clicável fora do teclado e, para conferir, cursor de mão sem foco e foco possivelmente invisível.
+- **O que o leitor diz**: ordem de leitura e ordem do Tab, com nome, papel e estado.
+- Exporte em Markdown, CSV, JSON ou HTML, copie um resumo ou **salve o relatório** (até 20, só no navegador) para abrir, exportar ou excluir depois.
+- No popup a aba leva ao painel lateral, porque o popup fecha ao clicar na página.
+
 ## Armazenamento e privacidade
 
 Perfis, valores fixos, valores usados, catálogo de veículos, preferência de UF e aparência são salvos apenas no armazenamento local do navegador. O mapeamento de endpoints fica só em memória (`chrome.storage.session`), com credenciais já mascaradas, e é apagado ao exportar, descartar ou fechar o navegador. A extensão não possui backend nem envia os dados para a internet. Consulte `PRIVACY_POLICY.md` ou o link **Privacidade** no rodapé para detalhes.
@@ -193,7 +204,7 @@ Perfis, valores fixos, valores usados, catálogo de veículos, preferência de U
 
 - **Zero rede**: a única requisição externa é a consulta de CEP/municípios na BrasilAPI. O mapeamento de endpoints só observa as requisições que a própria página faz e nunca envia nada; a collection sai apenas como arquivo baixado ou cURL copiado.
 - **CSP restrita**: `script-src 'self'; object-src 'self'` — sem `unsafe-eval`, sem `unsafe-inline`.
-- **Permissões mínimas**: apenas `storage`, `activeTab`, `scripting` e `sidePanel`.
+- **Permissões mínimas**: apenas `storage`, `activeTab`, `scripting`, `sidePanel` e `debugger` (este só conecta durante a análise de acessibilidade e desconecta ao terminar).
 - **Sanitização de saída**: todo conteúdo do usuário é escapado via `escapeHtml()` antes de ser injetado no DOM (previne XSS).
 - **Sem dependências de runtime**: a extensão usa código vanilla JavaScript; todas as dependências npm são apenas de desenvolvimento (vitest, jsdom, ajv, Stryker).
 - **Sem segredos hardcoded**: não há chaves, tokens ou credenciais no código-fonte.
