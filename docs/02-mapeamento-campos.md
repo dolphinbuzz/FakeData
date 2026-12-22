@@ -150,6 +150,18 @@ No menu de tipos (Mapear campos > Campos e Editar seletores), `address` aparece 
 
 Todos os campos gerados nas categorias Pessoa, Veículo e Empresa possuem um tipo correspondente para preenchimento. Para Veículo e Empresa, isso inclui Cor, Inscrição Estadual, Data de abertura e Segmento.
 
+## Nome do Campo (rótulo)
+Ordem em `fieldLabel` (`selector-engine.js`), no scan, no mapeamento automático e na captura por clique:
+1. Rótulo visível: `<label>` associado ou em volta e texto do irmão anterior, junto do texto de `aria-labelledby` quando existir
+2. `aria-labelledby` sozinho
+3. `aria-label`
+4. Placeholder com alguma letra
+5. `name`
+6. Placeholder só de máscara (`000.000.000-00`)
+7. Tag + posição (`input 2`)
+
+A ordem não afeta a prioridade dos seletores nem a inferência de tipo, que lê todos esses textos. Perfis salvos mantêm o rótulo salvo; para trocar, renomeie o campo no cartão. O `locatorName` vem do escaneamento e só muda onde era genérico, por isso confirmações com `aria-label` de perfis antigos passam a ser reconhecidas mesmo com o nome "input 2".
+
 ## Geração de Seletores (Prioridade)
 
 | Prioridade | Tipo | Exemplo | Status |
@@ -176,7 +188,7 @@ Todos os campos gerados nas categorias Pessoa, Veículo e Empresa possuem um tip
 ## Locator Names
 Formato: `rota-contexto-tipo` (ex: `cadastro-email-email`)
 - Rota: último segmento do pathname sanitizado
-- Contexto: label/name/tagName sanitizado
+- Contexto: label, `name` ou placeholder sanitizado; sem nenhum deles, `aria-label` + posição (`cadastro-confirme-o-e-mail-2-email`) ou tag + posição (`cadastro-input-2-text`)
 - Tipo: inputType ou tagName lowercased
 
 ## Observação de Navegação (SPA) — Atualizada A2

@@ -294,3 +294,51 @@ describe("Campos lidos da página: e-mail secundário", () => {
     expect(values["#m2"]).not.toBe(values["#m1"]);
   });
 });
+
+describe("Campos lidos da página: rótulo só por aria-label", () => {
+  const page = `
+    <input id="e1" type="email" aria-label="E-mail">
+    <input id="e2" type="email" aria-label="Confirme o e-mail">`;
+
+  it("mostra o aria-label como nome e a etiqueta Repete", async () => {
+    await setupFromPage(page);
+
+    expect(row("#e2").querySelector(".page-field-label").textContent).toBe("Confirme o e-mail");
+    expect(row("#e2").querySelector(".chip-repeats").hidden).toBe(false);
+    expect(row("#e2").querySelector(".chip-repeats").textContent.trim()).toBe("Repete: E-mail");
+    expect(row("#e1").querySelector(".chip-repeats").hidden).toBe(true);
+  });
+
+  it.each([true, false])("a confirmação copia a origem com a opção de mesmo valor em %s", async (sameValue) => {
+    await setupFromPage(page);
+    toggle(sameValueToggle(), sameValue);
+
+    const values = fillAllValues();
+
+    expect(values["#e1"]).toMatch(/@/);
+    expect(values["#e2"]).toBe(values["#e1"]);
+  });
+
+  it("reconhece a confirmação por aria-labelledby", async () => {
+    await setupFromPage(`
+      <b id="t1">E-mail</b><b id="t2">Confirme o e-mail</b><br>
+      <input id="e1" type="email" aria-labelledby="t1"><br>
+      <input id="e2" type="email" aria-labelledby="t2">`);
+    expect(row("#e2").querySelector(".chip-repeats").textContent.trim()).toBe("Repete: E-mail");
+  });
+
+  it("mapeamento salvo antes mantém o nome salvo e passa a reconhecer a confirmação", async () => {
+    const savedField = (selector, label) => ({
+      ...scanned(selector, label, "email", "email"), dataType: "email", fixed: false, fixedValue: "",
+      locatorName: `cadastro-${label.replace(" ", "-")}-email`
+    });
+    await setupFromPage(page, {
+      profiles: [{ id: "antigo", name: "Cadastro", pageUrl: PAGE_URL, fields: [savedField("#e1", "input 1"), savedField("#e2", "input 2")] }]
+    });
+    toggle(sameValueToggle(), false);
+
+    expect(row("#e2").querySelector(".page-field-label").textContent).toBe("input 2");
+    const values = fillAllValues();
+    expect(values["#e2"]).toBe(values["#e1"]);
+  });
+});
