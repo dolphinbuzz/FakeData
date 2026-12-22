@@ -2254,15 +2254,32 @@ footer {
   font-size: calc(11px * var(--font-scale));
 }
 
-.page-field-value-row {
+/* Quem decide a quebra é a largura do cartão, não a da janela (a aba tem várias colunas): o valor
+   reserva 138 px e, se não couber ao lado, o grupo Fixar, Valor próprio e Preencher desce inteiro. */
+.page-field-value-row,
+.page-field-value-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  grid-column: 1 / -1;
   gap: 8px;
 }
 
+.page-field-value-row {
+  grid-column: 1 / -1;
+}
+
+/* Na mesma linha o valor fica com toda a sobra (9999 contra 1); sozinho embaixo, o grupo ocupa
+   a linha e o Preencher encosta à direita. */
 .page-field-value-row .page-field-fixed-value {
+  flex: 9999 1 138px;
+}
+
+.page-field-value-controls {
   flex: 1 1 auto;
+}
+
+.page-field-value-controls .page-field-fill {
+  margin-left: auto;
 }
 
 .page-field-fixed-value:disabled {
@@ -2411,18 +2428,6 @@ footer {
 
   .mapping-subtab {
     padding: 7px 8px;
-  }
-
-  .page-field-value-row {
-    flex-wrap: wrap;
-  }
-
-  .page-field-value-row .page-field-fixed-value {
-    flex-basis: 100%;
-  }
-
-  .page-field-value-row .page-field-fill {
-    margin-left: auto;
   }
 
   .mapping-action-bar {
@@ -3992,6 +3997,7 @@ h1 {
 :root[data-spacing="comfortable"] .mapping-action-bar,
 :root[data-spacing="comfortable"] .page-field-actions,
 :root[data-spacing="comfortable"] .page-field-value-row,
+:root[data-spacing="comfortable"] .page-field-value-controls,
 :root[data-spacing="comfortable"] .page-field-chips {
   gap: 10px;
 }

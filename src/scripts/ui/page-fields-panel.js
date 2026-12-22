@@ -256,12 +256,14 @@ export function initPageFieldsPanel({
           <input class="page-field-selector" qa-selector="fields-item-input-selector" type="text" aria-label="Seletor para ${escapeHtml(field.label)}" value="${escapeHtml(field.selector)}" spellcheck="false">
           <div class="page-field-value-row">
             <input class="page-field-fixed-value" qa-selector="fields-item-input-value" type="text" aria-label="Valor para ${escapeHtml(field.label)}" placeholder="Gerado ao preencher" value="${escapeHtml((field.fixed ? field.fixedValue : field.value) || "")}" ${field.fixed ? "" : "disabled"}>
-            <label class="page-field-fixed" title="Usar sempre este valor em vez de gerar um novo"><input class="page-field-fixed-toggle" qa-selector="fields-item-checkbox-fixed" type="checkbox" ${field.fixed ? "checked" : ""}> Fixar</label>
-            <label class="page-field-fixed page-field-own-value" title="Gerar um valor só deste campo no Preencher todos, sem repetir o de outro campo do mesmo tipo (ex.: CPF do cônjuge)"><input class="page-field-own-value-toggle" qa-selector="fields-item-checkbox-own-value" type="checkbox" ${field.ownValue ? "checked" : ""}> Valor próprio</label>
-            <button type="button" data-action="fill" class="page-field-fill" qa-selector="fields-item-button-fill" title="Preencher este campo na página com o dado gerado ou o valor fixado" aria-label="Preencher ${escapeHtml(field.label)}">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>
-              <span>Preencher</span>
-            </button>
+            <div class="page-field-value-controls">
+              <label class="page-field-fixed" title="Usar sempre este valor em vez de gerar um novo"><input class="page-field-fixed-toggle" qa-selector="fields-item-checkbox-fixed" type="checkbox" ${field.fixed ? "checked" : ""}> Fixar</label>
+              <label class="page-field-fixed page-field-own-value" title="Gerar um valor só deste campo no Preencher todos, sem repetir o de outro campo do mesmo tipo (ex.: CPF do cônjuge)"><input class="page-field-own-value-toggle" qa-selector="fields-item-checkbox-own-value" type="checkbox" ${field.ownValue ? "checked" : ""}> Valor próprio</label>
+              <button type="button" data-action="fill" class="page-field-fill" qa-selector="fields-item-button-fill" title="Preencher este campo na página com o dado gerado ou o valor fixado" aria-label="Preencher ${escapeHtml(field.label)}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>
+                <span>Preencher</span>
+              </button>
+            </div>
           </div>
           <div class="page-field-actions">
             <button type="button" data-action="highlight" qa-selector="fields-item-button-mark" title="Destacar o campo na página">

@@ -85,11 +85,12 @@ chrome.windows.getCurrent((win) => {
 - **Linha de campo**: Label (editável), seletor pesquisável com os tipos de `MAPPING_TYPES` em ordem alfabética (inclui auto e **Botão (só seletor)**, usado pelos botões do mapeamento automático, que não são preenchidos), Seletor (editável), Fixed checkbox + value, Ações
 - Ao abrir o seletor de tipo, a busca aparece dentro da lista e filtra por rótulo ou chave, ignorando caixa e acentos; o tipo atual muda somente após escolher uma opção
 - Todos os campos da aba Gerar dados têm um tipo correspondente no mapeamento, incluindo Cor, Inscrição Estadual, Data de abertura e Segmento
-- **Valor próprio** (`.page-field-own-value-toggle`, `fields-item-checkbox-own-value`): ao lado de Fixar, na mesma linha do valor; o campo gera um valor só dele no Preencher todos. Gravado no mapeamento (`ownValue`) ao Salvar, como o Fixar
+- **Valor próprio** (`.page-field-own-value-toggle`, `fields-item-checkbox-own-value`): ao lado de Fixar; o campo gera um valor só dele no Preencher todos. Gravado no mapeamento (`ownValue`) ao Salvar, como o Fixar
 - **Etiqueta "Repete: <campo>"** (`.chip-repeats`, `fields-item-chip-repeats`): nas confirmações, com ícone de setas e o nome da origem (reticências se não couber); some quando o campo está fixado ou com Valor próprio, e acompanha troca de tipo e renomeação
 - **Ações por linha** (com texto, sem botões só de ícone): Preencher ao lado do valor; Marcar/Desmarcar, Localizar e Capturar na última linha
 - **Etiquetas**: *Marcado na página* (amarelo, borda do cartão também), *Seletor frágil* (vermelho, com a sugestão no `title`), *obrigatório*
-- Em larguras até 360 px, o valor ocupa a linha inteira e os botões perdem os ícones
+- **Linha do valor** (`.page-field-value-row`): o valor reserva no mínimo 138 px; Fixar, Valor próprio e Preencher formam um grupo (`.page-field-value-controls`) que fica ao lado do valor quando cabe e desce inteiro para a linha de baixo quando não cabe. A quebra é por `flex-wrap`, então depende da largura do cartão (a aba tem várias colunas), do tamanho do texto e do espaçamento, sem breakpoint de janela
+- Em larguras até 360 px, Marcar, Localizar e Capturar perdem os ícones
 - **Botões flutuantes**: Toggle persiste em `localStorage` + `chrome.storage`
 
 ### Testar seletor
