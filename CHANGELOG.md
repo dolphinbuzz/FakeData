@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Mapear campos: com a opção **Valor próprio** na linha, o campo de valor do cartão ficava estreito demais (65 px no popup, 18 px no painel lateral) e, no painel de 361 px com texto Maior, o Preencher saía do cartão. O valor agora tem no mínimo 138 px; quando não cabe tudo em uma linha, Fixar, Valor próprio e Preencher descem para a linha de baixo, conforme a largura do cartão, inclusive nas colunas da aba.
 - Exportar tema: o aviso dizia "exportado" no clique, mesmo se o download fosse cancelado ou bloqueado. Agora diz que o download começou e pede para conferir a pasta de downloads; e o aviso anterior some ao clicar em Importar tema.
 - Com o tamanho de texto Grande ou Maior, o botão "Preencher todos" não estica mais pela barra inteira na aba e no painel largo: só ocupa a linha nas larguras de até 360 px, onde a barra quebra.
 - Preencher: select (nativo ou customizado) sem opção correspondente ao valor gerado era escolhido com `Math.random` no content script, então a opção mudava a cada preenchimento. Agora o popup tira a escolha (`optionPick`, número em [0, 1)) do `random()` do domínio e a envia em `FILL_FIELD` e em cada item de `FILL_ALL` (campo novo e opcional; sem ele, a primeira opção válida).
