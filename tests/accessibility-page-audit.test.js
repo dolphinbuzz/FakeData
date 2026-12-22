@@ -349,3 +349,14 @@ describe("atributos que espelham o valor e URLs com parâmetros nos trechos", ()
     expect(leaks).toEqual([]);
   });
 });
+
+describe("caminhos dos controles do FakeData na página", () => {
+  it("devolve os caminhos dos contêineres marcados com data-fakedata-control", async () => {
+    setupPage(PAGE, { withAxe: false });
+    const { audit, selectorEngine } = await loadModules();
+    const axe = { version: "x", run: async () => ({ violations: [], incomplete: [], passes: [], inapplicable: [] }) };
+    const raw = await audit.runPageAudit({ axe, selectorEngine });
+    const own = document.querySelector("[data-fakedata-control]");
+    expect(raw.ownControlPaths).toEqual([audit.elementPath(own)]);
+  });
+});

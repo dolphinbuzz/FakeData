@@ -59,3 +59,10 @@ describe("caminhos e contagem da árvore", () => {
     expect(treeElementCount(null)).toBe(0);
   });
 });
+
+describe("buildReport sem os controles do FakeData", () => {
+  it("usa ownControlPaths da página para tirar os botões flutuantes da leitura", () => {
+    const report = buildReport({ raw: { ...raw, ownControlPaths: ["1.0"] }, tree: { axNodes, domRoot }, id: "a", analyzedAt: "x", durationMs: 1 });
+    expect(report.reader.reading).toEqual([]);
+  });
+});

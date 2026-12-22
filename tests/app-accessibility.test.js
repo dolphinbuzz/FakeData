@@ -547,3 +547,40 @@ describe("aba Acessibilidade: aviso visível ao salvar", () => {
     expect(notice.textContent).toContain("guarda textos da página analisada");
   });
 });
+
+describe("aba Acessibilidade: nenhum valor de campo em nenhuma saída", () => {
+  const CANARY_TREE = {
+    nodes: [
+      { nodeId: "1", role: { value: "RootWebArea" }, childIds: ["2", "3", "4", "6"], backendDOMNodeId: 1 },
+      { nodeId: "2", role: { value: "radio" }, name: { value: "Outra CANARIO-OUTRA" }, childIds: [], backendDOMNodeId: 4 },
+      { nodeId: "3", role: { value: "textbox" }, name: { value: "" }, value: { value: "CANARIO-OUTRA" }, childIds: [], backendDOMNodeId: 6 },
+      { nodeId: "4", role: { value: "heading" }, name: { value: "Busca CANARIO-H2" }, childIds: ["5"], backendDOMNodeId: 7 },
+      { nodeId: "5", role: { value: "searchbox" }, name: { value: "" }, value: { value: "CANARIO-H2" }, childIds: [] },
+      { nodeId: "6", role: { value: "button" }, name: { value: "Senha •••••• ok" }, childIds: ["7"], backendDOMNodeId: 8 },
+      { nodeId: "7", role: { value: "textbox" }, name: { value: "" }, value: { value: "••••••" }, childIds: [] }
+    ]
+  };
+
+  it("relatório salvo, exportações e resumo saem sem os canários", async () => {
+    await setup({ storage: { "fakedata-a11y-notice-seen": true }, axTree: CANARY_TREE });
+    await analyze({ confirmNotice: false });
+    qa("accessibility-tab-reader").click();
+    expect(qa("accessibility-list-reading-order").textContent).toContain("Outra ***");
+    for (const format of ["markdown", "csv", "json", "html"]) qa(`accessibility-menuitem-export-${format}`).click();
+    qa("accessibility-menuitem-copy-summary").click();
+    qa("accessibility-button-save").click();
+    await settle();
+    const outputs = [
+      ...(await Promise.all(downloads.map((item) => item.blob.text()))),
+      ...navigator.clipboard.writeText.mock.calls.map(([text]) => text),
+      JSON.stringify(appUtils.getStorageData()),
+      document.querySelector("#accessibility-panel").textContent
+    ];
+    expect(downloads).toHaveLength(4);
+    outputs.forEach((text) => {
+      expect(text).not.toMatch(/CANARIO/);
+      expect(text).not.toMatch(/•/);
+    });
+    expect(outputs[2]).toContain("Outra ***");
+  });
+});

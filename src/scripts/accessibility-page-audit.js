@@ -541,6 +541,11 @@ export async function runPageAudit({ axe, selectorEngine, readerPaths = [] }) {
       ...own
     ],
     selectorsByPath,
+    // Contêineres do próprio FakeData: a extensão os tira da ordem de leitura.
+    ownControlPaths: Array.from(document.querySelectorAll(OWN_CONTROL))
+      .filter((element) => !(element.parentElement && element.parentElement.closest(OWN_CONTROL)))
+      .map(elementPath)
+      .filter((path) => path != null),
     tabOrder: tabOrder(selectorEngine)
   };
 }

@@ -166,16 +166,23 @@ function elementRow(node, depth, pathIndex, masks = []) {
   };
 }
 
-export function buildReadingRows(axNodes, pathIndex, { limit = DEFAULT_LIMIT } = {}) {
+// excludePaths: caminhos dos controles do próprio FakeData na página (botões flutuantes, aviso
+// de atalho), que não fazem parte do site testado e ficam fora da leitura, com os filhos.
+export function buildReadingRows(axNodes, pathIndex, { limit = DEFAULT_LIMIT, excludePaths = [] } = {}) {
   const nodes = Array.isArray(axNodes) ? axNodes : [];
   const byId = new Map(nodes.map((node) => [node.nodeId, node]));
   const root = nodes.find((node) => value(node.role) === "RootWebArea") || nodes[0];
   const rows = [];
   if (!root) return rows;
   const masks = fieldValues(nodes);
+  const excluded = (excludePaths || []).filter(Boolean);
+  const isExcluded = (node) => {
+    const path = pathIndex.get(node.backendDOMNodeId);
+    return path != null && excluded.some((own) => path === own || path.startsWith(`${own}.`));
+  };
 
   const visit = (node, depth) => {
-    if (!node || rows.length >= limit) return;
+    if (!node || rows.length >= limit || isExcluded(node)) return;
     const role = value(node.role);
     const descend = (nextDepth) => (node.childIds || []).forEach((id) => visit(byId.get(id), nextDepth));
     if (node.ignored) {

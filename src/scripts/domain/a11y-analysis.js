@@ -33,7 +33,7 @@ export function buildReport({ raw, tree, id, analyzedAt, durationMs }) {
     const pathIndex = buildPathIndex(tree.domRoot);
     const selectors = raw.selectorsByPath || {};
     reader = {
-      reading: attachProblems(attachSelectors(buildReadingRows(tree.axNodes, pathIndex), selectors), issues),
+      reading: attachProblems(attachSelectors(buildReadingRows(tree.axNodes, pathIndex, { excludePaths: raw.ownControlPaths || [] }), selectors), issues),
       tab: attachProblems(buildTabRows(raw.tabOrder, tree.axNodes, pathIndex), issues)
     };
   }

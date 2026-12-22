@@ -224,3 +224,13 @@ describe("valores de campos não aparecem no que o leitor diz", () => {
     expect(buildReadingRows(small, new Map())[0].name).toBe("Passo *** passo ***");
   });
 });
+
+describe("controles do próprio FakeData fora da leitura", () => {
+  it("pula o nó (e os filhos) cujo caminho está nos controles da extensão", () => {
+    const index = buildPathIndex(domRoot);
+    // "1.1.2" é o botão Enviar; tratado como controle do FakeData.
+    const rows = buildReadingRows(axNodes, index, { excludePaths: ["1.1.2"] });
+    expect(rows.some((row) => row.name === "Enviar")).toBe(false);
+    expect(rows.some((row) => row.name === "E-mail")).toBe(true);
+  });
+});
