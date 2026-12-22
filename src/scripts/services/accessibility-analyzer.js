@@ -4,13 +4,15 @@
 //    logo em seguida, inclusive em erro ou ao parar. Enquanto está conectado o Chrome mostra a
 //    faixa "FakeData começou a depurar este navegador"; Cancelar nela dispara onDetach e a
 //    análise vira "interrompida".
-// 2. Regras: o axe-core e a tradução são injetados no mundo isolado da extensão e o content
+// 2. Regras: o axe-core é injetado no mundo isolado da extensão e o content
 //    script roda a análise (ACCESSIBILITY_ANALYZE). Não precisa do depurador.
 // Nada sai do navegador.
 import { ACTIONS } from "../messages.js";
 import { sendMessageToTab } from "./tabs-service.js";
 
-export const AXE_FILES = Object.freeze(["src/vendor/axe-core/axe.min.js", "src/vendor/axe-core/axe-locale-pt-br.js"]);
+// Só o axe.min.js: aplicar a tradução do axe (locale no configure) compilaria templates com
+// new Function. Os textos em português vêm de data/axe-texts-pt-br.js (estáticos).
+export const AXE_FILES = Object.freeze(["src/vendor/axe-core/axe.min.js"]);
 const PROTOCOL_VERSION = "1.3";
 
 // kind: "attach" (não conectou), "interrupted" (Cancelar na faixa ou aba fechada),

@@ -2,6 +2,8 @@
 // checagens próprias, vindos do content script) em problemas com gravidade, critério WCAG ou
 // "Boa prática", textos em português e os elementos afetados. Lógica pura, sem DOM.
 import { RULE_TEXTS } from "../data/a11y-rule-texts.js";
+import { AXE_RULE_TEXTS_PT } from "../data/axe-texts-pt-br.js";
+import { failureSummaryPt } from "./a11y-failure-summary.js";
 import {
   DEFAULT_LEVEL_ID,
   conformanceOf,
@@ -38,7 +40,7 @@ function toNode(node) {
   return {
     selector: typeof node.selector === "string" && node.selector ? node.selector : null,
     html: String(node.html || ""),
-    summary: String(node.summary || ""),
+    summary: String(node.summary || failureSummaryPt(node.checks)),
     label: String(node.label || "")
   };
 }
@@ -46,6 +48,7 @@ function toNode(node) {
 function toIssue(result) {
   const tags = Array.isArray(result.tags) ? result.tags : [];
   const texts = RULE_TEXTS[result.ruleId] || {};
+  const axeTexts = result.source === "FakeData" ? {} : AXE_RULE_TEXTS_PT[result.ruleId] || {};
   const severity = severityOf(result);
   return {
     key: `${result.source}:${result.ruleId}:${result.outcome}`,
@@ -57,8 +60,8 @@ function toIssue(result) {
     tags,
     criteria: wcagCriteria(tags),
     conformance: conformanceOf(tags),
-    title: texts.title || String(result.help || result.ruleId),
-    summary: texts.summary || String(result.description || ""),
+    title: texts.title || axeTexts.help || String(result.help || result.ruleId),
+    summary: texts.summary || axeTexts.description || String(result.description || ""),
     why: texts.why || "",
     fix: texts.fix || "",
     example: texts.example || "",

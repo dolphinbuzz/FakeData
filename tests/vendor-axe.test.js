@@ -4,7 +4,8 @@
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { buildLocaleScript } from "../scripts/vendor-axe.mjs";
+import { buildPortugueseTexts } from "../scripts/vendor-axe.mjs";
+import { AXE_FILES } from "../src/scripts/services/accessibility-analyzer.js";
 
 const read = (path) => readFileSync(resolve(path), "utf8");
 
@@ -30,16 +31,22 @@ describe("axe-core vendorizado", () => {
     expect(read("src/vendor/axe-core/LICENSE-3RD-PARTY.txt")).toBe(read("node_modules/axe-core/LICENSE-3RD-PARTY.txt"));
   });
 
-  it("o script de tradução pt-BR foi gerado do locale do pacote", () => {
-    const locale = JSON.parse(read("node_modules/axe-core/locales/pt_BR.json"));
-    expect(read("src/vendor/axe-core/axe-locale-pt-br.js")).toBe(buildLocaleScript(locale, lockedVersion));
+  it("a extensão injeta só o axe.min.js, sem a tradução que compila templates com new Function", () => {
+    // axe.configure({ locale }) faz o doT do axe compilar os textos {{...}} com new Function.
+    expect(AXE_FILES).toEqual(["src/vendor/axe-core/axe.min.js"]);
+    expect(existsSync(resolve("src/vendor/axe-core/axe-locale-pt-br.js"))).toBe(false);
   });
 
-  it("o script de tradução só configura o axe já carregado, sem eval", () => {
-    const script = buildLocaleScript({ lang: "pt-BR", rules: { a: { help: "</script>" } } }, "1.2.3");
-    expect(script).toContain("axe v1.2.3");
-    expect(script).toContain("window.axe.configure({ locale:");
-    expect(script).not.toMatch(/\beval\b|new Function/);
+  it("nenhum script da extensão chama axe.configure", () => {
+    const files = ["src/scripts/accessibility-page-audit.js", "src/scripts/content.js", "src/scripts/services/accessibility-analyzer.js"];
+    files.forEach((file) => expect(read(file), file).not.toMatch(/\.configure\s*\(/));
+  });
+
+  it("os textos pt-BR estáticos foram gerados do locale do pacote, sem nenhum template", () => {
+    const locale = JSON.parse(read("node_modules/axe-core/locales/pt_BR.json"));
+    const generated = read("src/scripts/data/axe-texts-pt-br.js");
+    expect(generated).toBe(buildPortugueseTexts(locale, lockedVersion));
+    expect(generated).not.toMatch(/\{\{|\$\{|new Function|\beval\b/);
   });
 
   it("nenhum arquivo do vendor é exposto às páginas (web_accessible_resources)", () => {

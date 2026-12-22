@@ -143,7 +143,7 @@ Pausar, retomar e finalizar não usam mensagem: a visão e o indicador da págin
 
 ### ACCESSIBILITY_ANALYZE
 
-Extensão → content script, depois de injetar o axe-core no mundo isolado (`chrome.scripting.executeScript` com `src/vendor/axe-core/axe.min.js` e `axe-locale-pt-br.js`). Mensagem: `{ action, readerPaths }`, os caminhos (índices de filhos-elemento a partir do `<html>`) dos elementos da árvore de acessibilidade que precisam de seletor. Resposta: `{ result: { page, axeVersion, durationMs, rules, results, selectorsByPath, tabOrder } }` ou `{ error }` (ex.: axe não carregado). O handler carrega `accessibility-page-audit.js` sob demanda e devolve `true` (resposta assíncrona).
+Extensão → content script, depois de injetar o axe-core no mundo isolado (`chrome.scripting.executeScript` só com `src/vendor/axe-core/axe.min.js`; a tradução do axe não é aplicada, ver ADR 019). Mensagem: `{ action, readerPaths }`, os caminhos (índices de filhos-elemento a partir do `<html>`) dos elementos da árvore de acessibilidade que precisam de seletor. Resposta: `{ result: { page, axeVersion, durationMs, rules, results, selectorsByPath, tabOrder } }` (cada elemento traz as checagens do axe que falharam, `checks.any`/`checks.all` com id e variante, para a extensão montar o "como corrigir" em português) ou `{ error }` (ex.: axe não carregado). O handler carrega `accessibility-page-audit.js` sob demanda e devolve `true` (resposta assíncrona).
 
 A árvore em si não passa pelo content script: a extensão lê com `chrome.debugger` (`Accessibility.getFullAXTree` e `DOM.getDocument`, protocolo 1.3) em `services/accessibility-analyzer.js`, desconecta e junta tudo em `domain/a11y-analysis.js` (ADR 019).
 

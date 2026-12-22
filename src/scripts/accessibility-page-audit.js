@@ -342,12 +342,15 @@ export function tabOrder(selectorEngine) {
 
 // ---------- axe-core ----------
 
-// O cabeçalho do resumo de falha às vezes chega em inglês mesmo com a tradução pt-BR aplicada
-// (os itens vêm traduzidos). Troca só as duas frases fixas do axe-core.
-export function translateFailureSummary(summary) {
-  return String(summary || "")
-    .replace(/^Fix any of the following:/gm, "Corrija pelo menos um destes pontos:")
-    .replace(/^Fix all of the following:/gm, "Corrija todos estes pontos:");
+// Checagens que falharam, para a extensão montar o "como corrigir" em português com textos
+// fixos (data/axe-texts-pt-br.js). "none" que falhou entra junto com "all": as duas pedem que
+// todos os pontos sejam corrigidos, como no failureSummary do axe.
+function failedChecks(list) {
+  return (list || []).map((check) => ({
+    id: String(check.id || ""),
+    key: check.data && typeof check.data === "object" && typeof check.data.messageKey === "string" ? check.data.messageKey : "",
+    message: String(check.message || "")
+  }));
 }
 
 function axeNode(selectorEngine, node) {
@@ -355,7 +358,8 @@ function axeNode(selectorEngine, node) {
   return {
     selector: element ? selectorOf(selectorEngine, element) : null,
     html: String(node.html || "").slice(0, MAX_HTML),
-    summary: translateFailureSummary(node.failureSummary),
+    summary: "",
+    checks: { any: failedChecks(node.any), all: [...failedChecks(node.all), ...failedChecks(node.none)] },
     label: element ? shortLabel(element) : ""
   };
 }
