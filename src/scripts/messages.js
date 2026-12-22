@@ -20,5 +20,8 @@ export const ACTIONS = Object.freeze({
   // Content script → extensão: atalho do FakeData pressionado com o foco na página testada.
   PAGE_SHORTCUT_PRESSED: "PAGE_SHORTCUT_PRESSED",
   // Extensão → content script: relê a sessão do mapeamento automático e devolve o estado na página.
-  AUTO_MAP_SYNC: "AUTO_MAP_SYNC"
+  AUTO_MAP_SYNC: "AUTO_MAP_SYNC",
+  // Extensão → content script: roda a análise de acessibilidade (axe-core já injetado no mundo
+  // isolado + checagens próprias) e devolve resultados, seletores dos caminhos pedidos e ordem do Tab.
+  ACCESSIBILITY_ANALYZE: "ACCESSIBILITY_ANALYZE"
 });

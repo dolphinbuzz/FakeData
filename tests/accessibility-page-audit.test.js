@@ -1,0 +1,179 @@
+// Auditoria de acessibilidade do lado da página (módulo carregado pelo content script).
+// Usa o axe-core real, avaliado dentro do JSDOM, e o selector-engine do projeto.
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { JSDOM } from "jsdom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const AXE_SOURCE = readFileSync(resolve("node_modules/axe-core/axe.min.js"), "utf8");
+
+const PAGE = `<!doctype html><html><head><title>Cadastro</title><style>
+  .sem-foco:focus { outline: none; }
+  .com-anel:focus { outline: none; box-shadow: 0 0 0 3px blue; }
+  .mao { cursor: pointer; }
+</style></head><body>
+<header><a href="https://wa.me/1" id="whats"><svg></svg></a></header>
+<main>
+  <h1>Crie sua conta</h1>
+  <label for="nome">Nome</label><input id="nome">
+  <input id="cpf" placeholder="000.000.000-00">
+  <input id="busca" placeholder="Buscar" aria-label="Buscar produtos">
+  <div><label for="email">E-mail</label><input id="email" type="email"><span class="error">Digite um e-mail válido</span></div>
+  <div><label for="tel">Telefone</label><input id="tel" aria-describedby="tel-erro"><span id="tel-erro" class="error">Telefone inválido</span></div>
+  <input id="cep" aria-invalid="true" aria-label="CEP">
+  <button id="olho" class="sem-foco"></button>
+  <button id="anel" class="com-anel">Anel</button>
+  <div id="continuar" onclick="void 0">Continuar</div>
+  <div id="fake" role="button">Fake</div>
+  <div id="roving" role="tab" tabindex="-1">Guia</div>
+  <span id="ajuda" class="mao">Ajuda</span>
+  <a id="pos" href="/x" tabindex="2">Primeiro</a>
+  <input type="radio" name="r" id="r1"><input type="radio" name="r" id="r2" checked>
+  <input type="hidden" id="h">
+  <button disabled id="off">Off</button>
+  <div data-fakedata-control><button id="nosso"></button></div>
+</main></body></html>`;
+
+let dom;
+
+function setupPage(html = PAGE, { withAxe = true } = {}) {
+  dom = new JSDOM(html, { url: "https://loja.test/cadastro?token=1", pretendToBeVisual: true, runScripts: "outside-only" });
+  globalThis.window = dom.window;
+  globalThis.document = dom.window.document;
+  globalThis.Element = dom.window.Element;
+  globalThis.Node = dom.window.Node;
+  globalThis.HTMLElement = dom.window.HTMLElement;
+  dom.window.HTMLElement.prototype.getClientRects = () => [{ width: 10, height: 10 }];
+  if (withAxe) dom.window.eval(AXE_SOURCE);
+  return dom.window;
+}
+
+async function loadModules() {
+  vi.resetModules();
+  const audit = await import("../src/scripts/accessibility-page-audit.js");
+  const selectorEngine = await import("../src/scripts/selector-engine.js");
+  return { audit, selectorEngine };
+}
+
+afterEach(() => dom && dom.window.close());
+
+describe("caminho do elemento", () => {
+  it("ida e volta: elementPath e resolvePath", async () => {
+    setupPage(PAGE, { withAxe: false });
+    const { audit } = await loadModules();
+    const cpf = document.getElementById("cpf");
+    const path = audit.elementPath(cpf);
+    expect(path).toMatch(/^1\.1\.\d+$/);
+    expect(audit.resolvePath(path)).toBe(cpf);
+    expect(audit.elementPath(document.documentElement)).toBe("");
+    expect(audit.resolvePath("")).toBe(document.documentElement);
+    expect(audit.resolvePath("9.9.9")).toBe(null);
+    expect(audit.resolvePath("a.b")).toBe(null);
+  });
+});
+
+describe("checagens próprias do FakeData", () => {
+  async function own() {
+    setupPage(PAGE, { withAxe: false });
+    const { audit, selectorEngine } = await loadModules();
+    const results = audit.ownChecks(selectorEngine);
+    const byRule = (id) => results.find((result) => result.ruleId === id);
+    const selectors = (id) => (byRule(id) ? byRule(id).nodes.map((node) => node.selector) : []);
+    return { results, byRule, selectors };
+  }
+
+  it("rótulo só no placeholder: acusa o CPF, não o campo que tem aria-label", async () => {
+    const { byRule, selectors } = await own();
+    expect(selectors("fakedata-placeholder-label")).toEqual(["#cpf"]);
+    expect(byRule("fakedata-placeholder-label")).toMatchObject({ source: "FakeData", outcome: "violation", impact: "moderate", tags: ["wcag2a", "wcag332"] });
+  });
+
+  it("mensagem de erro solta: acusa o e-mail, não o telefone ligado por aria-describedby", async () => {
+    const { byRule, selectors } = await own();
+    expect(selectors("fakedata-error-unlinked")).toEqual(["#email"]);
+    expect(byRule("fakedata-error-unlinked").nodes[0].label).toBe("Digite um e-mail válido");
+  });
+
+  it("campo com aria-invalid sem mensagem ligada", async () => {
+    const { selectors } = await own();
+    expect(selectors("fakedata-invalid-without-message")).toEqual(["#cep"]);
+  });
+
+  it("clicável fora do teclado: onclick ou papel interativo sem tabindex; guia com tabindex -1 fica de fora", async () => {
+    const { byRule, selectors } = await own();
+    expect(selectors("fakedata-click-no-keyboard")).toEqual(["#continuar", "#fake"]);
+    expect(byRule("fakedata-click-no-keyboard").impact).toBe("critical");
+  });
+
+  it("cursor de mãozinha em elemento sem foco vai para conferir", async () => {
+    const { byRule, selectors } = await own();
+    expect(selectors("fakedata-pointer-no-keyboard")).toEqual(["#ajuda"]);
+    expect(byRule("fakedata-pointer-no-keyboard").impact).toBe("review");
+  });
+
+  it("foco invisível: CSS tira o outline sem compensar; com box-shadow no lugar não acusa", async () => {
+    const { byRule, selectors } = await own();
+    expect(selectors("fakedata-focus-invisible")).toEqual(["#olho"]);
+    expect(byRule("fakedata-focus-invisible").tags).toEqual(["wcag2aa", "wcag247"]);
+  });
+
+  it("ignora os controles do próprio FakeData na página", async () => {
+    const { results } = await own();
+    expect(results.flatMap((result) => result.nodes.map((node) => node.selector))).not.toContain("#nosso");
+  });
+
+  it("lista as regras próprias com o resultado, para a contagem de regras conferidas", async () => {
+    setupPage("<!doctype html><html lang=\"pt-BR\"><head><title>Ok</title></head><body><main><p>Oi</p></main></body></html>", { withAxe: false });
+    const { audit, selectorEngine } = await loadModules();
+    expect(audit.ownChecks(selectorEngine)).toEqual([]);
+    expect(audit.OWN_RULES.map((rule) => rule.id)).toContain("fakedata-focus-invisible");
+  });
+});
+
+describe("ordem do Tab", () => {
+  it("tabindex positivo primeiro, depois a ordem do documento; um botão de opção por grupo; sem ocultos, desabilitados e controles do FakeData", async () => {
+    setupPage(PAGE, { withAxe: false });
+    const { audit, selectorEngine } = await loadModules();
+    const order = audit.tabOrder(selectorEngine).map((item) => item.selector);
+    expect(order[0]).toBe("#pos");
+    expect(order).toContain("#whats");
+    expect(order).toContain("#r2");
+    expect(order).not.toContain("#r1");
+    expect(order).not.toContain("#h");
+    expect(order).not.toContain("#off");
+    expect(order).not.toContain("#roving");
+    expect(order).not.toContain("#nosso");
+    expect(order).not.toContain("#continuar");
+    const first = audit.tabOrder(selectorEngine)[0];
+    expect(first).toMatchObject({ tag: "a", label: "Primeiro" });
+    expect(audit.resolvePath(first.path)).toBe(document.getElementById("pos"));
+  });
+});
+
+describe("runPageAudit com o axe-core real", () => {
+  it("devolve regras, resultados com seletores do projeto e a ordem do Tab", async () => {
+    const win = setupPage();
+    const { audit, selectorEngine } = await loadModules();
+    const cpfPath = audit.elementPath(document.getElementById("cpf"));
+    const raw = await audit.runPageAudit({ axe: win.axe, selectorEngine, readerPaths: [cpfPath, "9.9"] });
+
+    expect(raw.page).toEqual({ title: "Cadastro", url: "https://loja.test/cadastro?token=1" });
+    expect(raw.axeVersion).toBe("4.14.1");
+    const button = raw.results.find((result) => result.ruleId === "button-name");
+    expect(button).toMatchObject({ source: "axe-core", outcome: "violation", impact: "critical" });
+    expect(button.nodes.map((node) => node.selector)).toContain("#olho");
+    expect(button.nodes.map((node) => node.selector)).not.toContain("#nosso");
+    expect(raw.results.some((result) => result.ruleId === "fakedata-placeholder-label")).toBe(true);
+    expect(raw.rules.find((rule) => rule.id === "button-name").outcome).toBe("violation");
+    expect(raw.rules.some((rule) => rule.id === "fakedata-click-no-keyboard")).toBe(true);
+    expect(raw.selectorsByPath).toEqual({ [cpfPath]: "#cpf" });
+    expect(raw.tabOrder.length).toBeGreaterThan(3);
+    expect(typeof raw.durationMs).toBe("number");
+  });
+
+  it("sem o axe carregado, falha com mensagem clara", async () => {
+    setupPage(PAGE, { withAxe: false });
+    const { audit, selectorEngine } = await loadModules();
+    await expect(audit.runPageAudit({ axe: undefined, selectorEngine })).rejects.toThrow("axe-core não foi carregado");
+  });
+});

@@ -45,7 +45,8 @@
         "src/scripts/domain/contrast.js",
         "src/scripts/domain/auto-map.js",
         "src/scripts/domain/url-utils.js",
-        "src/scripts/domain/mapping-audit.js"
+        "src/scripts/domain/mapping-audit.js",
+        "src/scripts/accessibility-page-audit.js"
       ],
       "matches": [
         "<all_urls>"
