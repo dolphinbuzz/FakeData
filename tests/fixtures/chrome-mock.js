@@ -19,6 +19,16 @@ export function createChromeMock(overrides = {}) {
     scriptingExecuteScript = true,
     // Mensagem de chrome.runtime.lastError para storage.local.set e remove (simula cota cheia).
     storageLocalError = null,
+    // chrome.debugger: erro no attach, erro nos comandos e as respostas do protocolo.
+    debuggerAttachError = null,
+    debuggerCommandError = null,
+    axTree = { nodes: [] },
+    domDocument = { root: { nodeType: 9, children: [] } },
+    // Resultado da análise de acessibilidade devolvido pelo content script.
+    accessibilityResult = {
+      page: { title: "Cadastro", url: activeTab.url }, axeVersion: "4.14.1", durationMs: 10,
+      rules: [], results: [], selectorsByPath: {}, tabOrder: []
+    },
     // Abas que chrome.tabs.get encontra (padrão: as abas abertas).
     existingTabIds = null,
     // Respostas configuráveis para tabs.sendMessage
@@ -41,6 +51,7 @@ export function createChromeMock(overrides = {}) {
       [ACTIONS.MARK_SELECTOR_MATCHES]: { count: 0 },
       [ACTIONS.UNMARK_SELECTOR_MATCHES]: { count: 0 },
       [ACTIONS.CAPTURE_NEXT_CLICK]: { captured: false },
+      [ACTIONS.ACCESSIBILITY_ANALYZE]: { result: accessibilityResult },
       [ACTIONS.UPDATE_PAGE_FIELD_CONTROLS]: { updated: true, count: 0 },
       [ACTIONS.SET_PAGE_FIELD_CONTROLS_VISIBILITY]: { updated: true, count: 0 },
     [ACTIONS.CLEAR_PAGE_FIELDS]: (message) => ({
@@ -60,6 +71,10 @@ export function createChromeMock(overrides = {}) {
   // Content scripts registrados com chrome.scripting.registerContentScripts (por id).
   const registeredScripts = new Map();
   let sessionAccessLevel = "TRUSTED_CONTEXTS";
+  // chrome.debugger: ouvintes de onDetach, abas conectadas e comandos enviados.
+  const detachListeners = new Set();
+  const attachedTabs = new Set();
+  const debuggerCalls = [];
 
   function notifyStorageChange(changes, areaName) {
     storageListeners.forEach((listener) => listener(changes, areaName));
@@ -134,6 +149,48 @@ export function createChromeMock(overrides = {}) {
       create: vi.fn((createProperties, callback) => {
         if (typeof callback === "function") callback({ id: 2, url: createProperties.url });
       }),
+      update: vi.fn((tabId, updateProperties, callback) => {
+        if (typeof callback === "function") callback({ id: tabId, ...updateProperties });
+      }),
+    },
+    debugger: {
+      attach: vi.fn((target, version, callback) => {
+        debuggerCalls.push({ type: "attach", tabId: target.tabId, version });
+        if (debuggerAttachError) {
+          chrome.runtime.lastError = { message: debuggerAttachError };
+          callback();
+          chrome.runtime.lastError = null;
+          return;
+        }
+        attachedTabs.add(target.tabId);
+        callback();
+      }),
+      detach: vi.fn((target, callback = () => {}) => {
+        debuggerCalls.push({ type: "detach", tabId: target.tabId });
+        if (!attachedTabs.has(target.tabId)) {
+          chrome.runtime.lastError = { message: `Debugger is not attached to the tab with id: ${target.tabId}.` };
+          callback();
+          chrome.runtime.lastError = null;
+          return;
+        }
+        attachedTabs.delete(target.tabId);
+        callback();
+      }),
+      sendCommand: vi.fn((target, method, params, callback) => {
+        debuggerCalls.push({ type: "command", tabId: target.tabId, method });
+        if (debuggerCommandError) {
+          chrome.runtime.lastError = { message: debuggerCommandError };
+          callback();
+          chrome.runtime.lastError = null;
+          return;
+        }
+        const results = { "Accessibility.getFullAXTree": axTree, "DOM.getDocument": domDocument };
+        callback(clone(results[method] || {}));
+      }),
+      onDetach: {
+        addListener: vi.fn((listener) => { detachListeners.add(listener); }),
+        removeListener: vi.fn((listener) => { detachListeners.delete(listener); }),
+      },
     },
     storage: {
       local: {
@@ -248,6 +305,14 @@ export function createChromeMock(overrides = {}) {
     getRegisteredScripts: () => clone([...registeredScripts.values()]),
     registerScript: (script) => registeredScripts.set(script.id, clone(script)),
     notifyStorageChange,
+    getDebuggerCalls: () => clone(debuggerCalls),
+    isDebuggerAttached: (tabId) => attachedTabs.has(tabId),
+    getDetachListenerCount: () => detachListeners.size,
+    // Simula o Cancelar da faixa amarela do Chrome (ou a aba fechada) durante a conexão.
+    emitDebuggerDetach: (tabId, reason = "canceled_by_user") => {
+      attachedTabs.delete(tabId);
+      [...detachListeners].forEach((listener) => listener({ tabId }, reason));
+    },
     setStorageData: (data) => { Object.assign(storageData, data); },
     // Simula uma gravação feita em outra visão da extensão (popup, painel lateral ou aba).
     emitStorageChange: (items, areaName = "local") => {
