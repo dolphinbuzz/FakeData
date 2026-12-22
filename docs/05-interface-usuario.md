@@ -128,7 +128,7 @@ Terceira aba principal (`#accessibility-tab`, `ui/accessibility-panel.js`, `acce
 - **O que o leitor diz**: ordem de leitura (regiões como contexto) e ordem do Tab, com "Só com problema" e Localizar por linha. Sem o leitor, a subaba explica e oferece analisar com ele.
 - **A página mudou desde a análise**: faixa com Analisar de novo quando a aba analisada navega, recarrega ou muda o DOM (mudanças até 1,5 s depois da análise não contam). Nunca analisa sozinha.
 - **Exportar** (menu ⋯): Markdown, CSV, JSON, HTML e Copiar resumo em Markdown, sempre com o que está na tela (nível, gravidades e boas práticas).
-- **Relatórios salvos**: Salvar, lista (página, URL normalizada, data, nível, totais), Abrir (faixa "Relatório salvo" e Fechar relatório, exportação a partir dele) e Excluir com o modal de confirmação. Limite de 20, com aviso.
+- **Relatórios salvos**: Salvar, lista (página, URL normalizada, data, nível, totais), Abrir (faixa "Relatório salvo" e Fechar relatório, exportação a partir dele) e Excluir com o modal de confirmação. Limite de 20 relatórios e 4 MB somados, com aviso.
 
 ## Perfis (Dropdown)
 - Agrupados por `pageUrl` normalizada (host e caminho; query string e fragmento são ignorados). Perfis do mapeamento automático (com `autoMap`) casam por qualquer URL do mesmo caminho normalizado (IDs viram `:id`), então os vários estados de um caminho aparecem juntos; com a sessão ativa, o dropdown é atualizado quando a página grava um estado

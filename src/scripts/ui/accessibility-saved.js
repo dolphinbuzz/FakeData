@@ -1,6 +1,6 @@
 // Relatórios de acessibilidade salvos: Salvar, lista (data, página, nível e totais), Abrir e
 // Excluir (com o modal de confirmação da extensão). Os dados ficam em chrome.storage.local.
-import { MAX_SAVED_REPORTS, MAX_REPORT_BYTES } from "../domain/a11y-report-store.js";
+import { MAX_REPORT_BYTES, MAX_SAVED_REPORTS, MAX_TOTAL_REPORT_BYTES, totalSavedBytes } from "../domain/a11y-report-store.js";
 import { formatAnalyzedAt } from "../domain/a11y-report.js";
 import { deleteReport, listSavedReports, loadReport, saveReport } from "../services/a11y-reports-repository.js";
 import { renderSavedList } from "./accessibility-render.js";
@@ -20,8 +20,11 @@ export function initAccessibilitySaved({ root, ctx, confirmDialog }) {
   function renderList() {
     els.list.innerHTML = renderSavedList(index);
     const full = index.length >= MAX_SAVED_REPORTS;
-    els.note.textContent = `${index.length} de ${MAX_SAVED_REPORTS} relatórios. Ficam só neste navegador e guardam trechos das páginas analisadas.` +
-      (full ? " Você chegou ao limite: exclua um para salvar outro." : "");
+    const usedKb = Math.round(totalSavedBytes(index) / 1024);
+    const totalMb = MAX_TOTAL_REPORT_BYTES / (1024 * 1024);
+    const nearTotal = totalSavedBytes(index) > MAX_TOTAL_REPORT_BYTES - MAX_REPORT_BYTES;
+    els.note.textContent = `${index.length} de ${MAX_SAVED_REPORTS} relatórios, ${usedKb} KB de ${totalMb} MB. Ficam só neste navegador e guardam trechos das páginas analisadas.` +
+      (full ? " Você chegou ao limite: exclua um para salvar outro." : nearTotal ? " O espaço está quase no fim: talvez seja preciso excluir um para salvar outro." : "");
   }
 
   function refresh(callback = () => {}) {
@@ -51,9 +54,12 @@ export function initAccessibilitySaved({ root, ctx, confirmDialog }) {
       index = result.index;
       updateCount();
       if (!result.saved) {
-        ctx.announce(result.reason === "limit"
-          ? `Você chegou ao limite de ${MAX_SAVED_REPORTS} relatórios salvos. Exclua um em Relatórios salvos para salvar este.`
-          : `Este relatório passa de ${Math.round(MAX_REPORT_BYTES / 1024)} KB e não cabe no armazenamento. Exporte em JSON ou HTML.`);
+        const messages = {
+          limit: `Você chegou ao limite de ${MAX_SAVED_REPORTS} relatórios salvos. Exclua um em Relatórios salvos para salvar este.`,
+          total: `Os relatórios salvos já ocupam quase ${MAX_TOTAL_REPORT_BYTES / (1024 * 1024)} MB, o espaço reservado para eles. Exclua um em Relatórios salvos para salvar este.`,
+          "too-large": `Este relatório passa de ${Math.round(MAX_REPORT_BYTES / 1024)} KB e não cabe no armazenamento. Exporte em JSON ou HTML.`
+        };
+        ctx.announce(messages[result.reason] || messages["too-large"]);
         return;
       }
       const full = index.length >= MAX_SAVED_REPORTS;

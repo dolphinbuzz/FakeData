@@ -514,3 +514,19 @@ describe("aba Acessibilidade: página da extensão fechada no meio da análise",
     expect(chromeMock.debugger.detach).not.toHaveBeenCalled();
   });
 });
+
+describe("aba Acessibilidade: limite total dos relatórios salvos", () => {
+  it("avisa quando a soma dos relatórios passaria de 4 MB e não grava", async () => {
+    const heavy = Array.from({ length: 9 }, (_, i) => ({ id: `r${i}`, title: "x", url: "u", counts: {}, issues: 0, bytes: 500 * 1024 }));
+    await setup({ storage: { [REPORTS_INDEX_KEY]: heavy } });
+    await analyze({ withReader: false });
+    qa("accessibility-button-save").click();
+    await settle();
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(qa("accessibility-text-live").textContent).toContain("4 MB");
+    expect(appUtils.getStorageData()[REPORTS_INDEX_KEY]).toHaveLength(9);
+    qa("accessibility-button-saved-reports").click();
+    await settle();
+    expect(qa("accessibility-text-saved-note").textContent).toContain("de 4 MB");
+  });
+});

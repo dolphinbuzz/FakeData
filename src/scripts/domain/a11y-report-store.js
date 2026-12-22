@@ -7,6 +7,8 @@ import { countBySeverity, filterIssues, totals } from "./a11y-issues.js";
 
 export const MAX_SAVED_REPORTS = 20;
 export const MAX_REPORT_BYTES = 512 * 1024;
+// Soma de todos os relatórios: deixa a maior parte dos 10 MB do storage.local para o resto.
+export const MAX_TOTAL_REPORT_BYTES = 4 * 1024 * 1024;
 export const MAX_NODES_PER_ISSUE = 100;
 export const MAX_HTML_LENGTH = 400;
 export const MAX_READER_ROWS = 1000;
@@ -37,7 +39,7 @@ export function compactReport(report) {
 }
 
 // Item da lista "Relatórios salvos": o que a pessoa vê sem abrir o relatório.
-export function indexEntry(report, view, savedAt) {
+export function indexEntry(report, view, savedAt, bytes = 0) {
   const level = findLevel(view && view.levelId);
   const issues = filterIssues(report.issues, { levelId: level.id, showBestPractices: !(view && view.showBestPractices === false) });
   const confirmed = issues.filter((issue) => issue.severity !== "review");
@@ -53,7 +55,8 @@ export function indexEntry(report, view, savedAt) {
     withReader: Boolean(report.withReader && report.reader),
     counts: countBySeverity(issues),
     issues: sum.issues,
-    elements: sum.elements
+    elements: sum.elements,
+    bytes
   };
 }
 
@@ -66,9 +69,16 @@ export function planSave(index, report, view, savedAt) {
   const replacing = current.some((entry) => entry.id === report.id);
   if (!replacing && current.length >= MAX_SAVED_REPORTS) return { ok: false, reason: "limit" };
   const compact = compactReport(report);
-  if (byteLength(compact) > MAX_REPORT_BYTES) return { ok: false, reason: "too-large" };
-  const entry = indexEntry(compact, view, savedAt);
-  return { ok: true, entry, report: compact, index: [entry, ...current.filter((item) => item.id !== report.id)] };
+  const bytes = byteLength(compact);
+  if (bytes > MAX_REPORT_BYTES) return { ok: false, reason: "too-large" };
+  const others = current.filter((entry) => entry.id !== report.id);
+  if (totalSavedBytes(others) + bytes > MAX_TOTAL_REPORT_BYTES) return { ok: false, reason: "total" };
+  const entry = indexEntry(compact, view, savedAt, bytes);
+  return { ok: true, entry, report: compact, index: [entry, ...others] };
+}
+
+export function totalSavedBytes(index) {
+  return sanitizeIndex(index).reduce((sum, entry) => sum + (Number.isFinite(entry.bytes) ? entry.bytes : 0), 0);
 }
 
 export function removeEntry(index, id) {

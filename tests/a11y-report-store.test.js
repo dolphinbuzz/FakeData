@@ -5,6 +5,8 @@ import {
   MAX_READER_ROWS,
   MAX_REPORT_BYTES,
   MAX_SAVED_REPORTS,
+  MAX_TOTAL_REPORT_BYTES,
+  totalSavedBytes,
   compactReport,
   indexEntry,
   planSave,
@@ -60,7 +62,7 @@ describe("compactReport", () => {
 
 describe("indexEntry", () => {
   it("resume o relatório para a lista: data, página, nível e totais", () => {
-    expect(indexEntry(report(), view, "2026-12-21T18:00:00.000Z")).toEqual({
+    expect(indexEntry(report(), view, "2026-12-21T18:00:00.000Z", 1234)).toEqual({
       id: "a11y-abc",
       savedAt: "2026-12-21T18:00:00.000Z",
       analyzedAt: "2026-12-21T17:32:00.000Z",
@@ -71,7 +73,8 @@ describe("indexEntry", () => {
       withReader: false,
       counts: { critical: 1, serious: 0, moderate: 0, minor: 0, review: 0 },
       issues: 1,
-      elements: 1
+      elements: 1,
+      bytes: 1234
     });
   });
 });
@@ -103,6 +106,31 @@ describe("planSave", () => {
   it("recusa relatório grande demais mesmo depois de compactado", () => {
     const big = report({ rules: [{ id: "x".repeat(MAX_REPORT_BYTES), tags: [], outcome: "pass" }] });
     expect(planSave([], big, view, now)).toEqual({ ok: false, reason: "too-large" });
+  });
+});
+
+describe("limite total dos relatórios salvos", () => {
+  const now = "2026-12-21T18:00:00.000Z";
+
+  it("cada item do índice guarda o tamanho do relatório", () => {
+    const plan = planSave([], report(), view, now);
+    expect(plan.entry.bytes).toBeGreaterThan(100);
+    expect(totalSavedBytes(plan.index)).toBe(plan.entry.bytes);
+  });
+
+  it("recusa quando a soma passaria do limite total, mesmo abaixo de 20 relatórios", () => {
+    const heavy = Array.from({ length: 9 }, (_, i) => ({ id: `r${i}`, bytes: 500 * 1024 }));
+    expect(totalSavedBytes(heavy)).toBeGreaterThan(MAX_TOTAL_REPORT_BYTES - 100 * 1024);
+    expect(planSave(heavy, report(), view, now)).toEqual({ ok: false, reason: "total" });
+  });
+
+  it("substituir um relatório desconta o tamanho antigo dele", () => {
+    const heavy = Array.from({ length: 8 }, (_, i) => ({ id: i === 0 ? "a11y-abc" : `r${i}`, bytes: 520 * 1024 }));
+    expect(planSave(heavy, report(), view, now).ok).toBe(true);
+  });
+
+  it("item sem tamanho (lixo ou formato antigo) conta como zero", () => {
+    expect(totalSavedBytes([{ id: "a" }, { id: "b", bytes: "x" }, { id: "c", bytes: 10 }])).toBe(10);
   });
 });
 
