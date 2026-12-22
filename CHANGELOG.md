@@ -42,6 +42,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Mapear campos > Editar seletores: **lixeira em cada mapeamento** da lista, para excluir sem abrir o cartão. Pede a mesma confirmação do Excluir mapeamento, citando o nome, e remove o mapeamento da lista, do select Mapeamento e da subaba Campos. Não abre nem fecha cartões e leva o foco ao próximo mapeamento; nomes longos (como os do mapeamento automático) terminam em reticências sem empurrar a lixeira
 
+### Security
+
+- Mapeamentos salvos em páginas abertas com usuário e senha na URL (`https://usuario:senha@site`) guardavam essas credenciais no endereço e no identificador, e elas saíam em Exportar mapeamentos, no ZIP de seletores, nos Page Objects e no Copiar como. Agora a URL é salva sem elas, os mapeamentos existentes são limpos ao abrir a extensão (sem perder nenhum) e a importação e as exportações também limpam. Arquivos exportados antes disso podem conter a senha: apague-os e troque a senha se foram compartilhados
+
 ### Fixed
 
 - Preencher: select nativo podia receber uma opção de um `<optgroup disabled>`. Ela agora fica fora da correspondência e do sorteio; Desfazer continua devolvendo a opção desabilitada que já vinha escolhida pela página
