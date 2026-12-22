@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JSDOM } from "jsdom";
+import { findMatchingOption } from "../src/scripts/selector-engine.js";
 
 // O módulo mantém estado interno (última assinatura da página e flag de contexto
 // invalidado). Recarregamos o módulo a cada teste para isolar esse estado — sem
@@ -1031,5 +1032,55 @@ describe("selector engine", () => {
         vi.useRealTimers();
       }
     });
+  });
+});
+
+describe("findMatchingOption", () => {
+  // Texto da opção escolhida; null quando nada corresponde.
+  const choose = (value, texts) => {
+    const index = findMatchingOption(texts.map((text) => ({ value: "", text })), value);
+    return index === -1 ? null : texts[index];
+  };
+
+  it.each([
+    ["Feminino", ["Masculino", "Feminino"], "Feminino"],
+    ["Feminino", ["Masc.", "Fem."], "Fem."],
+    ["Feminino", ["M", "F"], "F"],
+    ["Masculino", ["F", "M"], "M"],
+    ["Feminino", ["Sexo masculino", "Sexo feminino"], "Sexo feminino"],
+    ["Solteiro(a)", ["Casado", "Solteiro"], "Solteiro"],
+    ["Casado(a)", ["Solteiro / a", "Casado / a"], "Casado / a"],
+    ["União estável", ["Solteiro(a)", "Em união estável"], "Em união estável"],
+    ["Divorciado(a)", ["Separado", "Divorciado judicialmente"], "Divorciado judicialmente"],
+    ["Vitória", ["Vitória da Conquista", "Vitória"], "Vitória"],
+    ["São Paulo", ["São Paulo de Olivença - AM", "São Paulo - SP"], "São Paulo - SP"],
+    ["Campinas - SP", ["Campina Grande", "Campinas"], "Campinas"],
+    ["Campinas - SP", ["PA", "MA", "SP"], "SP"],
+    ["Campinas - SP", ["Santos/SP", "Região de Campinas/SP"], "Região de Campinas/SP"],
+    ["Itaú Unibanco", ["Banco do Brasil", "Itaú"], "Itaú"],
+    ["Ativa", ["Inativa", "Ativada"], "Ativada"],
+    ["4", ["14 portas", "4 portas"], "4 portas"],
+    ["ME", ["Médio porte", "Microempresa (ME)"], "Microempresa (ME)"],
+    ["A-", ["Tipo A+", "Tipo A-"], "Tipo A-"],
+    ["A-", ["A+", "A-"], "A-"],
+    ["*", ["Todos", "*"], "*"],
+    ["SP", ["ES - Espírito Santo", "SP - São Paulo"], "SP - São Paulo"],
+    ["Mato Grosso", ["Mato Grosso do Sul (MS)", "Mato Grosso (MT)"], "Mato Grosso (MT)"]
+  ])("%s em %j escolhe %s", (value, texts, expected) => {
+    expect(choose(value, texts)).toBe(expected);
+  });
+
+  it.each([
+    ["Feminino", ["Homem", "Mulher"]],
+    ["Ativa", ["Inativa", "Baixada"]],
+    ["SP - São Paulo", ["PA", "ES", "Pará"]],
+    ["PB - Paraíba", ["Pará", "Paraná"]],
+    ["Brasileira", ["il", "a", "br"]],
+    ["Solteiro(a)", ["A", "B"]],
+    ["Brasil", ["", "---"]],
+    ["---", ["Brasil", "Chile"]],
+    ["", ["Brasil"]]
+  ])("%s em %j não corresponde a nada", (value, texts) => {
+    expect(choose(value, texts)).toBeNull();
   });
 });

@@ -52,13 +52,29 @@ Sistema de preenchimento automático de campos mapeados, suportando múltiplos t
 | `month` | `DD/MM/AAAA` → `YYYY-MM` |
 | `checkbox` | Click se estado diferente do desejado |
 | `radio` | Click para selecionar |
-| `select` nativo | `waitForOptions` → match value/text → `input`+`change`; sem correspondência, opção de índice `floor(optionPick × n)` |
+| `select` nativo | `waitForSelectOptions` → [correspondência em níveis](#correspondência-da-opção) → `input`+`change`; sem correspondência, opção de índice `floor(optionPick × n)` |
 | `select` (Select2) | Detecta `.select2-hidden-accessible` → preenche nativo oculto |
-| Custom select | `multi-select`, `[role=combobox]`, `.ui-autocomplete-multiselect`; sem correspondência, mesma regra do `optionPick` |
+| Custom select | `multi-select`, `[role=combobox]`, `.ui-autocomplete-multiselect`; mesma correspondência em níveis (só pelo texto) e mesma regra do `optionPick` |
 
 O content script não usa `Math.random`: a escolha de opção sem correspondência vem do popup
 (`optionPick`, do `random()` de `domain/random-source.js`). A seed vale só em Gerar dados:
 o preenchimento da página (Preencher, Preencher todos e o botão na página) sorteia de novo a cada clique.
+
+## Correspondência da opção
+`findMatchingOption` (`selector-engine.js`, lógica pura) escolhe a opção do select nativo e do
+customizado. Os níveis são tentados em ordem e o primeiro com resultado vence:
+
+1. **Exato**: `value` ou texto igual ao valor; depois sem diferenciar acentos, maiúsculas, pontuação e "(a)"
+2. **Sigla e nome**, quando o valor é "SP - São Paulo", "Campinas - SP" ou "Campinas (SP)":
+   1. a opção é só a sigla, só o nome ou os dois juntos, no texto ou no `value`; números (código IBGE) são ignorados
+   2. o texto contém nome e sigla; depois só a sigla, como palavra inteira ("BR-SP"); depois só o nome
+3. **Palavras inteiras** (demais valores): uma parte contém a outra ("Solteiro(a)" e "Solteiro", "4" e "4 portas"); texto de opção com menos de 3 letras não conta
+4. **Inicial**: opção de uma letra ("M", "F") igual à primeira letra do valor
+5. **Trecho** (último recurso): início de palavra e no mínimo 3 letras ("Fem." e "Feminino"). "Ativa" não corresponde a "Inativa"
+
+Nos níveis por palavras e por trecho vence o texto de tamanho mais próximo ("Mato Grosso" antes de
+"Mato Grosso do Sul"). Valores com sigla e nome não chegam ao trecho: sem Paraíba na lista, "Pará"
+não é escolhido e vale o `optionPick`.
 
 ## Select2 Support
 - Detecta `select.select2-hidden-accessible`
@@ -70,7 +86,7 @@ o preenchimento da página (Preencher, Preencher todos e o botão na página) so
 Seletores: `multi-select`, `[role=combobox]`, `.ui-autocomplete-multiselect`
 1. Click no trigger (`input`, `[role=combobox]`, `.ui-autocomplete-multiselect`)
 2. Busca opções visíveis: `li[list-select]`, `[role=option]`, `.ui-menu-item`, `.select2-results__option`
-3. Match por texto normalizado (contains bidirecional)
+3. [Correspondência em níveis](#correspondência-da-opção) pelo texto; sem ela, `floor(optionPick × n)`
 4. Click na opção → fecha menu (ESC + blur)
 
 ## Formatação de Valores (Brasil)
@@ -101,4 +117,4 @@ Seletores: `multi-select`, `[role=combobox]`, `.ui-autocomplete-multiselect`
 - `src/scripts/content.js` - fill, fillSelect, fillCustomSelect, mark, highlight, floating controls, handleMessage, installationProbe, dispose
 - `src/scripts/generators.js` - generateMappedValue (valores por tipo)
 - `src/scripts/messages.js` - ACTIONS (FILL_FIELD, FILL_ALL, CLEAR_PAGE_FIELDS, MARK_*, PAGE_FIELD_FILL_REQUEST, etc.)
-- `src/scripts/selector-engine.js` - isCustomSelect, normalize, visible, SELECT2_OPTION_SELECTOR
+- `src/scripts/selector-engine.js` - isCustomSelect, findMatchingOption, normalize, visible, SELECT2_OPTION_SELECTOR

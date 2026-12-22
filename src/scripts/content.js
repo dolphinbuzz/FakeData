@@ -176,11 +176,10 @@
   }
 
   function fillSelect(element, value, optionPick) {
-    const wanted = selectorEngine.normalize(value);
     // Valor vazio (ex.: desfazer um select que estava no placeholder): as opções
     // vazias são filtradas para o preenchimento normal, mas precisam ser
     // restauradas no undo.
-    if (wanted === "") {
+    if (selectorEngine.normalize(value) === "") {
       element.value = "";
       element.dispatchEvent(new Event("input", { bubbles: true }));
       element.dispatchEvent(new Event("change", { bubbles: true }));
@@ -189,11 +188,9 @@
     return waitForSelectOptions(element).then((options) => {
       if (!options.length) return false;
 
-      const matchingOption = options.find((option) =>
-        selectorEngine.normalize(option.value) === wanted || selectorEngine.normalize(option.textContent) === wanted ||
-        selectorEngine.normalize(option.textContent).includes(wanted) || wanted.includes(selectorEngine.normalize(option.textContent))
-      );
-      const option = matchingOption || pickOption(options, optionPick);
+      const matchIndex = selectorEngine.findMatchingOption(
+        options.map((option) => ({ value: option.value, text: option.textContent })), value);
+      const option = options[matchIndex] || pickOption(options, optionPick);
       element.value = option.value;
       element.dispatchEvent(new Event("input", { bubbles: true }));
       element.dispatchEvent(new Event("change", { bubbles: true }));
@@ -228,9 +225,8 @@
       closeCustomMenu(element);
       return false;
     }
-    const wanted = selectorEngine.normalize(value);
-    const option = options.find((item) => selectorEngine.normalize(item.textContent).includes(wanted)) ||
-      pickOption(options, optionPick);
+    const matchIndex = selectorEngine.findMatchingOption(options.map((item) => ({ text: item.textContent })), value);
+    const option = options[matchIndex] || pickOption(options, optionPick);
     option.click();
     closeCustomMenu(element);
     return true;
