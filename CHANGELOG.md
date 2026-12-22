@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Editar seletores > **Copiar como**: o aviso dizia "copiado" mesmo quando o navegador recusava a cópia. Agora o texto sai depois do resultado e, na falha, diz "Não foi possível copiar. Tente novamente."
 - Mapear campos: com a opção **Valor próprio** na linha, o campo de valor do cartão ficava estreito demais (65 px no popup, 18 px no painel lateral) e, no painel de 361 px com texto Maior, o Preencher saía do cartão. O valor agora tem no mínimo 138 px; quando não cabe tudo em uma linha, Fixar, Valor próprio e Preencher descem para a linha de baixo, conforme a largura do cartão, inclusive nas colunas da aba.
 - Exportar tema: o aviso aparecia no clique, mesmo se a pessoa cancelasse o download. Agora o tema é gravado pelo "Salvar como" do navegador: o aviso só aparece depois que o arquivo foi salvo, com o nome escolhido, e cancelar não mostra nada. O aviso anterior some ao exportar ou importar de novo. Sem permissão nova.
 - Botões de copiar (campos do resultado, Copiar JSON, Copiar como, Copiar cURL, Conferir documento): dois cliques em menos de 1,2 s deixavam o botão preso no "✓" até recarregar a extensão. Agora cada clique copia, o "✓" fica por 1,2 s a partir do último e o botão volta ao ícone e ao rótulo originais; se a nova cópia falhar, o "✓" anterior some na hora
