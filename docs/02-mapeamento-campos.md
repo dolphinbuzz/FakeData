@@ -89,12 +89,12 @@ Arquivo de cada mapeamento (campos na mesma ordem do mapeamento):
 }
 ```
 
-### Exportar como Page Object (Playwright TS) e Copiar como (ADR 020)
+### Exportar como Page Object (Playwright, Cypress, Selenium) e Copiar como (ADR 020)
 
 Para quem automatiza: em vez de copiar o JSON de seletores e reescrever tudo como código, o FakeData gera o Page Object. Lógica pura em `domain/page-object-export.js` (modelo, identificadores, fixture e arquivos do ZIP), com **um adaptador por framework** (`domain/page-object-playwright.js`) e as regras de literal seguro em `domain/code-literals.js`. O ZIP sai do mesmo `createZip` (`domain/zip.js`) e o download do mesmo `ui/download.js`. Nada sai da máquina e não há permissão nova.
 
-- **Onde**: o botão do topo de Editar seletores virou o menu **Exportar como ▾** (Seletores em JSON, o formato de sempre, ou Page Objects Playwright (TS)), e o antigo Copiar JSON do cartão aberto virou **Copiar como ▾** (JSON de seletores ou Page Object Playwright (TS), só daquele mapeamento, sem fixture). O último formato usado fica em `chrome.storage.local` (`fakedata-export-format`) e recebe o foco quando qualquer um dos dois menus abre.
-- **Ordem dos frameworks** (decisão do usuário): Playwright, depois Cypress, depois Selenium e depois Robot Framework (`FRAMEWORK_ORDER`). Só os formatos com adaptador aparecem no menu; os futuros não aparecem desativados.
+- **Onde**: o botão do topo de Editar seletores virou o menu **Exportar como ▾** (Seletores em JSON, o formato de sempre, ou Page Objects Playwright (TS), Cypress (TS) e Selenium (Java)), e o antigo Copiar JSON do cartão aberto virou **Copiar como ▾** (JSON de seletores ou o Page Object de um desses frameworks, só daquele mapeamento, sem fixture). O último formato usado fica em `chrome.storage.local` (`fakedata-export-format`) e recebe o foco quando qualquer um dos dois menus abre.
+- **Ordem dos frameworks** (decisão do usuário): Playwright, depois Cypress, depois Selenium e depois Robot Framework (`FRAMEWORK_ORDER`). Playwright, Cypress e Selenium estão prontos; o Robot Framework ainda não, e não aparece desativado no menu.
 - **ZIP** `fakedata-playwright-<host>-<AAAA-MM-DD>.zip`: `pages/<Classe>.ts`, um por mapeamento do site (cada estado do mapeamento automático é um mapeamento e vira uma classe), e `fixture.json` na raiz. Vai o que está salvo, como no JSON: edições pendentes não entram e o status avisa.
 - **Classe**: nome do mapeamento em PascalCase + `Page` (`Cadastro de cliente` → `CadastroDeClientePage`; repetidos ganham `2`, `3`…). Um `Locator` por campo com seletor e locator (os mesmos do Copiar JSON), nomeado pelo rótulo em camelCase (`Nome completo` → `nomeCompleto`), `static url`, `goto()` e `preencher(dados)`, tipado por uma interface `<Classe>Dados`. Botões entram só como locator; upload de arquivo entra como locator e um comentário com `setInputFiles`.
 - **API certa por elemento**: texto → `fill(String(valor))`; `select` → `selectOption`; caixa de seleção → `setChecked(Boolean(valor))`; botão de opção → `check()` só quando o valor é verdadeiro. XPath (começa com `/` ou `(`) vai para o mesmo `page.locator()` com o prefixo `xpath=`; CSS vai direto.
@@ -130,7 +130,30 @@ export class CadastroPage {
 }
 ```
 
-**Novo framework**: um arquivo `domain/page-object-<framework>.js` exportando `{ id, label, qaName, directory, fileExtension, reserved, renderPage(model, header) }`, registrado em `ADAPTERS` (`page-object-export.js`). O menu monta os itens a partir de `availableExportFormats()`, com `qa-selector` `selector-editor-menuitem-export-<qaName>` e `selector-editor-menuitem-copy-<qaName>`; o texto do item fica em `ui/export-format-menu.js`. O adaptador escreve os literais com `stringLiteral`/`sanitizeComment` e usa a API de XPath do próprio framework (no Cypress, `cy.xpath` depende de plugin; no Selenium, `By.XPATH`; no Robot, o prefixo `xpath:`).
+#### Cypress (TypeScript) e Selenium (Java)
+
+Mesmo modelo, mesma seed e o **mesmo `fixture.json`** (as chaves são os identificadores dos campos); muda só o adaptador.
+
+| | Playwright (TS) | Cypress (TS) | Selenium (Java) |
+|---|---|---|---|
+| Adaptador | `page-object-playwright.js` | `page-object-cypress.js` | `page-object-selenium.js` |
+| ZIP | `fakedata-playwright-…zip` | `fakedata-cypress-…zip` | `fakedata-selenium-…zip` |
+| Classe | `pages/<Classe>.ts` | `cypress/support/pages/<Classe>.ts` | `src/test/java/pages/<Classe>.java` (`package pages;`, arquivo = classe pública) |
+| Fixture | `fixture.json` | `cypress/fixtures/fixture.json` (`cy.fixture("fixture")`) | `src/test/resources/fixture.json` |
+| Elemento | `readonly x: Locator` | `get x(): Cypress.Chainable` (`cy.get`) | `public final By x` (`By.cssSelector`/`By.xpath`) |
+| Abrir | `goto()` | `visit()` | `abrir()` (`driver.get(URL)`) |
+| Texto | `fill(String(v))` | `clear()` e `type(v, { parseSpecialCharSequences: false })`; vazio só limpa | `clear()` e `sendKeys(v)`; vazio ou `null` só limpa |
+| `select` | `selectOption` | `select` | `Select.selectByVisibleText`, senão `selectByValue` |
+| Caixa de seleção | `setChecked` | `check`/`uncheck` | clica só se `isSelected()` for diferente do pedido |
+| Botão de opção | `check()` se verdadeiro | `check()` se verdadeiro | clica se verdadeiro e ainda não marcado |
+| XPath | `page.locator("xpath=…")` | helper `fakedataXPath` (sem plugin) | `By.xpath` |
+
+- **Cypress e XPath**: o Cypress não tem XPath nativo e `cy.xpath` depende de plugin. O arquivo traz, só quando o mapeamento tem XPath, a função `fakedataXPath`: `cy.document().should(...)` com `document.evaluate(..., FIRST_ORDERED_NODE_TYPE)`, que o Cypress repete até o elemento aparecer (mesmo retry do `cy.get`), e devolve o elemento como assunto da cadeia. Os valores são digitados como texto literal (`{enter}` não vira tecla).
+- **Selenium e os dados**: `preencher(Map<String, ?> dados)`. Chave ausente = campo não mexido. O fixture entra com a biblioteca JSON que o projeto já usa (Jackson, Gson…), sem dependência gerada: `Map<String, Object> dados = (Map) ((Map) fixture.get("pages")).get("CadastroPage")`. Depende só de `selenium-java` (`By`, `WebDriver`, `WebElement`, `Select`). A linguagem fica isolada no adaptador `selenium-java`: outra linguagem do Selenium é outro adaptador.
+- **Java e `\uXXXX`**: o javac traduz todo `\uXXXX` do fonte antes de analisá-lo, até em comentários e strings: um rótulo com o texto `\u000a` quebraria um comentário de linha, e `\u002a\u002f` fecharia um de bloco. Por isso o Java usa `javaStringLiteral` (barra invertida dobrada, controles em octal, fora do ASCII em `\uXXXX`; nunca `JSON.stringify`) e `javaComment` (sem barra invertida, sem quebra de linha e sem `*/`). Palavras do Java, métodos de `Object` (`getClass`, `wait`, `notify`…) e membros da classe gerada (`driver`, `abrir`, `fill`…) ganham `_` no fim; nas classes, `By`, `WebDriver`, `Select`, `Map`.
+- **Botões de opção do mesmo grupo**: o valor gerado é sempre verdadeiro; com dois radios do mesmo grupo no mapeamento, o último marcado vale. Ajuste o fixture.
+
+**Novo framework**: um arquivo `domain/page-object-<framework>.js` exportando `{ id, label, qaName, directory, fixturePath, fileExtension, reserved, classReserved, renderPage(model, header) }`, registrado em `ADAPTERS` (`page-object-export.js`). O menu monta os itens a partir de `availableExportFormats()`, com `qa-selector` `selector-editor-menuitem-export-<qaName>` e `selector-editor-menuitem-copy-<qaName>`; o texto do item fica em `ui/export-format-menu.js`. O adaptador escreve os literais com as funções de `code-literals.js` da sua linguagem (`stringLiteral`/`sanitizeComment` em JS/TS, `javaStringLiteral`/`javaComment` em Java) e usa a API de XPath do próprio framework (no Robot Framework, o prefixo `xpath:`).
 
 ## Inferência de Tipo (33 tipos + `auto`)
 
@@ -240,6 +263,6 @@ Ao iniciar, a extensão grava a sessão em `chrome.storage.local` (`fakedata-aut
 - `src/scripts/selector-engine.js` - Scan, scanAutoMapElements, inferType, selectorFor, captureNextClick, installNavigationObserver (retorna cleanup), normalize, visible, isDynamicId, hasAngularAttributes
 - `src/scripts/content.js` - captureNextClick handler, fieldFromTarget, messageListener, installationProbe, dispose
 - `src/scripts/messages.js` - ACTIONS (SCAN_FIELDS, CAPTURE_NEXT_CLICK, PAGE_CONTENT_CHANGED, AUTO_MAP_SYNC, etc.)
-- `src/scripts/domain/page-object-export.js` - Exportar como Page Object: modelo, identificadores, fixture com seed e arquivos do ZIP; `page-object-playwright.js` (adaptador) e `code-literals.js` (literais seguros)
+- `src/scripts/domain/page-object-export.js` - Exportar como Page Object: modelo, identificadores, fixture com seed e arquivos do ZIP; `page-object-playwright.js`, `page-object-cypress.js` e `page-object-selenium.js` (adaptadores) e `code-literals.js` (literais seguros, inclusive o de Java)
 - `src/scripts/domain/auto-map.js - Mapeamento automático: normalizeRoute, sanitizeAutoMapElement, applyAutoMapSnapshot, profileMatchesPage, limites
 - `src/scripts/ui/auto-map-controls.js` - Iniciar/pausar/finalizar, sessão e registro do content script
