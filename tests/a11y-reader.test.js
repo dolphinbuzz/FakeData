@@ -175,3 +175,52 @@ describe("attachSelectors e attachProblems", () => {
     expect(rows[3].problem).toBe(null);
   });
 });
+
+describe("valores de campos não aparecem no que o leitor diz", () => {
+  // Árvore como o Chrome devolve: o nome de quem contém (ou aponta para) um campo inclui o valor dele.
+  const field = (nodeId, role, value, backend) => ({ nodeId, role: { value: role }, name: { value: "" }, value: { value }, childIds: [], backendDOMNodeId: backend });
+  const tree = [
+    { nodeId: "r", role: { value: "RootWebArea" }, childIds: ["radio", "outra", "check", "h2", "btn", "lbl", "txt", "pw"] },
+    { nodeId: "radio", role: { value: "radio" }, name: { value: "Outra CANARIO-RADIO" }, childIds: [], backendDOMNodeId: 1 },
+    field("outra", "textbox", "CANARIO-RADIO", 2),
+    { nodeId: "check", role: { value: "checkbox" }, name: { value: "Plano CANARIO-SELECT por mês" }, childIds: ["sel"], backendDOMNodeId: 3 },
+    field("sel", "combobox", "CANARIO-SELECT", 4),
+    { nodeId: "h2", role: { value: "heading" }, name: { value: "Busca por CANARIO-H2" }, properties: [{ name: "level", value: { value: 2 } }], childIds: ["busca"], backendDOMNodeId: 5 },
+    field("busca", "searchbox", "CANARIO-H2", 6),
+    { nodeId: "btn", role: { value: "button" }, name: { value: "Enviar CANARIO-TEXTAREA longo" }, childIds: ["ta"], backendDOMNodeId: 7 },
+    field("ta", "textbox", "CANARIO-TEXTAREA longo", 8),
+    { nodeId: "lbl", role: { value: "button" }, name: { value: "Rótulo CANARIO-LABELLEDBY" }, childIds: [], backendDOMNodeId: 9 },
+    field("ref", "textbox", "CANARIO-LABELLEDBY", 10),
+    { nodeId: "txt", role: { value: "StaticText" }, name: { value: "Você digitou CANARIO-H2" }, childIds: [] },
+    { nodeId: "pw", role: { value: "button" }, name: { value: "Senha •••••••• confirmar" }, childIds: [], backendDOMNodeId: 11 },
+    field("senha", "textbox", "••••••••", 12)
+  ];
+  const rows = buildReadingRows(tree, new Map());
+  const all = JSON.stringify(rows);
+
+  it("troca o valor por *** e mantém o resto do nome", () => {
+    expect(all).not.toMatch(/CANARIO/);
+    expect(rows.find((row) => row.role === "radio").name).toBe("Outra ***");
+    expect(rows.find((row) => row.role === "checkbox").name).toBe("Plano *** por mês");
+    expect(rows.find((row) => row.role === "heading").name).toBe("Busca por ***");
+    expect(rows.find((row) => row.kind === "text").name).toBe("Você digitou ***");
+  });
+
+  it("senha não revela nem o tamanho", () => {
+    expect(rows.find((row) => row.name.startsWith("Senha")).name).toBe("Senha *** confirmar");
+  });
+
+  it("vale também para a ordem do Tab", () => {
+    const tab = buildTabRows([{ path: "0", selector: "#r", label: "", tag: "input" }], tree, new Map([[1, "0"]]));
+    expect(tab[0].name).toBe("Outra ***");
+  });
+
+  it("valor de uma letra só não apaga letras soltas no meio das palavras", () => {
+    const small = [
+      { nodeId: "r", role: { value: "RootWebArea" }, childIds: ["b"] },
+      { nodeId: "b", role: { value: "button" }, name: { value: "Passo a passo a" }, childIds: [] },
+      field("f", "textbox", "a", 2)
+    ];
+    expect(buildReadingRows(small, new Map())[0].name).toBe("Passo *** passo ***");
+  });
+});

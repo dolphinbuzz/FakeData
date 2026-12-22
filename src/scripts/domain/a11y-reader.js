@@ -115,12 +115,47 @@ function cleanName(raw) {
   return String(raw || "").replace(/\s+/g, " ").trim();
 }
 
-function elementRow(node, depth, pathIndex) {
+// ---------- valores de campos fora do nome ----------
+// O Chrome monta o nome acessível com o valor dos campos embutidos ou referenciados
+// (<label>Outra <input></label>, aria-labelledby apontando para um campo, <button> com
+// <textarea> dentro). Esse valor é o que a pessoa digitou ou escolheu: vira "***" em todo nome
+// e texto antes de qualquer linha ser montada. Senha (bolinhas) vira "***" sem revelar o tamanho.
+const FIELD_ROLE = /textbox|searchbox|combobox|spinbutton|slider|textfield|listbox/i;
+const MASK = "***";
+
+export function fieldValues(axNodes) {
+  const values = new Set();
+  (axNodes || []).forEach((node) => {
+    if (!FIELD_ROLE.test(String(value(node.role)))) return;
+    const text = cleanName(value(node.value));
+    if (text) values.add(text);
+  });
+  return [...values].sort((a, b) => b.length - a.length);
+}
+
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export function maskFieldValues(name, values) {
+  let masked = String(name || "").replace(/[\u2022\u25CF]+/g, MASK);
+  (values || []).forEach((field) => {
+    if (/^[\u2022\u25CF]+$/.test(field)) return;
+    // Valor de um caractere só: só quando aparece sozinho, para não apagar letras de palavras.
+    const pattern = field.length === 1
+      ? new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(field)}(?![\\p{L}\\p{N}])`, "gu")
+      : new RegExp(escapeRegExp(field), "g");
+    masked = masked.replace(pattern, MASK);
+  });
+  return masked;
+}
+
+function elementRow(node, depth, pathIndex, masks = []) {
   const role = value(node.role);
   return {
     kind: "element",
     depth,
-    name: cleanName(value(node.name)),
+    name: maskFieldValues(cleanName(value(node.name)), masks),
     role,
     roleLabel: ROLE_LABELS[role] || role,
     states: statesOf(node),
@@ -137,6 +172,7 @@ export function buildReadingRows(axNodes, pathIndex, { limit = DEFAULT_LIMIT } =
   const root = nodes.find((node) => value(node.role) === "RootWebArea") || nodes[0];
   const rows = [];
   if (!root) return rows;
+  const masks = fieldValues(nodes);
 
   const visit = (node, depth) => {
     if (!node || rows.length >= limit) return;
@@ -148,21 +184,21 @@ export function buildReadingRows(axNodes, pathIndex, { limit = DEFAULT_LIMIT } =
     }
     if (LANDMARKS[role]) {
       rows.push({
-        ...elementRow(node, depth, pathIndex),
+        ...elementRow(node, depth, pathIndex, masks),
         kind: "landmark",
-        name: cleanName(value(node.name)) || LANDMARKS[role],
+        name: maskFieldValues(cleanName(value(node.name)), masks) || LANDMARKS[role],
         roleLabel: "região"
       });
       descend(depth + 1);
       return;
     }
     if (ROLE_LABELS[role]) {
-      rows.push(elementRow(node, depth, pathIndex));
+      rows.push(elementRow(node, depth, pathIndex, masks));
       return;
     }
     if (role === "StaticText") {
-      const name = cleanName(value(node.name));
-      if (name) rows.push({ ...elementRow(node, depth, pathIndex), kind: "text", name, roleLabel: "texto", path: null });
+      const name = maskFieldValues(cleanName(value(node.name)), masks);
+      if (name) rows.push({ ...elementRow(node, depth, pathIndex, masks), kind: "text", name, roleLabel: "texto", path: null });
       return;
     }
     descend(depth);
@@ -174,6 +210,7 @@ export function buildReadingRows(axNodes, pathIndex, { limit = DEFAULT_LIMIT } =
 // Ordem do Tab: a página diz quem recebe foco (e em que ordem); a árvore diz o que o leitor fala.
 export function buildTabRows(tabItems, axNodes, pathIndex) {
   const pathToBackend = new Map([...pathIndex].map(([backendId, path]) => [path, backendId]));
+  const masks = fieldValues(axNodes);
   const axByBackend = new Map();
   (axNodes || []).forEach((node) => {
     if (node.backendDOMNodeId == null) return;
@@ -189,10 +226,10 @@ export function buildTabRows(tabItems, axNodes, pathIndex) {
         problem: { title: "Recebe foco, mas o leitor não diz nada", severity: "serious" }
       };
     }
-    if (node) return { ...elementRow(node, 0, pathIndex), path: item.path, selector: item.selector || null };
+    if (node) return { ...elementRow(node, 0, pathIndex, masks), path: item.path, selector: item.selector || null };
     const role = TAG_ROLES[item.tag] || item.tag || "";
     return {
-      kind: "element", depth: 0, name: cleanName(item.label), role, roleLabel: ROLE_LABELS[role] || role,
+      kind: "element", depth: 0, name: maskFieldValues(cleanName(item.label), masks), role, roleLabel: ROLE_LABELS[role] || role,
       states: [], path: item.path, selector: item.selector || null, hidden: false, problem: null
     };
   });
