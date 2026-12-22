@@ -374,14 +374,15 @@ describe("popup app - endpoints: expandir, editar o cURL e ações no topo", () 
     });
   }
 
-  it("Descartar, Exportar Postman e Exportar Bruno ficam no topo, ao lado de Iniciar mapeamento, com os mesmos ids e qa-selector", async () => {
+  it("Descartar, Exportar Postman, Exportar Bruno e o menu Swagger e HTML ficam no topo, ao lado de Iniciar mapeamento, com os mesmos ids e qa-selector", async () => {
     await setup();
     await openEndpoints();
     const actions = $("#endpoint-toggle-button").parentElement;
-    expect([...actions.querySelectorAll("button")].map((button) => [button.id, button.getAttribute("qa-selector")])).toEqual([
+    expect([...actions.querySelectorAll('button:not([role="menuitem"])')].map((button) => [button.id, button.getAttribute("qa-selector")])).toEqual([
       ["endpoint-toggle-button", "endpoints-button-toggle"],
       ["endpoint-export-postman-button", "endpoints-button-export-postman"],
       ["endpoint-export-bruno-button", "endpoints-button-export-bruno"],
+      ["endpoint-export-docs-button", "endpoints-button-export-docs"],
       ["endpoint-discard-button", "endpoints-button-discard"]
     ]);
     // Acima da lista, não mais no fim.
@@ -661,5 +662,158 @@ describe("popup app - endpoints: expandir, editar o cURL e ações no topo", () 
     expect(rowControl(0, "endpoints-item-list-headers").textContent).toBe("X-Html: <img src=x onerror=alert(1)>");
     expect(rowControl(0, "endpoints-item-text-body").textContent).toBe("<script>alert(1)</script></textarea><b>x</b>");
     expect(rowControl(0, "endpoints-item-input-curl").value).toContain("</textarea><b>x</b>");
+  });
+});
+
+describe("popup app - endpoints: Swagger, HTML, nome e descrição", () => {
+  const menuItem = (name) => $(`[qa-selector="endpoints-menuitem-export-${name}"]`);
+  const SHAPE = { types: ["object"], props: [["id", { types: ["integer"] }], ["nome", { types: ["string"] }]] };
+
+  async function captureOrders() {
+    await setup();
+    await startMapping();
+    await capture({ method: "POST", url: "https://sistema.example.test/api/pedidos/1", headers: [["Content-Type", "application/json"], ["Authorization", "Bearer CANARIO"]], body: '{"cliente":"CANARIO"}', responseContentType: "application/json", responseShape: SHAPE });
+    await capture({ url: "https://sistema.example.test/api/clientes", responseContentType: "application/json", responseShape: SHAPE });
+  }
+
+  function type(index, name, value) {
+    const input = rowControl(index, `endpoints-item-input-${name}`);
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  async function save(index) {
+    rowControl(index, "endpoints-item-button-save").click();
+    await settle();
+  }
+
+  async function exportFrom(name) {
+    click("#endpoint-export-docs-button");
+    menuItem(name).click();
+    await settle();
+    return downloads.at(-1);
+  }
+
+  const editOf = () => Object.entries(chromeMock.__testUtils.getSessionData()).filter(([key]) => key.startsWith("fakedata-endpoint-edit:")).map(([, value]) => value);
+
+  it("o menu abre pelo teclado, segue o padrão ARIA e fica desligado sem captura", async () => {
+    await setup();
+    await openEndpoints();
+    const button = $("#endpoint-export-docs-button");
+    const menu = $("#endpoint-export-docs-menu");
+    expect(button.disabled).toBe(true);
+    await startMapping();
+    await capture({ url: "https://sistema.example.test/api/a" });
+    expect(button.disabled).toBe(false);
+    expect([button.getAttribute("aria-haspopup"), button.getAttribute("aria-controls"), menu.getAttribute("role")]).toEqual(["menu", menu.id, "menu"]);
+    button.click();
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(menuItem("openapi-yaml"));
+    menu.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    expect(document.activeElement).toBe(menuItem("openapi-json"));
+    menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(menu.hidden).toBe(true);
+    expect(document.activeElement).toBe(button);
+  });
+
+  it.each([
+    ["openapi-yaml", /^fakedata-endpoints-sistema\.example\.test-[\d-]+-openapi\.yaml$/, "application/yaml", 'openapi: "3.0.3"'],
+    ["openapi-json", /-openapi\.json$/, "application/json", '"openapi": "3.0.3"'],
+    ["docs-html", /-documentacao\.html$/, "text/html;charset=utf-8", "<!DOCTYPE html>"]
+  ])("exporta %s, apaga a captura e avisa", async (name, filename, mimeType, start) => {
+    await captureOrders();
+    const file = await exportFrom(name);
+    expect(downloads).toHaveLength(1);
+    expect(file.filename).toMatch(filename);
+    expect(file.type).toBe(mimeType);
+    const text = await file.text();
+    expect(text).toContain(start);
+    expect(text).toContain("/api/pedidos/{pedidoId}");
+    expect(text).not.toContain("CANARIO");
+    expect(chromeMock.__testUtils.getSessionData()).toEqual({});
+    expect($("#endpoint-status").textContent).toContain("A captura foi apagada da extensão.");
+    expect($("#endpoint-export-docs-menu").hidden).toBe(true);
+    // O botão do menu fica desligado sem captura: o foco vai para Iniciar mapeamento.
+    expect(document.activeElement).toBe($("#endpoint-toggle-button"));
+  });
+
+  it("Tudo num ZIP traz Postman, Bruno, Swagger nos dois formatos e o HTML", async () => {
+    await captureOrders();
+    const file = await exportFrom("all");
+    expect(file.filename).toMatch(/-completo\.zip$/);
+    const paths = Object.keys(readZipText(new Uint8Array(await file.arrayBuffer())));
+    [/^postman\/.+postman_collection\.json$/, /^postman\/.+postman_environment\.json$/, /^bruno\/.+\/bruno\.json$/, /^[^/]+-openapi\.yaml$/, /^[^/]+-openapi\.json$/, /^[^/]+-documentacao\.html$/]
+      .forEach((pattern) => expect(paths.some((path) => pattern.test(path))).toBe(true));
+  });
+
+  it("nome e descrição valem para as exportações sem marcar o cURL como editado", async () => {
+    await captureOrders();
+    rowControl(1, "endpoints-item-button-expand").click();
+    type(1, "name", "Criar pedido");
+    type(1, "description", "Cria um pedido.\nPrecisa de login.");
+    await save(1);
+    expect(editOf()).toEqual([{ name: "Criar pedido", description: "Cria um pedido.\nPrecisa de login.", editedAt: expect.any(Number) }]);
+    expect(rowControl(1, "endpoints-item-chip-edited")).toBeNull();
+    expect(rowControl(1, "endpoints-item-chip-documented").textContent).toBe("documentado");
+    expect(rowControl(1, "endpoints-item-text-notice").textContent).toBe("Nome e descrição salvos. Eles vão para o Swagger, as collections e o HTML.");
+    expect(rowControl(1, "endpoints-item-input-name").value).toBe("Criar pedido");
+    expect(rowControl(1, "endpoints-item-button-restore").disabled).toBe(true);
+
+    const text = await (await exportFrom("openapi-yaml")).text();
+    expect(text).toContain("summary: Criar pedido");
+    expect(text).toContain("Precisa de login.");
+  });
+
+  it("restaurar o cURL mantém nome e descrição, e apagá-los tira a edição", async () => {
+    await captureOrders();
+    rowControl(0, "endpoints-item-button-expand").click();
+    type(0, "name", "Listar clientes");
+    type(0, "curl", "curl 'https://sistema.example.test/api/clientes' -H 'X-E: 1'");
+    await save(0);
+    expect(editOf()[0]).toMatchObject({ name: "Listar clientes", request: { method: "GET" } });
+    expect(rowControl(0, "endpoints-item-chip-edited")).not.toBeNull();
+
+    rowControl(0, "endpoints-item-button-restore").click();
+    await settle();
+    expect(editOf()).toEqual([{ name: "Listar clientes", description: "", editedAt: expect.any(Number) }]);
+    expect(rowControl(0, "endpoints-item-chip-edited")).toBeNull();
+
+    type(0, "name", " ");
+    await save(0);
+    expect(editOf()).toEqual([]);
+    expect(rowControl(0, "endpoints-item-chip-documented")).toBeNull();
+  });
+
+  it("com o cURL inválido nada é salvo e o nome digitado continua no campo", async () => {
+    await captureOrders();
+    rowControl(0, "endpoints-item-button-expand").click();
+    type(0, "name", "Não salvo");
+    type(0, "curl", "curl 'aberto");
+    await save(0);
+    expect(editOf()).toEqual([]);
+    expect(rowControl(0, "endpoints-item-input-name").value).toBe("Não salvo");
+    expect(rowControl(0, "endpoints-item-text-error").hidden).toBe(false);
+  });
+
+  it("uma nova captura mantém o rascunho e o foco da descrição", async () => {
+    await captureOrders();
+    rowControl(0, "endpoints-item-button-expand").click();
+    rowControl(0, "endpoints-item-input-description").focus();
+    type(0, "description", "rascunho");
+    await capture({ url: "https://sistema.example.test/api/clientes" });
+    expect(rowControl(0, "endpoints-item-input-description").value).toBe("rascunho");
+    expect(document.activeElement).toBe(rowControl(0, "endpoints-item-input-description"));
+  });
+
+  it("credencial colada na descrição não é guardada, com aviso, e o texto é escapado na tela", async () => {
+    await captureOrders();
+    rowControl(0, "endpoints-item-button-expand").click();
+    type(0, "name", '"><img src=x>');
+    type(0, "description", "</textarea><b>x</b> Bearer CANARIO-1234567");
+    await save(0);
+    expect(JSON.stringify(chromeMock.__testUtils.getSessionData())).not.toContain("CANARIO-1234567");
+    expect(rowControl(0, "endpoints-item-text-notice").textContent).toContain("credencial");
+    expect(document.querySelector("#endpoint-list img, #endpoint-list b")).toBeNull();
+    expect(rowControl(0, "endpoints-item-input-description").value).toBe("</textarea><b>x</b> [credencial removida]");
   });
 });

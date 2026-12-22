@@ -674,6 +674,7 @@ h2 {
 
 /* Exportar como (topo) e Copiar como (cartão aberto): menus ▾ como o "Baixar" de Gerar dados.
    Os botões ficam à esquerda, então o menu abre para a direita a partir da borda esquerda. */
+.endpoint-export-docs .action-menu,
 .selector-editor-export .action-menu,
 .selector-editor-actions .action-menu {
   right: auto;
@@ -681,6 +682,7 @@ h2 {
 }
 
 /* Sem espaço à direita (botão no fim da linha), o menu abre para a esquerda. */
+.endpoint-export-docs .action-menu.opens-left,
 .selector-editor-export .action-menu.opens-left,
 .selector-editor-actions .action-menu.opens-left {
   right: 0;
@@ -3549,7 +3551,7 @@ h1 {
   }
 }
 
-/* Subaba Endpoints: mapeamento de endpoints com exportação para Postman e Bruno. */
+/* Subaba Endpoints: mapeamento de endpoints com exportação para Postman, Bruno, Swagger e HTML. */
 .endpoint-toggle.is-recording {
   border-color: var(--danger);
   color: var(--danger);
@@ -3819,6 +3821,17 @@ h1 {
   white-space: nowrap;
 }
 
+/* No painel de 300 px o caminho precisa do espaço: a etiqueta fica só para o leitor de tela. */
+@media (max-width: 360px) {
+  .endpoint-documented {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 .endpoint-detail {
   display: grid;
   gap: 8px;
@@ -3901,6 +3914,21 @@ h1 {
   resize: vertical;
   white-space: pre;
   overflow-wrap: normal;
+}
+
+.endpoint-doc-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 8px;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1.45;
+  resize: vertical;
 }
 
 .endpoint-curl-input[aria-invalid="true"] {

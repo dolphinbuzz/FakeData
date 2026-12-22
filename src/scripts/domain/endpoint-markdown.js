@@ -110,7 +110,7 @@ export function environmentRows(environment) {
   });
 }
 
-export const ENVIRONMENT_STEPS = "Importe o ambiente que veio junto, selecione-o e preencha as variáveis abaixo. Os segredos vêm vazios de propósito. Quando a resposta do login traz um token, o script da requisição guarda o valor sozinho.";
+export const ENVIRONMENT_STEPS = "O ambiente vem junto com a collection do Postman e a do Bruno. Selecione-o e preencha as variáveis abaixo. Os segredos vêm vazios de propósito. Quando a resposta do login traz um token, o script da requisição guarda o valor sozinho.";
 
 /** Visão geral da collection: aviso, ambiente, endpoints e avisos da captura. */
 export function overviewMarkdown(docs) {

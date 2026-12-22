@@ -127,11 +127,31 @@
     return { types: [] };
   }
 
+  // Objeto usado como mapa com chaves que parecem nomes de campo ({ maria: {...}, joao: {...} }):
+  // três ou mais irmãos com a mesma cara, ou vinte ou mais só com números ou booleanos. Visto no
+  // próprio valor, antes de unir com os vizinhos, para que as chaves nem entrem na estrutura.
+  function isNameMap(value, keys) {
+    const items = keys.map((key) => value[key]);
+    if (keys.length >= 20 && items.every((item) => item === null || typeof item === "number" || typeof item === "boolean")) return true;
+    if (keys.length < 3) return false;
+    const counts = new Map();
+    for (const item of items) {
+      const fields = new Set();
+      (Array.isArray(item) ? item.slice(0, MAX_ITEMS) : [item]).forEach((entry) => {
+        if (entry && typeof entry === "object" && !Array.isArray(entry)) Object.keys(entry).forEach((name) => fields.add(name));
+      });
+      if (!fields.size) return false;
+      fields.forEach((name) => counts.set(name, (counts.get(name) || 0) + 1));
+    }
+    const shared = [...counts.values()].filter((count) => count === items.length).length;
+    return shared > 0 && shared * 2 >= counts.size;
+  }
+
   function observeObject(node, value, depth, budget) {
     const first = !node.props;
     if (first) node.props = [];
     const keys = Object.keys(value);
-    const isMap = keys.filter(isDataName).length * 2 > keys.length;
+    const isMap = keys.filter(isDataName).length * 2 > keys.length || isNameMap(value, keys);
     const seen = new Set();
     keys.forEach((key) => {
       if (isMap || isDataName(key)) {

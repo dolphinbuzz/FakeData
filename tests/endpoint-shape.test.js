@@ -74,7 +74,7 @@ describe("describeValue", () => {
     let deep = 1;
     for (let index = 0; index < 30; index += 1) deep = { a: deep };
     expect(JSON.stringify(describeValue(deep))).toContain('"cut":true');
-    const wide = describeValue(Object.fromEntries(Array.from({ length: 500 }, (_, index) => [`c${String.fromCharCode(97 + (index % 26), 97 + Math.floor(index / 26))}`, index])));
+    const wide = describeValue(Object.fromEntries(Array.from({ length: 500 }, (_, index) => [`c${String.fromCharCode(97 + (index % 26), 97 + Math.floor(index / 26))}`, "x"])));
     expect(wide.props.length).toBeLessThanOrEqual(60);
     expect(wide.cut).toBe(true);
   });
@@ -111,6 +111,19 @@ describe("mergeShapes", () => {
     expect(merged.props).toEqual([]);
     expect(names(merged.extra)).toEqual(["saldo", "uf"]);
     expect(JSON.stringify(merged)).not.toMatch(/maria|joao|pedro/);
+  });
+});
+
+describe("mapa de nomes ao lado de outras chaves", () => {
+  const people = (prefix) => ({ [`${prefix}ana`]: { v: 1 }, [`${prefix}bia`]: { v: 2 }, [`${prefix}caio`]: { v: 3 } });
+
+  it("é reconhecido antes de se misturar com os vizinhos: nenhum nome sobra", () => {
+    const byDocument = { "529.982.247-25": { saldo: 1 }, "a@b.com": { saldo: 2 }, porNome: people("x") };
+    const list = [{ saldo: 1, total: 2 }, people("y")];
+    [byDocument, list].forEach((value) => {
+      expect(JSON.stringify(describeValue(value))).not.toMatch(/ana|bia|caio/);
+      expect(JSON.stringify(mergeShapes(describeValue(value), describeValue(value)))).not.toMatch(/ana|bia|caio/);
+    });
   });
 });
 
@@ -168,6 +181,8 @@ describe("gravador e domínio extraem a mesma estrutura", () => {
       { "a@x.com": 1, "b@x.com": 2, maria: 3 },
       Array.from({ length: 200 }, (_, index) => (index > 150 ? { tarde: 1 } : { cedo: 1 })),
       Object.fromEntries(Array.from({ length: 90 }, (_, index) => [`c${String.fromCharCode(97 + (index % 26), 97 + Math.floor(index / 26))}`, { a: { b: { c: 1, d: 2, e: 3 } } }])),
+      Object.fromEntries(Array.from({ length: 90 }, (_, index) => [`t${String.fromCharCode(97 + (index % 26), 97 + Math.floor(index / 26))}`, "x"])),
+      { ana: { v: 1 }, bia: { v: 2, w: 1 }, caio: { v: 3 } }, { a: [{ v: 1 }], b: [{ v: 2 }], c: [] },
       JSON.parse(`${'{"a":'.repeat(20)}1${"}".repeat(20)}`),
       "texto", 5, null, true
     ];

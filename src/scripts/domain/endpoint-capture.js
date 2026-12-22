@@ -18,7 +18,7 @@ export const ENDPOINT_SCRIPT_IDS = Object.freeze({
   collector: "fakedata-endpoint-collector"
 });
 // Limites: corpo guardado (caracteres), requisições por página carregada e na sessão inteira.
-// 500 x 16 KB somados ao teto das estruturas de resposta (1,5 MB, em endpoint-shape.js) ficam
+// 500 x 16 KB somados ao teto das estruturas de resposta (1 MB, em endpoint-shape.js) ficam
 // abaixo da cota de 10 MB do chrome.storage.session.
 export const BODY_LIMIT = 16 * 1024;
 export const MAX_REQUESTS_PER_PAGE = 200;

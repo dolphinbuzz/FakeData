@@ -1,11 +1,19 @@
 // Subaba Endpoints: liga/desliga o mapeamento de endpoints da página monitorada, lista o que
 // foi capturado (agrupado e sem duplicatas), mostra cada requisição ao expandir, permite
-// editar o cURL antes de exportar e exporta para Postman ou Bruno, sempre com o ambiente
-// pronto para importar. Depois de exportar, tudo (captura e edições) é apagado da extensão.
+// dar nome e descrição, editar o cURL e exporta para Postman ou Bruno (com o ambiente e a
+// documentação), Swagger ou HTML. Depois de exportar, tudo (captura e edições) é apagado da extensão.
 import { escapeHtml } from "../domain/html-utils.js";
 import { buildCurl, filterRequests, groupRequests } from "../domain/endpoint-capture.js";
-import { applyEndpointEdits, buildEditedRequest, ENDPOINT_EDIT_PREFIX } from "../domain/endpoint-edit.js";
-import { buildBrunoFiles, buildPostmanFiles, createZip } from "../domain/endpoint-export.js";
+import {
+  applyEndpointEdits,
+  buildEditedRequest,
+  cleanEndpointDocs,
+  ENDPOINT_DESCRIPTION_LIMIT,
+  ENDPOINT_EDIT_PREFIX,
+  ENDPOINT_NAME_LIMIT
+} from "../domain/endpoint-edit.js";
+import { endpointExports } from "./endpoint-exports.js";
+import { initActionMenu } from "./action-menu.js";
 import { ENDPOINT_COUNT_KEY, ENDPOINT_REQUEST_PREFIX, ENDPOINT_SESSION_KEY, MAX_TOTAL_REQUESTS } from "../domain/endpoint-capture.js";
 import {
   checkTabExists,
@@ -53,6 +61,18 @@ function maskedNotice(masked, removeMode) {
   return `Edição salva. Valores que parecem credenciais viraram variáveis (${list}). ${destination}`;
 }
 
+const DOCS_SAVED = "Nome e descrição salvos. Eles vão para o Swagger, as collections e o HTML.";
+const DOCS_MASKED = " Um trecho que parecia credencial foi tirado do texto.";
+
+// Mensagem depois de salvar: o que mudou no cURL e o que mudou no nome e na descrição.
+function saveNotice({ curlChanged, docsChanged, docsMasked, masked, removeMode }) {
+  const parts = [];
+  if (curlChanged) parts.push(maskedNotice(masked, removeMode));
+  if (docsChanged) parts.push(DOCS_SAVED);
+  if (!parts.length) parts.push("Sem diferença da requisição capturada: nada a salvar.");
+  return parts.join(" ") + (docsMasked ? DOCS_MASKED : "");
+}
+
 export function initEndpointMappingPanel({ refs, getSelectedTab, downloadFile, copyText }) {
   const {
     toggleButton,
@@ -62,6 +82,8 @@ export function initEndpointMappingPanel({ refs, getSelectedTab, downloadFile, c
     discardButton,
     exportPostmanButton,
     exportBrunoButton,
+    exportDocsButton,
+    exportDocsMenu,
     ignoreStatic,
     ignoreAnalytics,
     sameOrigin,
@@ -80,6 +102,8 @@ export function initEndpointMappingPanel({ refs, getSelectedTab, downloadFile, c
   // Vários itens podem ficar abertos ao mesmo tempo.
   const expanded = new Set();
   const drafts = new Map();
+  // Nome e descrição digitados e ainda não salvos: chave do grupo → { name, description }.
+  const docDrafts = new Map();
   const errors = new Map();
   const notices = new Map();
   let busy = false;
@@ -124,6 +148,7 @@ export function initEndpointMappingPanel({ refs, getSelectedTab, downloadFile, c
     const curl = drafts.has(group.key) ? drafts.get(group.key) : buildCurl(request, "mask");
     const error = errors.get(group.key) || "";
     const notice = notices.get(group.key) || "";
+    const docs = { name: group.name || "", description: group.description || "", ...docDrafts.get(group.key) };
     const headers = request.headers.length
       ? `<ul class="endpoint-detail-headers" qa-selector="endpoints-item-list-headers">${request.headers.map(([name, value]) => `<li><code>${escapeHtml(name)}: ${escapeHtml(value)}</code></li>`).join("")}</ul>`
       : '<span class="endpoint-detail-empty">Nenhum</span>';
@@ -134,9 +159,14 @@ export function initEndpointMappingPanel({ refs, getSelectedTab, downloadFile, c
         <div><dt>Headers</dt><dd>${headers}</dd></div>
         <div><dt>Corpo</dt><dd>${body ? `<pre class="endpoint-detail-body" qa-selector="endpoints-item-text-body">${escapeHtml(body)}</pre>` : '<span class="endpoint-detail-empty">Sem corpo</span>'}</dd></div>
       </dl>
+      <label class="options-label" for="endpoint-name-${index}">Nome</label>
+      <input id="endpoint-name-${index}" class="endpoint-doc-input" qa-selector="endpoints-item-input-name" type="text" maxlength="${ENDPOINT_NAME_LIMIT}" autocomplete="off" placeholder="${escapeHtml(label)}" value="${escapeHtml(docs.name)}" data-endpoint-doc-field="name">
+      <label class="options-label" for="endpoint-description-${index}">Descrição</label>
+      <textarea id="endpoint-description-${index}" class="endpoint-doc-input" qa-selector="endpoints-item-input-description" rows="3" maxlength="${ENDPOINT_DESCRIPTION_LIMIT}" aria-describedby="endpoint-doc-hint-${index}" data-endpoint-doc-field="description">${escapeHtml(docs.description)}</textarea>
+      <p class="endpoint-detail-hint" id="endpoint-doc-hint-${index}">O nome e a descrição vão para o Swagger, as collections e o HTML.</p>
       <label class="options-label" for="endpoint-curl-${index}">cURL</label>
       <textarea id="endpoint-curl-${index}" class="endpoint-curl-input" qa-selector="endpoints-item-input-curl" rows="7" spellcheck="false" autocomplete="off" aria-describedby="endpoint-curl-hint-${index}" aria-invalid="${error ? "true" : "false"}" data-endpoint-curl-input>${escapeHtml(curl)}</textarea>
-      <p class="endpoint-detail-hint" id="endpoint-curl-hint-${index}">Edite e salve: a versão editada vale para Copiar cURL e para Exportar Postman e Bruno. Credenciais digitadas viram {{variáveis}}, como na captura.</p>
+      <p class="endpoint-detail-hint" id="endpoint-curl-hint-${index}">Edite e salve: a versão editada vale para Copiar cURL e para as exportações. Credenciais digitadas viram {{variáveis}}, como na captura.</p>
       <p class="endpoint-curl-error" qa-selector="endpoints-item-text-error" role="alert"${error ? "" : " hidden"}>${escapeHtml(error)}</p>
       <p class="endpoint-curl-notice" qa-selector="endpoints-item-text-notice" role="status"${notice ? "" : " hidden"}>${escapeHtml(notice)}</p>
       <div class="endpoint-detail-actions">
@@ -148,16 +178,18 @@ export function initEndpointMappingPanel({ refs, getSelectedTab, downloadFile, c
 
   // Guarda o elemento focado na lista (e a seleção do texto) para devolver o foco depois de
   // renderizar de novo: a captura continua chegando enquanto o usuário edita.
-  // Controles de um item: botões pelo data-endpoint-action, o textarea por "input".
+  // Controles de um item: botões pelo data-endpoint-action, o cURL por "input", nome e descrição
+  // pelo data-endpoint-doc-field.
   function controlName(element) {
     if (element.hasAttribute("data-endpoint-curl-input")) return "input";
+    if (element.dataset.endpointDocField) return element.dataset.endpointDocField;
     return element.dataset.endpointAction || "";
   }
 
   function findItemControl(key, name) {
     const item = [...list.querySelectorAll("[data-endpoint-key]")].find((element) => element.dataset.endpointKey === key);
     if (!item) return null;
-    return item.querySelector(name === "input" ? "[data-endpoint-curl-input]" : `[data-endpoint-action="${name}"]`);
+    return item.querySelector(name === "input" ? "[data-endpoint-curl-input]" : `[data-endpoint-action="${name}"], [data-endpoint-doc-field="${name}"]`);
   }
 
   function captureFocus() {
@@ -214,6 +246,7 @@ export function initEndpointMappingPanel({ refs, getSelectedTab, downloadFile, c
                   <span class="endpoint-method" data-method="${escapeHtml(group.method)}">${escapeHtml(group.method)}</span>
                   <code class="endpoint-path" title="${escapeHtml(group.sample.url)}">${escapeHtml(group.pathTemplate)}</code>
                   ${group.edited ? '<span class="endpoint-edited" qa-selector="endpoints-item-chip-edited" title="cURL editado: Copiar cURL e as exportações usam esta versão">editado</span>' : ""}
+                  ${group.name || group.description ? `<span class="endpoint-edited endpoint-documented" qa-selector="endpoints-item-chip-documented" title="${escapeHtml(group.name || "Com descrição")}">documentado</span>` : ""}
                   ${group.sample.bodyTruncated ? '<span class="endpoint-flag" title="O corpo passou do limite de captura e foi cortado">corpo cortado</span>' : ""}
                   ${group.count > 1 ? `<span class="endpoint-repeat" title="Capturada ${group.count} vezes">×${group.count}</span>` : ""}
                 </button>
@@ -252,6 +285,7 @@ export function initEndpointMappingPanel({ refs, getSelectedTab, downloadFile, c
     const canExport = displayed.length > 0 && !busy;
     if (exportPostmanButton) exportPostmanButton.disabled = !canExport;
     if (exportBrunoButton) exportBrunoButton.disabled = !canExport;
+    if (exportDocsButton) exportDocsButton.disabled = !canExport;
     if (discardButton) discardButton.disabled = busy || (!requests.length && !session);
     renderList();
   }
@@ -344,17 +378,18 @@ export function initEndpointMappingPanel({ refs, getSelectedTab, downloadFile, c
   function forgetItemState() {
     expanded.clear();
     drafts.clear();
+    docDrafts.clear();
     errors.clear();
     notices.clear();
   }
 
-  function discard(message = "Captura descartada. Nada ficou guardado na extensão.") {
+  function discard(message = "Captura descartada. Nada ficou guardado na extensão.", done = () => {}) {
     forgetItemState();
     setBusy(true);
     clearEndpointMapping((error) => {
       busy = false;
       notice = error ? `Não foi possível apagar a captura: ${error.message}` : message;
-      refresh();
+      refresh(done);
     });
   }
 
@@ -369,26 +404,28 @@ export function initEndpointMappingPanel({ refs, getSelectedTab, downloadFile, c
     };
   }
 
-  function exportCollection(format) {
+  // Um download só por formato: o navegador não pede permissão para baixar vários arquivos. As
+  // edições já estão em displayed.
+  function exportAs(format, done) {
     if (!displayed.length) return;
-    const options = exportOptions();
-    // Um download só por formato (ZIP): o navegador não pede permissão para baixar vários
-    // arquivos e collection e ambiente chegam juntos. As edições de cURL já estão em displayed.
-    if (format === "postman") {
-      downloadFile(createZip(buildPostmanFiles(displayed, options)), `${options.fileBase}-postman.zip`, "application/zip");
-    } else {
-      downloadFile(createZip(buildBrunoFiles(displayed, options)), `${options.fileBase}-bruno.zip`, "application/zip");
-    }
+    const { content, filename, mimeType, message } = endpointExports[format](displayed, exportOptions());
+    downloadFile(content, filename, mimeType);
     // Por segurança o mapeamento não fica salvo depois da exportação.
-    discard(format === "postman"
-      ? "Collection e ambiente do Postman exportados (descompacte e importe os dois arquivos juntos). A captura foi apagada da extensão."
-      : "Collection e ambiente do Bruno exportados (descompacte e use Open Collection). A captura foi apagada da extensão.");
+    discard(`${message} A captura foi apagada da extensão.`, done);
   }
 
   if (toggleButton) toggleButton.addEventListener("click", () => (session && session.active ? stop() : start()));
   if (discardButton) discardButton.addEventListener("click", () => discard());
-  if (exportPostmanButton) exportPostmanButton.addEventListener("click", () => exportCollection("postman"));
-  if (exportBrunoButton) exportBrunoButton.addEventListener("click", () => exportCollection("bruno"));
+  if (exportPostmanButton) exportPostmanButton.addEventListener("click", () => exportAs("postman"));
+  if (exportBrunoButton) exportBrunoButton.addEventListener("click", () => exportAs("bruno"));
+  if (exportDocsMenu) {
+    initActionMenu(exportDocsButton, exportDocsMenu, { keepInViewport: true });
+    exportDocsMenu.addEventListener("click", (event) => {
+      const item = event.target.closest("[data-endpoint-export]");
+      // Sem captura o botão do menu fica desligado: o foco segue para o próximo passo.
+      if (item) exportAs(item.dataset.endpointExport, () => toggleButton && toggleButton.focus());
+    });
+  }
   [ignoreStatic, ignoreAnalytics, sameOrigin, ...(credentialInputs || [])].forEach((input) => {
     if (input) input.addEventListener("change", () => render());
   });
@@ -403,34 +440,57 @@ export function initEndpointMappingPanel({ refs, getSelectedTab, downloadFile, c
     if (target) target.focus();
   }
 
-  function saveEdit(key, textarea) {
+  // Grava o que sobrou da edição do endpoint, ou apaga a chave quando não sobrou nada.
+  function storeEdit(key, { request, name, description }, done) {
+    if (!request && !name && !description) {
+      removeEndpointEdit(key, done);
+      return;
+    }
+    saveEndpointEdit(key, { ...(request ? { request } : {}), name, description, editedAt: Date.now() }, done);
+  }
+
+  function saveEdit(key, item) {
     const captured = groups.find((group) => group.key === key);
-    if (!captured || !textarea) return;
-    const text = textarea.value;
+    if (!captured) return;
+    const read = (selector) => item.querySelector(selector).value;
+    const text = read("[data-endpoint-curl-input]");
+    const typed = { name: read('[data-endpoint-doc-field="name"]'), description: read('[data-endpoint-doc-field="description"]') };
     const result = buildEditedRequest(text, captured.sample);
     if (!result.ok) {
       drafts.set(key, text);
+      docDrafts.set(key, typed);
       errors.set(key, `Não foi salvo: ${result.error}`);
       notices.delete(key);
       renderList();
       focusItemControl(key, "input");
       return;
     }
-    const unchanged = buildCurl({ ...captured.sample, ...result.request }) === buildCurl(captured.sample);
-    const done = (error) => {
-      drafts.delete(key);
-      errors.delete(key);
-      if (error) errors.set(key, `Não foi possível salvar a edição: ${error.message}`);
-      else notices.set(key, unchanged ? "Sem diferença da requisição capturada: nada a salvar." : maskedNotice(result.masked, credentialMode() === "remove"));
-      refresh();
-    };
+    const { masked: docsMasked, ...docs } = cleanEndpointDocs(typed);
+    const previous = edits[key] || {};
+    const docsChanged = docs.name !== (previous.name || "") || docs.description !== (previous.description || "");
     // Igual à captura: não marca como editado (e apaga uma edição anterior, se houver).
-    if (unchanged) removeEndpointEdit(key, done);
-    else saveEndpointEdit(key, { request: result.request, editedAt: Date.now() }, done);
+    const unchanged = buildCurl({ ...captured.sample, ...result.request }) === buildCurl(captured.sample);
+    // Só o nome mudou: o aviso não fala do cURL, que já estava salvo.
+    const sameCurl = unchanged || Boolean(previous.request && docsChanged && buildCurl({ ...captured.sample, ...previous.request }) === buildCurl({ ...captured.sample, ...result.request }));
+    storeEdit(key, { ...docs, request: unchanged ? null : result.request }, (error) => {
+      if (error) {
+        // Mantém o que foi digitado para tentar de novo.
+        docDrafts.set(key, docs);
+        errors.set(key, `Não foi possível salvar a edição: ${error.message}`);
+      } else {
+        docDrafts.delete(key);
+        errors.delete(key);
+        notices.set(key, saveNotice({ curlChanged: !sameCurl, docsChanged, docsMasked, masked: result.masked, removeMode: credentialMode() === "remove" }));
+      }
+      drafts.delete(key);
+      refresh();
+    });
   }
 
+  // Volta ao cURL capturado; nome e descrição ficam.
   function restoreEdit(key) {
-    removeEndpointEdit(key, (error) => {
+    const { name = "", description = "" } = edits[key] || {};
+    storeEdit(key, { name, description }, (error) => {
       drafts.delete(key);
       errors.delete(key);
       if (error) errors.set(key, `Não foi possível restaurar: ${error.message}`);
@@ -455,20 +515,24 @@ export function initEndpointMappingPanel({ refs, getSelectedTab, downloadFile, c
       } else if (action === "remove") {
         expanded.delete(key);
         drafts.delete(key);
+        docDrafts.delete(key);
         errors.delete(key);
         notices.delete(key);
         removeEndpointGroup(group.ids, key, () => refresh());
       } else if (action === "save") {
-        saveEdit(key, item.querySelector("[data-endpoint-curl-input]"));
+        saveEdit(key, item);
       } else if (action === "restore") {
         restoreEdit(key);
       }
     });
-    // Rascunho do cURL: sobrevive às novas renderizações enquanto a captura continua.
+    // Rascunhos: sobrevivem às novas renderizações enquanto a captura continua.
     list.addEventListener("input", (event) => {
-      const textarea = event.target instanceof Element ? event.target.closest("[data-endpoint-curl-input]") : null;
-      const item = textarea ? textarea.closest("[data-endpoint-key]") : null;
-      if (item) drafts.set(item.dataset.endpointKey, textarea.value);
+      const input = event.target instanceof Element ? event.target.closest("[data-endpoint-curl-input], [data-endpoint-doc-field]") : null;
+      const item = input ? input.closest("[data-endpoint-key]") : null;
+      if (!item) return;
+      const key = item.dataset.endpointKey;
+      if (input.dataset.endpointDocField) docDrafts.set(key, { ...docDrafts.get(key), [input.dataset.endpointDocField]: input.value });
+      else drafts.set(key, input.value);
     });
   }
 
