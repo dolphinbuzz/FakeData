@@ -215,12 +215,20 @@
     closeCustomMenus();
   }
 
+  // Opção que a página não deixa escolher: aria-disabled (nela ou num ancestral), disabled
+  // nativo ou classe terminada em "disabled" ("ui-state-disabled", "Mui-disabled",
+  // "select2-results__option--disabled").
+  function isOptionDisabled(option) {
+    return Boolean(option.closest("[aria-disabled='true']")) || option.matches(":disabled") ||
+      Array.from(option.classList).some((name) => /(^|[-_])disabled$/i.test(name) && !/^(not|non)-/i.test(name));
+  }
+
   function fillCustomSelect(element, value, optionPick) {
     const trigger = element.querySelector("input, [role='combobox'], .ui-autocomplete-multiselect") || element;
     trigger.click();
     const localOptions = Array.from(element.querySelectorAll(selectorEngine.SELECT2_OPTION_SELECTOR));
     const options = (localOptions.length ? localOptions : Array.from(document.querySelectorAll(selectorEngine.SELECT2_OPTION_SELECTOR)))
-      .filter(selectorEngine.visible);
+      .filter((option) => selectorEngine.visible(option) && !isOptionDisabled(option));
     if (!options.length) {
       closeCustomMenu(element);
       return false;

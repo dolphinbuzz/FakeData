@@ -85,7 +85,7 @@ não é escolhido e vale o `optionPick`.
 ## Custom Selects
 Seletores: `multi-select`, `[role=combobox]`, `.ui-autocomplete-multiselect`
 1. Click no trigger (`input`, `[role=combobox]`, `.ui-autocomplete-multiselect`)
-2. Busca opções visíveis: `li[list-select]`, `[role=option]`, `.ui-menu-item`, `.select2-results__option`
+2. Busca opções visíveis: `li[list-select]`, `[role=option]`, `.ui-menu-item`, `.select2-results__option`. Ignora as desabilitadas: `aria-disabled="true"` (na opção ou num ancestral), `disabled` nativo ou classe terminada em `disabled` (`ui-state-disabled`, `Mui-disabled`…)
 3. [Correspondência em níveis](#correspondência-da-opção) pelo texto; sem ela, `floor(optionPick × n)`
 4. Click na opção → fecha menu (ESC + blur)
 
@@ -100,7 +100,7 @@ Seletores: `multi-select`, `[role=combobox]`, `.ui-autocomplete-multiselect`
 - Elemento deve existir e não estar disabled
 - Select aguarda opções (timeout 700ms)
 - Select vazio → falha silenciosa
-- Custom select sem opções visíveis → falha
+- Custom select sem opções visíveis e habilitadas → falha, sem clicar em nenhuma opção
 
 ## Marcação Visual (Highlight/Mark)
 - **Highlight**: Outline vermelho 3px temporário (1.4s) + scrollIntoView

@@ -473,6 +473,50 @@ describe("content script", () => {
     expect(select.value).toBe("2");
   });
 
+  // Bug: o select customizado clicava em opções desabilitadas; o nativo já as ignorava.
+  describe("opções desabilitadas do select customizado", () => {
+    const fillPlan = async (itemsHtml, value, optionPick) => {
+      document.querySelector("#plano")?.remove();
+      document.body.insertAdjacentHTML("beforeend",
+        `<multi-select id="plano"><input role="combobox"><div><ul class="ui-autocomplete">${itemsHtml}</ul></div></multi-select>`);
+      const clicked = [];
+      document.querySelector("#plano ul").addEventListener("click", (event) => clicked.push(event.target.textContent.trim()));
+      const { filled } = await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#plano", value, optionPick });
+      return { filled, clicked };
+    };
+
+    it.each([
+      ["aria-disabled", '<li list-select aria-disabled="true">Ouro</li>'],
+      ["grupo com aria-disabled", '<div role="group" aria-disabled="true"><li list-select>Ouro</li></div>'],
+      ["botão disabled", '<button role="option" disabled>Ouro</button>'],
+      ["disabled", '<li list-select class="disabled">Ouro</li>'],
+      ["ui-state-disabled", '<li class="ui-menu-item ui-state-disabled">Ouro</li>'],
+      ["select2-results__option--disabled", '<li class="select2-results__option select2-results__option--disabled">Ouro</li>'],
+      ["Mui-disabled", '<li role="option" class="Mui-disabled">Ouro</li>']
+    ])("%s: não é escolhida pela correspondência nem pelo optionPick", async (_kind, disabledItem) => {
+      const items = `${disabledItem}<li list-select>Prata</li><li list-select>Bronze</li>`;
+
+      expect(await fillPlan(items, "Ouro", 0)).toEqual({ filled: true, clicked: ["Prata"] });
+      // O índice conta só as opções habilitadas: floor(0,5 × 2) = 1.
+      expect(await fillPlan(items, "Inexistente", 0.5)).toEqual({ filled: true, clicked: ["Bronze"] });
+    });
+
+    it("escolhe a habilitada quando há outra igual desabilitada", async () => {
+      const items = '<li list-select aria-disabled="true">Ouro</li><li list-select>Prata</li><li list-select>Plano Ouro</li>';
+      expect(await fillPlan(items, "Ouro", 0)).toEqual({ filled: true, clicked: ["Plano Ouro"] });
+    });
+
+    it("aria-disabled=\"false\" e classes que só citam disabled continuam valendo", async () => {
+      const items = '<li list-select>Prata</li><li list-select aria-disabled="false" class="disabled:opacity-50 not-disabled">Ouro</li>';
+      expect(await fillPlan(items, "Ouro", 0)).toEqual({ filled: true, clicked: ["Ouro"] });
+    });
+
+    it("não clica em nada e retorna falha quando todas estão desabilitadas", async () => {
+      const items = '<li list-select aria-disabled="true">Ouro</li><li list-select class="is-disabled">Prata</li>';
+      expect(await fillPlan(items, "Ouro", 0)).toEqual({ filled: false, clicked: [] });
+    });
+  });
+
   it("retorna falha para campo desabilitado e aceita mensagem desconhecida", async () => {
     document.querySelector("#email").disabled = true;
     expect(await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#email", value: "x" })).toEqual({ filled: false });
