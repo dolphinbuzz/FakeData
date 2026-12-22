@@ -485,3 +485,12 @@ describe("aba Acessibilidade: popup", () => {
     expect(chromeMock.tabs.create).toHaveBeenCalledWith({ url: "chrome-extension://test/src/popup.html?view=tab&tab=accessibility" }, expect.any(Function));
   });
 });
+
+describe("aba Acessibilidade: nome do botão de relatórios salvos", () => {
+  it("o nome acessível contém o texto visível (WCAG 2.5.3)", async () => {
+    await setup();
+    const button = qa("accessibility-button-saved-reports");
+    expect(button.hasAttribute("aria-label")).toBe(false);
+    expect(button.textContent.replace(/\s+/g, " ").trim()).toBe("Relatórios salvos 0 de 20");
+  });
+});

@@ -177,3 +177,23 @@ describe("runPageAudit com o axe-core real", () => {
     await expect(audit.runPageAudit({ axe: undefined, selectorEngine })).rejects.toThrow("axe-core não foi carregado");
   });
 });
+
+describe("resumo da falha do axe-core", () => {
+  it("traduz o cabeçalho que o locale pt-BR do axe não traz", async () => {
+    setupPage(PAGE, { withAxe: false });
+    const { audit } = await loadModules();
+    expect(audit.translateFailureSummary("Fix any of the following:\n  O elemento não tem texto")).toBe("Corrija pelo menos um destes pontos:\n  O elemento não tem texto");
+    expect(audit.translateFailureSummary("Fix all of the following:\n  x")).toBe("Corrija todos estes pontos:\n  x");
+    expect(audit.translateFailureSummary(undefined)).toBe("");
+  });
+
+  it("a análise real já devolve o resumo traduzido", async () => {
+    const win = setupPage();
+    const { audit, selectorEngine } = await loadModules();
+    win.eval(readFileSync(resolve("src/vendor/axe-core/axe-locale-pt-br.js"), "utf8"));
+    const raw = await audit.runPageAudit({ axe: win.axe, selectorEngine });
+    const summary = raw.results.find((result) => result.ruleId === "button-name").nodes[0].summary;
+    expect(summary).not.toMatch(/Fix (any|all) of the following/);
+    expect(summary).toMatch(/^Corrija/);
+  });
+});

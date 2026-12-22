@@ -342,12 +342,20 @@ export function tabOrder(selectorEngine) {
 
 // ---------- axe-core ----------
 
+// O cabeçalho do resumo de falha às vezes chega em inglês mesmo com a tradução pt-BR aplicada
+// (os itens vêm traduzidos). Troca só as duas frases fixas do axe-core.
+export function translateFailureSummary(summary) {
+  return String(summary || "")
+    .replace(/^Fix any of the following:/gm, "Corrija pelo menos um destes pontos:")
+    .replace(/^Fix all of the following:/gm, "Corrija todos estes pontos:");
+}
+
 function axeNode(selectorEngine, node) {
   const element = node.element instanceof Element ? node.element : null;
   return {
     selector: element ? selectorOf(selectorEngine, element) : null,
     html: String(node.html || "").slice(0, MAX_HTML),
-    summary: String(node.failureSummary || ""),
+    summary: translateFailureSummary(node.failureSummary),
     label: element ? shortLabel(element) : ""
   };
 }

@@ -15,7 +15,6 @@ export function initAccessibilitySaved({ root, ctx, confirmDialog }) {
 
   function updateCount() {
     els.count.textContent = String(index.length);
-    els.button.setAttribute("aria-label", `Relatórios salvos: ${index.length} de ${MAX_SAVED_REPORTS}`);
   }
 
   function renderList() {
