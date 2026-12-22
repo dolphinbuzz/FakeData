@@ -17,6 +17,8 @@ export function createChromeMock(overrides = {}) {
     runtimeId = "test-extension-id",
     sidePanelOpen = true,
     scriptingExecuteScript = true,
+    // Mensagem de chrome.runtime.lastError para storage.local.set e remove (simula cota cheia).
+    storageLocalError = null,
     // Abas que chrome.tabs.get encontra (padrão: as abas abertas).
     existingTabIds = null,
     // Respostas configuráveis para tabs.sendMessage
@@ -140,6 +142,12 @@ export function createChromeMock(overrides = {}) {
           if (typeof callback === "function") callback(result);
         }),
         set: vi.fn((items, callback = () => {}) => {
+          if (storageLocalError) {
+            chrome.runtime.lastError = { message: storageLocalError };
+            callback();
+            chrome.runtime.lastError = null;
+            return;
+          }
           const changes = {};
           Object.keys(items).forEach((key) => {
             changes[key] = { oldValue: clone(storageData[key] ?? null), newValue: clone(items[key]) };
@@ -147,6 +155,21 @@ export function createChromeMock(overrides = {}) {
           Object.assign(storageData, clone(items));
           callback();
           notifyStorageChange(clone(changes), "local");
+        }),
+        remove: vi.fn((keys, callback = () => {}) => {
+          if (storageLocalError) {
+            chrome.runtime.lastError = { message: storageLocalError };
+            callback();
+            chrome.runtime.lastError = null;
+            return;
+          }
+          const changes = {};
+          [].concat(keys).forEach((key) => {
+            if (key in storageData) changes[key] = { oldValue: clone(storageData[key]) };
+            delete storageData[key];
+          });
+          callback();
+          notifyStorageChange(changes, "local");
         }),
       },
       session: {
