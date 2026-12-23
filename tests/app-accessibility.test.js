@@ -318,6 +318,16 @@ describe("aba Acessibilidade: análise com o leitor", () => {
     expect(chromeMock.debugger.attach).toHaveBeenCalledTimes(2);
   });
 
+  it("extensão não recarregada (sem chrome.debugger): pede para recarregar, sem culpar a página", async () => {
+    await setup({ storage: { "fakedata-a11y-notice-seen": true } });
+    delete chromeMock.debugger;
+    await analyze({ confirmNotice: false });
+    expect(qa("accessibility-text-error-title").textContent).toBe("Recarregue a extensão");
+    expect(qa("accessibility-panel-error").textContent).toContain("chrome://extensions");
+    expect(qa("accessibility-panel-error").textContent).not.toContain("Cannot read properties");
+    expect(qa("accessibility-button-rules-only").hidden).toBe(true);
+  });
+
   it("avisa quando a página muda depois da análise, sem analisar sozinha", async () => {
     await setup();
     await analyze();

@@ -108,6 +108,14 @@ describe("startAccessibilityAnalysis", () => {
     expect(chrome.debugger.attach).not.toHaveBeenCalled();
   });
 
+  it.each([true, false])("sem chrome.debugger (manifest antigo em uso) avisa que a extensão está desatualizada, sem tocar na aba (leitor: %s)", async (withReader) => {
+    setup();
+    delete chrome.debugger;
+    await expect(startAccessibilityAnalysis({ tabId: 10, withReader }).promise).rejects.toMatchObject({ kind: "outdated" });
+    expect(chrome.tabs.update).not.toHaveBeenCalled();
+    expect(chrome.scripting.executeScript).not.toHaveBeenCalled();
+  });
+
   it("página que não deixa injetar vira erro do tipo page", async () => {
     setup({ scriptingExecuteScript: false });
     await expect(startAccessibilityAnalysis({ tabId: 10, withReader: false }).promise).rejects.toMatchObject({ kind: "page", message: "Cannot access contents" });

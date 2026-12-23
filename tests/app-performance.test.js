@@ -442,6 +442,15 @@ describe("quando não dá para medir", () => {
     expect(visibleView()).toEqual(["results"]);
   });
 
+  it("extensão não recarregada (sem chrome.debugger): pede para recarregar, sem culpar a página", async () => {
+    await setup();
+    delete chrome.debugger;
+    await openTab();
+    await measure();
+    expect(text("performance-text-error-title")).toBe("Recarregue a extensão");
+    expect(text("performance-panel-error")).toContain("chrome://extensions");
+  });
+
   it("depurador ocupado: dá para medir sem simulação", async () => {
     await setup({ debuggerAttachError: "Another debugger is already attached" });
     await openTab();

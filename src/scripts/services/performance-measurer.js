@@ -5,6 +5,7 @@
 import { PERFORMANCE_INP_PORT } from "../messages.js";
 import { originMatchPattern } from "./endpoint-mapping-service.js";
 import { isSimulated } from "../domain/perf-analysis.js";
+import { isManifestOutdated } from "./manifest-check.js";
 import { releaseOrphanSimulation, startSimulation } from "./network-simulation.js";
 
 export const COLLECTOR_SCRIPT_ID = "fakedata-performance-collector";
@@ -16,7 +17,8 @@ const LOAD_TIMEOUT_MS = 120000;
 const READ_ATTEMPTS = 4;
 const RETRY_MS = 500;
 
-// kind: "cancelled", "closed", "interrupted", "attach", "timeout", "hidden" ou "page".
+// kind: "cancelled", "closed", "interrupted", "attach", "timeout", "hidden", "page" ou
+// "outdated" (o Chrome ainda usa um manifest antigo da extensão).
 export class MeasurementError extends Error {
   constructor(kind, message = "") {
     super(message);
@@ -209,6 +211,10 @@ export function startMeasurement({ tabId, url, mode, runs, simulation, onStep = 
     if (!/^https?:/i.test(url || "")) {
       restorePage(false);
       throw new MeasurementError("page");
+    }
+    if (isManifestOutdated()) {
+      restorePage(false);
+      throw new MeasurementError("outdated");
     }
     chrome.tabs.onUpdated.addListener(onUpdated);
     chrome.tabs.onRemoved.addListener(onRemoved);
