@@ -9,7 +9,7 @@ Processo de build, versionamento, publicação na Chrome Web Store e pipeline CI
 - **Sem build step** (módulos ESM carregados diretamente pelo navegador)
 - Arquivos de origem = arquivos de produção
 - Zip para Chrome Web Store exclui:
-  `node_modules`, `tests`, `coverage`, `.git`, `.githooks`, `.claude`, `.serena`, `docs`,
+  `node_modules`, `tests`, `coverage`, `.git`, `.githooks`, `.claude`, `docs`,
   `scripts`, `*.md`, `vitest.config.js`, `eslint.config.js`, `stryker.config.json`,
   `chrome-manifest-schema.json`, `package*.json`, `.github`
 
@@ -27,7 +27,7 @@ npm run validate-manifest  # script Node + ajv 8 + chrome-manifest-schema.json
 ```bash
 zip -r fakedata-v{X.Y.Z}.zip . \
   -x "node_modules/*" "tests/*" "coverage/*" \
-      ".git/*" ".githooks/*" ".claude/*" ".serena/*" "docs/*" "scripts/*" "*.md" \
+      ".git/*" ".githooks/*" ".claude/*" "docs/*" "scripts/*" "*.md" \
       "vitest.config.js" "eslint.config.js" "stryker.config.json" \
       "chrome-manifest-schema.json" "package*.json" ".github/*"
 ```
@@ -74,7 +74,8 @@ zip -r fakedata-v{X.Y.Z}.zip . \
 
 ### Princípios
 - **Nenhum dado enviado para servidores** - tudo local
-- **Permissões justificadas**: activeTab (acesso aba), scripting (injeção), storage (perfis), sidePanel (UI)
+- **Permissões justificadas**: activeTab (acesso aba), scripting (injeção), storage (perfis), sidePanel (UI), debugger (árvore de acessibilidade na aba Acessibilidade, só durante a análise; ADR 019)
+- **axe-core vendorizado**: ao subir a versão, `npm install --save-exact axe-core@x.y.z` e `npm run vendor:axe`; `tests/vendor-axe.test.js` confere a cópia
 - **Dados coletados**: Perfis mapeamento, catálogo veículos, preferências (tema, UF, floating)
 - **Direitos do usuário**: Exclusão via clear storage, sem telemetria, sem analytics
 

@@ -99,10 +99,12 @@ chrome.storage.local.set({ "fakedata-floating-controls": visible });
 ## Chrome Storage (chrome.storage.session) — mapeamento de endpoints
 Só em memória: o navegador apaga ao fechar. Nada do mapeamento vai para `chrome.storage.local` (ADR 015).
 - `fakedata-endpoint-mapping`: `{ active, tabId, origin, startedAt, tabClosed? }`
-- `fakedata-endpoint-request:<id>`: uma requisição já validada e mascarada (`method`, `url`, `headers`, `body`/`formData`, `bodyMode`, `bodyTruncated`, `status`, `durationMs`, `tokenPaths`, `sensitive` com nome/variável — nunca o valor —, `capturedAt`)
+- `fakedata-endpoint-request:<id>`: uma requisição já validada e mascarada (`method`, `url`, `headers`, `body`/`formData`, `bodyMode`, `bodyTruncated`, `status`, `durationMs`, `tokenPaths`, `sensitive` com nome/variável — nunca o valor —, `capturedAt`, `responseContentType` e `responseShape`: nomes e tipos dos campos da resposta, nunca os valores, até 8 KB)
 - `fakedata-endpoint-count`: requisições gravadas na sessão (teto de 500)
+- `fakedata-endpoint-shape-size`: soma em bytes das estruturas gravadas (teto de 1 MB; acima disso a requisição entra sem estrutura). No pior caso (500 corpos de 16 KB em ASCII mais 1 MB) fica abaixo dos 10 MB da área
+- `fakedata-endpoint-edit:<group.key>`: `{ request?, name, description, editedAt }`, o cURL editado, o nome e a descrição do endpoint
 - Acesso `TRUSTED_AND_UNTRUSTED_CONTEXTS` só enquanto o mapeamento está ativo (o content script coletor grava); volta a `TRUSTED_CONTEXTS` ao finalizar
-- Exportar ou Descartar remove as três famílias de chaves e desregistra os scripts de captura
+- Exportar ou Descartar remove todas essas chaves e desregistra os scripts de captura
 
 ## LocalStorage (Preferências UI)
 
@@ -134,6 +136,23 @@ Ex: `https://exemplo.com/page::1700000000000::abc123`
 // type: inputType/tagName lowercased
 ```
 
+## Aba Acessibilidade (ADR 019)
+
+- `fakedata-a11y-level`: nível WCAG escolhido (ex.: `wcag21aa`).
+- `fakedata-a11y-notice-seen`: `true` depois do aviso da faixa do depurador.
+- `fakedata-a11y-reports`: índice dos relatórios salvos (id, datas, título, URL normalizada, nível, contagens).
+- `fakedata-a11y-report-<id>`: o relatório (problemas com seletores e trechos de HTML até 400 caracteres, até 100 elementos por problema, ordem de leitura e do Tab até 1000 linhas), já limpo dos valores dos campos (`domain/a11y-field-values.js`; a lista de valores nunca é gravada). Limite de 20 relatórios, 512 KB por relatório e 4 MB somados (o índice guarda o tamanho de cada um) (`domain/a11y-report-store.js`); acesso com callbacks e `chrome.runtime.lastError` em `services/a11y-reports-repository.js`.
+- `storage.session` `fakedata-open-tab`: pedido do popup para o painel lateral abrir na aba Acessibilidade; apagado ao ser lido.
+
+## Aba Performance (ADR 022)
+
+- `fakedata-perf-reports`: índice das medições salvas (id, datas, endereço reduzido, LCP, quantas medições, modo, se teve simulação, tamanho).
+- `fakedata-perf-report-<id>`: a medição (números, até 30 arquivos com endereço reduzido, o que mais pesa, linha do tempo), sem título, texto, HTML nem valor de campo. Limite de 20 medições, 64 KB cada e 1 MB somado; com os 4 MB da Acessibilidade, sobram pelo menos 5 MB dos 10 MB do `storage.local`.
+- `storage.session` `fakedata-open-tab` = `performance`: mesmo pedido do popup usado pela Acessibilidade.
+- Ao listar, medições fora do índice (duas janelas salvando ao mesmo tempo) voltam para ele, com o id da chave; a que não dá para ler aparece como danificada, só para apagar; e itens sem medição saem (`repairIndex`).
+- `storage.session` `fakedata-perf-simulation`: aba com simulação de rede ou processador ligada; existe só durante a simulação.
+- Endereços: `reduceUrl` (`domain/perf-privacy.js`), mais restrito que `normalizePageUrl`.
+
 ## Normalização de URLs
 
 ### getBaseUrl(url)
@@ -155,9 +174,18 @@ Ex: `https://exemplo.com/page::1700000000000::abc123`
 ```javascript
 // Detecta formato antigo: fakedata-field-mappings[url] = fields[]
 // Converte para: fakedata-field-mappings[baseUrl].pages[]
-// Gera legacyId: "${url}::legacy"
+// Gera legacyId: "${url}::legacy" (com sufixo -2, -3… se já houver outro com campos diferentes)
 // Preserva todos os dados, não perde mapeamentos
 ```
+
+### Usuário e senha na URL
+Mapeamentos antigos podem ter `pageUrl` e `id` com `https://usuario:senha@site`. A mesma função
+(`migrateLegacyProfiles`) tira essas credenciais dos dois campos (`domain/profile-credentials.js`):
+- roda ao abrir a extensão, é idempotente e só grava quando há o que mudar; não há marca de versão no storage
+- mapeamentos que ficam com a mesma URL continuam todos; um id repetido ganha sufixo `-2`, `-3`…
+- com falha de leitura ou gravação (`runtime.lastError`), a extensão abre, os dados não mudam e a próxima abertura tenta de novo
+- Importar e Exportar mapeamentos, o ZIP de seletores, os Page Objects e o Copiar como limpam por conta própria, sem depender da migração
+- a chave do grupo (`getBaseUrl`) e os endpoints capturados nunca tiveram credenciais: usam só protocolo, host e porta
 
 ## Padrões de Código
 
@@ -171,7 +199,7 @@ chrome.storage.local.set({ key: value }, () => { ... });
 ### Clonagem de campos
 ```javascript
 // Ao carregar/atualizar um campo, crie um novo objeto em vez de mutar o original
-{ ...field, fixed: Boolean(field.fixed), fixedValue: field.fixedValue || "" }
+{ ...field, fixed: Boolean(field.fixed), fixedValue: field.fixedValue || "", ownValue: Boolean(field.ownValue) }
 ```
 
 ## Segurança

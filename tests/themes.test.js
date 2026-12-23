@@ -97,6 +97,15 @@ describe("themes - contraste dos pares da proposta", () => {
     expect(contrastRatio(dark["accent-light"], dark.surface)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(dark["control-border"], dark.surface)).toBeGreaterThanOrEqual(3);
   });
+
+  // Faixa de resultado de "Conferir documento": texto do estado sobre o fundo suave do estado.
+  it("o resultado da conferência de documento é legível em todos os temas", () => {
+    THEMES.forEach(({ id, tokens }) => {
+      expect(contrastRatio(tokens.success, tokens["ok-soft"]), `${id} válido`).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(tokens.danger, tokens["danger-soft"]), `${id} inválido`).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(tokens.text, tokens["surface-soft"]), `${id} neutro`).toBeGreaterThanOrEqual(4.5);
+    });
+  });
 });
 
 describe("themes - cores do símbolo (ADR 018)", () => {
@@ -151,8 +160,8 @@ describe("themes - CSS", () => {
     expect(colors).toEqual(getTheme("dark").tokens);
   });
 
-  it("popup.css e privacy.css não têm cores fixas: só tokens de themes.css", () => {
-    ["src/styles/popup.css", "src/styles/privacy.css"].forEach((file) => {
+  it("popup.css, performance.css e privacy.css não têm cores fixas: só tokens de themes.css", () => {
+    ["src/styles/popup.css", "src/styles/performance.css", "src/styles/privacy.css"].forEach((file) => {
       // Só os corpos das regras (declarações): seletores como #add-selector-button não contam.
       const bodies = [...readCss(file).replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/\{([^{}]*)\}/g)].map(([, body]) => body).join("\n");
       expect(bodies.match(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/g), file).toBeNull();

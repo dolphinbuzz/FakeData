@@ -1,0 +1,37 @@
+// Nomes dos critérios de sucesso da WCAG em português (tradução autorizada do W3C para a
+// WCAG 2.2). Só os critérios que as regras do axe-core e as checagens próprias do FakeData
+// citam; um critério fora da lista aparece só pelo número.
+export const WCAG_CRITERIA = Object.freeze({
+  "1.1.1": "Conteúdo não textual",
+  "1.2.1": "Apenas áudio e apenas vídeo (pré-gravado)",
+  "1.2.2": "Legendas (pré-gravadas)",
+  "1.3.1": "Informações e relações",
+  "1.3.4": "Orientação",
+  "1.3.5": "Identificar o propósito de entrada",
+  "1.4.1": "Uso de cor",
+  "1.4.2": "Controle de áudio",
+  "1.4.3": "Contraste (mínimo)",
+  "1.4.4": "Redimensionar texto",
+  "1.4.6": "Contraste (melhorado)",
+  "1.4.12": "Espaçamento de texto",
+  "2.1.1": "Teclado",
+  "2.1.3": "Teclado (sem exceção)",
+  "2.2.1": "Ajustável por temporização",
+  "2.2.2": "Pausar, parar, ocultar",
+  "2.2.4": "Interrupções",
+  "2.4.1": "Ignorar blocos",
+  "2.4.2": "Página com título",
+  "2.4.3": "Ordem do foco",
+  "2.4.4": "Finalidade do link (em contexto)",
+  "2.4.7": "Foco visível",
+  "2.4.9": "Finalidade do link (apenas o link)",
+  "2.5.3": "Rótulo no nome",
+  "2.5.8": "Tamanho do alvo (mínimo)",
+  "3.1.1": "Idioma da página",
+  "3.1.2": "Idioma das partes",
+  "3.2.5": "Mudança mediante solicitação",
+  "3.3.1": "Identificação do erro",
+  "3.3.2": "Rótulos ou instruções",
+  "4.1.1": "Análise sintática",
+  "4.1.2": "Nome, função, valor"
+});

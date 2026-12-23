@@ -12,8 +12,10 @@ const ACTIONS = Object.freeze({
 
   // Popup → Content (Comandos)
   SCAN_FIELDS: "SCAN_FIELDS",                        // {} → { fields: Field[] }
-  FILL_FIELD: "FILL_FIELD",                          // { selector, value } → { filled: boolean }
-  FILL_ALL: "FILL_ALL",                              // { fields: [{selector, value}] } → { filled, total, failed[] }
+  FILL_FIELD: "FILL_FIELD",                          // { selector, value, optionPick? } → { filled: boolean }
+  FILL_ALL: "FILL_ALL",                              // { fields: [{selector, value, optionPick?}] } → { filled, total, failed[] }
+  // optionPick: número em [0, 1) tirado do random() do domínio no popup (sem seed: a seed vale só em Gerar dados);
+  // escolhe a opção de select sem correspondência com o valor. Ausente → primeira opção válida.
   HIGHLIGHT_FIELD: "HIGHLIGHT_FIELD",                // { selector } → { highlighted }
   MARK_FIELD: "MARK_FIELD",                          // { selector } → { marked }
   UNMARK_FIELD: "UNMARK_FIELD",                      // { selector } → { unmarked }
@@ -139,12 +141,28 @@ Detalhes e motivos no ADR 011 (`docs/11-registro-decisoes.md`).
 ```
 Pausar, retomar e finalizar não usam mensagem: a visão e o indicador da página gravam a sessão em `chrome.storage.local` e todos os contextos reagem por `chrome.storage.onChanged`. A captura grava direto em `fakedata-field-mappings` pelo content script (a visão pode estar fechada). Detalhes no ADR 016.
 
+### ACCESSIBILITY_ANALYZE
+
+Extensão → content script, depois de injetar o axe-core no mundo isolado (`chrome.scripting.executeScript` só com `src/vendor/axe-core/axe.min.js`; a tradução do axe não é aplicada, ver ADR 019). Mensagem: `{ action, readerPaths }`, os caminhos (índices de filhos-elemento a partir do `<html>`) dos elementos da árvore de acessibilidade que precisam de seletor. Resposta: `{ result: { page, axeVersion, durationMs, rules, results, selectorsByPath, namesByPath, ownControlPaths, tabOrder, secrets, cleaningComplete, axeFailed } }` (cada elemento traz as checagens do axe que falharam, `checks.any`/`checks.all` com id e variante, para a extensão montar o "como corrigir" em português) ou `{ error }` (ex.: axe não carregado). `selectorsByPath` e `namesByPath` cobrem os caminhos pedidos e os da ordem do Tab; `namesByPath` só tem os nomes refeitos sem o conteúdo de campos. **`secrets`** é a lista das formas em que os valores atuais dos campos da página podem aparecer: é a única mensagem da extensão que carrega valores de campos, existe só para `buildReport` limpar o relatório inteiro (`domain/a11y-field-values.js`) e é descartada logo depois; nunca vai para o relatório, o storage nem para log (ADR 019). `cleaningComplete: false` diz que a página passou do teto de campos ou de tamanho, ou que algum texto estourou o limite de trabalho do casador, e a limpeza ficou incompleta; `axeFailed: true`, que o axe-core quebrou na página e só as checagens do FakeData rodaram (as duas viram aviso na tela e nos arquivos). O handler carrega `accessibility-page-audit.js` sob demanda e devolve `true` (resposta assíncrona).
+
+A árvore em si não passa pelo content script: a extensão lê com `chrome.debugger` (`Accessibility.getFullAXTree` e `DOM.getDocument`, protocolo 1.3) em `services/accessibility-analyzer.js`, desconecta e junta tudo em `domain/a11y-analysis.js` (ADR 019).
+
 ### PAGE_CONTENT_CHANGED
 ```typescript
 { url: string, changeType: "route" | "dom" }
 // "route": pushState/replaceState/popstate/hashchange
 // "dom": MutationObserver detected relevant changes
 ```
+
+### Aba Performance (sem action nova)
+
+A medição não usa `sendMessage` (ADR 022). `services/performance-measurer.js` usa `chrome.scripting`:
+
+1. Registra `performance-collector.js` (`document_start`, mundo isolado, só a página principal, `persistAcrossSessions: false`) na origem medida, recarrega com `bypassCache` e tira o registro no fim.
+2. Lê com `executeScript`, que importa `performance-page-audit.js` e devolve o resultado já reduzido (sem texto, HTML nem valor de campo).
+3. Para o INP ao vivo, o painel abre uma porta com `chrome.tabs.connect` e o nome `PERFORMANCE_INP_PORT` (`messages.js`); a página manda só `{ inp: { value, interactions } }`. Os outros observadores já pararam. Desconectar (painel fechado, saída do resultado, medição nova, navegação) encerra a coleta.
+
+Localizar reaproveita `HIGHLIGHT_FIELD`.
 
 ## Tab Management
 
@@ -234,6 +252,7 @@ chrome.sidePanel.close({ windowId })
 ## Mapeamento de endpoints (fora do enum ACTIONS)
 O mapeamento de endpoints não usa `chrome.runtime`/`tabs.sendMessage` nem novas ACTIONS (ADR 015):
 - **Mundo MAIN → content script**: `endpoint-recorder.js` (envolve `fetch`/`XMLHttpRequest`) faz `window.postMessage({ source: "fakedata-endpoint-recorder", request }, location.origin)`. `endpoint-collector.js` aceita só `event.source === window` e esse `source`, e trata o `request` como entrada não confiável (`sanitizeCapturedRequest`). Sem nonce: o mundo MAIN não guarda segredo que a página não leia
+- **Estrutura da resposta** (`request.responseShape`, ADR 021): o gravador lê o JSON e manda só nomes e tipos dos campos; o valor não sai do mundo da página. Nome que é um dado (CPF, e-mail, UUID, id, chave de mapa) também não sai. `sanitizeShape` valida de novo no coletor. As mesmas regras valem para `tokenPaths`. A leitura só acontece para `application/json` e `+json`, para em 1 MB ou 10 s e é solta quando a página cancela a resposta
 - **Content script → visão aberta**: o coletor grava em `chrome.storage.session` (uma chave por requisição) e a visão escuta `chrome.storage.onChanged` (área `session`). Funciona com a extensão fechada; ao reabrir, a subaba lê o estado
 - Injeção: `chrome.scripting.registerContentScripts` (mundo `MAIN` + isolado, `document_start`, padrão da origem, `persistAcrossSessions: false`) e `executeScript` na página já aberta; ao finalizar, `unregisterContentScripts`
 - Erros do contexto (extensão recarregada, storage sem acesso) são engolidos pelo coletor sem afetar a página; o gravador nunca impede a requisição original

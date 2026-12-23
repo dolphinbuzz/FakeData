@@ -23,7 +23,8 @@ describe("contrato de mensagens", () => {
       "UNDO_FILL",
       "PAGE_FIELD_FILL_REQUEST",
       "PAGE_SHORTCUT_PRESSED",
-      "AUTO_MAP_SYNC"
+      "AUTO_MAP_SYNC",
+      "ACCESSIBILITY_ANALYZE"
     ];
 
     expect(Object.keys(ACTIONS)).toEqual(expected);

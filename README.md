@@ -19,7 +19,7 @@ Extensão para Chrome e Microsoft Edge que gera dados fictícios para testes de 
 5. Selecione a pasta raiz deste projeto, a que contém `manifest.json`.
 6. Clique no ícone do FakeData para abrir o popup.
 
-A extensão solicita `activeTab`, `scripting`, `storage` e `sidePanel`. Essas permissões permitem ler a aba escolhida, injetar o content script quando necessário, salvar perfis localmente e abrir o painel lateral. Nenhum dado é enviado para um servidor.
+A extensão solicita `activeTab`, `scripting`, `storage`, `sidePanel` e `debugger`. Essas permissões permitem ler a aba escolhida, injetar o content script quando necessário, salvar perfis localmente, abrir o painel lateral e, na aba Acessibilidade, ler a árvore de acessibilidade do Chrome (o aviso de instalação diz "Acessar o back-end do depurador de páginas"); na aba Performance, `debugger` só simula rede ou processador lento, quando escolhido. Nenhum dado é enviado para um servidor.
 
 ## Modos de abertura
 
@@ -34,7 +34,8 @@ O botão **Aparência** (meio círculo, no cabeçalho) abre um menu com:
 - **Tema**: Seguir o sistema (padrão para quem instala), Claro, Escuro, Alto contraste claro, Alto contraste escuro, Sinais (para daltonismo), Carbono, Formulário contínuo e Personalizado. Cada tema tem uma amostra de quatro cores (fundo, texto, ação e marca-texto). Quem já tinha escolhido Claro ou Escuro no antigo botão de sol e lua continua com a escolha.
 - **Seguir o sistema** acompanha o modo claro/escuro do sistema e, quando o sistema pede mais contraste, usa o alto contraste correspondente. O Alto Contraste do Windows (cores forçadas) sempre vence.
 - **Tamanho do texto** (Normal, Grande, Maior), **Mais espaço entre linhas e botões** e **Animações** (seguir o sistema ou reduzir).
-- **Editar tema personalizado**: escolha fundo, texto, ação e marca-texto; o resto é calculado e ajustado para continuar legível. Abaixo de 4,5:1 o editor avisa e oferece **Ajustar**; abaixo de 3:1 **Salvar tema** fica bloqueado. **Restaurar padrão** volta às cores do tema de base. O editor fica no tema de base e só a prévia muda.
+- **Editar tema personalizado**: escolha fundo, texto, ação e marca-texto; o resto é calculado e ajustado para continuar legível. Abaixo de 4,5:1 o editor avisa e oferece **Ajustar**; abaixo de 3:1 **Salvar tema** fica bloqueado. **Restaurar padrão** volta às cores do tema de base. O editor fica no tema de base e só a prévia muda. O tema pode ter um nome.
+- **Compartilhar tema**: **Exportar tema** salva, onde você escolher, um `.json` pequeno (`fakedata-tema-<nome>.json`) com o tema que está na tela, para mandar a outra pessoa; um tema pronto sai como personalizado com as cores dele. **Importar tema** lê o arquivo, recusa com mensagem clara o que não for um tema válido (JSON malformado, outra versão do formato, cor inválida, mais de 4 KB) e mostra a prévia antes de aplicar, com as mesmas regras de contraste do personalizado. É separado da exportação de mapeamentos e nada sai da máquina.
 
 Em todos os temas as etiquetas de estado têm ícone e texto (Preenchido, Marcado na página, Seletor frágil). Em Sinais e nos de alto contraste os cartões também mudam de forma: faixa listrada no campo marcado, borda tracejada no seletor frágil e borda dupla no preenchido. A escolha fica em `chrome.storage.local` e vale no popup, no painel lateral, na aba, na página de privacidade e na página testada: a marcação vira um contorno amarelo com anel escuro (4 px no alto contraste) e o botão flutuante usa a cor de ação do tema.
 
@@ -50,6 +51,10 @@ Em todos os temas as etiquetas de estado têm ícone e texto (Preenchido, Marcad
 Pessoa e Empresa usam endereços reais: CEP, rua, bairro, cidade, UF e coordenadas do mesmo lugar, sorteados de uma lista de CEPs conferidos e atualizados pela [BrasilAPI](https://brasilapi.com.br) ao clicar em Gerar (no máximo 5 consultas por lote). Sem rede ou com seed, a extensão usa os dados da própria lista. Um CEP digitado nas opções de Pessoa tem prioridade.
 
 O painel mostra os campos do primeiro registro como amostra. O logradouro aparece como **Rua** (em Pessoa, dentro da seção Endereço, junto de CEP, número, bairro, cidade e estado); nos arquivos exportados e no histórico a coluna continua se chamando `Endereço`. Em Pessoa, os campos ficam agrupados por assunto (Identificação, Contato, Endereço, Documentos, Financeiro, Digital e técnico): todos começam fechados, e um grupo que você abrir continua aberto nas próximas gerações. O campo **Buscar dado**, acima dos campos, filtra pelo nome enquanto você digita (sem diferenciar maiúsculas nem acentos; "ome" mostra Nome, Nome fantasia etc.; "endereço" e "logradouro" também encontram a Rua). Em Pessoa, as seções com resultado abrem e as demais somem; limpar a busca (no X, com Esc ou apagando o texto) devolve as seções como estavam. O texto continua ao gerar de novo ou trocar de tipo, e o filtro vale para o novo resultado. Os arquivos CSV usam UTF-8, cabeçalho e proteção contra fórmulas de planilha.
+
+### Conferir documento
+
+Abaixo do botão Gerar, o recolhível **Conferir documento** valida um documento que você recebeu num bug ou numa planilha, sem recorrer a sites de terceiros. Cole o valor (com ou sem pontuação) e o resultado aparece na hora: "Válido como CPF" ou o motivo, como "Inválido como CPF: dígito verificador esperado 5". O tipo é detectado sozinho (CPF, CNPJ inclusive alfanumérico, CNH, PIS, título de eleitor, Renavam, chassi, placa e cartão); se o dígito fechar em mais de um, todos aparecem, e **Conferir como** escolhe o tipo. RG e inscrição estadual não têm dígito verificador nacional e aparecem como "sem validação de dígito". **Copiar com máscara** e **Copiar sem máscara** usam o tipo conferido. O documento é conferido só no navegador: não é enviado, não vai para o histórico nem para o armazenamento, e o campo é limpo ao trocar de painel.
 
 ### Pessoa
 
@@ -155,12 +160,12 @@ Na subaba **Testar seletor** (antes chamada Playground):
 Na subaba **Editar seletores** (antes chamada Selector Edition, ao lado de Testar seletor):
 
 1. Veja todos os mapeamentos salvos, de todos os sites, agrupados por site.
-2. Clique em um mapeamento para abrir: no topo ficam **Salvar alterações** e **Copiar JSON**, depois o **nome do mapeamento** e os campos, cada um com o **seletor CSS** e, ao lado, o **tipo de dado** que será preenchido.
+2. Clique em um mapeamento para abrir: no topo ficam **Salvar alterações** e **Copiar como**, depois o **nome do mapeamento** e os campos, cada um com o **seletor CSS** e, ao lado, o **tipo de dado** que será preenchido.
 3. Edite o nome, o seletor e/ou o tipo. **Salvar alterações** só habilita quando algo muda.
 4. **Excluir mapeamento**, no fim do cartão aberto e longe do Salvar, apaga o mapeamento inteiro depois de confirmar (não precisa ter alterações).
-5. **Copiar JSON** faz o mesmo que **Copiar JSON dos seletores** da subaba Campos, aplicado ao perfil salvo inteiro: copia `{ "locator": "seletor" }`. Edições ainda não salvas não entram, e campos sem locator ficam de fora.
+5. **Copiar como ▾** copia o mapeamento salvo como **JSON de seletores** (o mesmo que **Copiar JSON dos seletores** da subaba Campos: `{ "locator": "seletor" }`) ou como Page Object **Playwright (TS)**, **Cypress (TS)** ou **Selenium (Java)** (a classe pronta para colar no projeto de testes). Edições ainda não salvas não entram, e campos sem locator ficam de fora.
 6. Use **Marcar**/**Desmarcar**, ao lado do tipo de cada campo, para destacar o elemento na página monitorada, como na subaba Campos. O botão usa o seletor digitado, mesmo antes de salvar, e fica desativado em mapeamentos de outro site.
-7. **Exportar todos os seletores**, no topo da subaba, baixa um ZIP (`fakedata-seletores-<site>-<data>.zip`) com os seletores de todas as páginas salvas do site monitorado, inclusive as do mapeamento automático: um JSON por mapeamento (ex.: `register-html__cadastro.json`, com `selectors` igual ao Copiar JSON e `meta` com URL, caminho, tipo de cada campo, data e versão) e um `index.json` listando páginas e arquivos. Vai o que está salvo: edições pendentes não entram, e o status avisa. Sem mapeamento salvo do site, o botão fica desativado. Formato completo em `docs/02-mapeamento-campos.md`.
+7. **Exportar como ▾**, no topo da subaba, baixa os mapeamentos salvos do site monitorado. **Seletores em JSON** baixa um ZIP (`fakedata-seletores-<site>-<data>.zip`) com os seletores de todas as páginas salvas do site monitorado, inclusive as do mapeamento automático: um JSON por mapeamento (ex.: `register-html__cadastro.json`, com `selectors` igual ao Copiar JSON e `meta` com URL, caminho, tipo de cada campo, data e versão) e um `index.json` listando páginas e arquivos. Vai o que está salvo: edições pendentes não entram, e o status avisa. Sem mapeamento salvo do site, o botão fica desativado. **Page Objects Playwright (TS)**, **Cypress (TS)** e **Selenium (Java)** baixam `fakedata-<framework>-<site>-<data>.zip` com uma classe por mapeamento (Playwright em `pages/`, Cypress em `cypress/support/pages/`, Selenium em `src/test/java/pages/`) (cada estado do mapeamento automático vira uma classe), com um `Locator` por campo e o método `preencher(dados)`, e um `fixture.json` com os valores fixados e um registro gerado com a seed de **Gerar dados** (sem seed, a extensão cria uma e a escreve no fixture). Senhas e cartões saem mascarados, a menos que você marque **Incluir senhas e cartões no fixture** no menu. O menu lembra o último formato usado. O próximo framework é o Robot Framework. Formatos completos em `docs/02-mapeamento-campos.md`.
 
 Seletores vazios ou com sintaxe CSS inválida não são salvos. Um seletor editado à mão passa a ter a regra `manual`. Se o mapeamento editado estiver carregado na subaba Campos, ele é atualizado na hora. Como a edição não depende da página aberta, a validação é só de sintaxe: use a subaba Testar seletor para conferir se o seletor encontra o elemento.
 
@@ -169,30 +174,61 @@ Seletores vazios ou com sintaxe CSS inválida não são salvos. Um seletor edita
 Na subaba **Endpoints** (painel lateral e aba; o popup fecha ao clicar na página):
 
 1. Escolha a página em **Página** e clique em **Iniciar mapeamento**. Navegue normalmente: as requisições XHR/fetch da origem da página entram na lista, mesmo trocando de página dentro do mesmo site.
-2. A lista agrupa por domínio e evita duplicatas: a mesma chamada com IDs diferentes (`/api/users/42` e `/api/users/7`) vira `GET /api/users/:userId ×2`. **cURL** copia o cURL daquele endpoint e **×** tira o endpoint da collection. "corpo cortado" indica corpo acima de 16 KB. **Exportar Postman**, **Exportar Bruno** e **Descartar** ficam no topo, ao lado de Iniciar mapeamento.
+2. A lista agrupa por domínio e evita duplicatas: a mesma chamada com IDs diferentes (`/api/users/42` e `/api/users/7`) vira `GET /api/users/:userId ×2`. **cURL** copia o cURL daquele endpoint e **×** tira o endpoint da collection. "corpo cortado" indica corpo acima de 16 KB. **Exportar Postman**, **Exportar Bruno**, **Swagger e HTML ▾** e **Descartar** ficam no topo, ao lado de Iniciar mapeamento.
    - **Clique numa requisição** para expandi-la: aparecem método, URL, headers, corpo e o cURL completo (dá para deixar várias abertas).
+   - **Nome e descrição**: preencha e clique em **Salvar**. O mesmo texto vai para o Swagger, as collections e o HTML, e o item ganha a etiqueta **documentado**. O que parece credencial é retirado do texto, mas o reconhecimento não é completo: não escreva segredos nesses campos.
    - **Editar o cURL antes de exportar**: altere o texto e clique em **Salvar**. A versão editada vale para o **cURL** copiado e para as exportações do Postman e do Bruno (inclusive o ambiente: uma variável nova como `{{tenantId}}` entra vazia) e o item ganha a etiqueta **editado**. A edição vale para o endpoint inteiro (todas as chamadas agrupadas nele). **Restaurar capturado** desfaz. Um cURL inválido (sem URL, aspas sem fechar, opção que o FakeData não entende, `$VAR`, `@arquivo`) mostra o erro e não é aplicado. Se você digitar um valor que parece credencial (`Authorization: Bearer …`, `Cookie`, token ou senha na query, no corpo ou no formulário), ele vira `{{variável}}` como na captura e um aviso diz qual; escreva `{{nome}}` para usar a sua própria variável. As edições ficam só em memória e são apagadas ao exportar ou descartar.
 3. Em **Filtros e credenciais**: por padrão ficam de fora arquivos estáticos (JS, CSS, imagens, fontes) e serviços de métricas/anúncios; marque para incluí-los ou para ver só o domínio da página. Tokens, cookies e senhas são trocados por variáveis (`Bearer {{authToken}}`, `{{cookie}}`, `{{apiKey}}`…) já na captura; ao exportar, escolha mantê-los como variáveis ou removê-los.
-4. Clique em **Finalizar** e em **Exportar Postman** ou **Exportar Bruno**. Os dois baixam um ZIP já com o **ambiente** pronto para importar:
+4. Clique em **Finalizar** e escolha o formato. **Exportar Postman** e **Exportar Bruno** baixam um ZIP já com o **ambiente** pronto para importar:
    - **Postman**: `.postman_collection.json` (Collection v2.1) e `.postman_environment.json`. Descompacte e, no Postman, use **Import** e selecione (ou arraste) os dois arquivos juntos; depois escolha o ambiente com o nome do site no seletor de ambientes.
    - **Bruno**: a pasta da collection em `.bru`, com `environments/<site>.bru`. Descompacte e use **Open Collection**; o ambiente aparece com o nome do site.
 
-   O ambiente tem uma URL base por origem (`{{baseUrl}}` para o site mapeado e `{{baseUrl<Host>}}` para as outras, ex.: `{{baseUrlApiExemploCom}}`), os IDs do path com o valor capturado (`{{userId}}` = `42`) e, **vazias e marcadas como secretas**, as credenciais (`authToken`, `cookie`, `apiKey`…). Preencha os segredos no Postman/Bruno; o token do login é preenchido sozinho pelo script de pós-resposta. No modo **Remover da collection**, as credenciais capturadas não entram no ambiente. As collections também trazem testes de status e tempo de resposta.
+   O ambiente tem uma URL base por origem (`{{baseUrl}}` para o site mapeado e `{{baseUrl<Host>}}` para as outras, ex.: `{{baseUrlApiExemploCom}}`), os IDs do path com o valor capturado (`{{userId}}` = `42`) e, **vazias e marcadas como secretas**, as credenciais (`authToken`, `cookie`, `apiKey`…). Preencha os segredos no Postman/Bruno; o token do login é preenchido sozinho pelo script de pós-resposta. No modo **Remover da collection**, as credenciais capturadas não entram no ambiente. As collections também trazem testes de status e tempo de resposta e, sempre, a documentação: visão geral, pastas e cada endpoint com parâmetros, campos, respostas e autenticação.
+
+   O menu **Swagger e HTML ▾** baixa:
+   - **Swagger em YAML** ou **em JSON** (OpenAPI 3.0.3), que o Postman, o Bruno e o Swagger UI importam.
+   - **Documentação em HTML**: uma página única, sem script, para abrir no navegador.
+   - **Tudo num ZIP**: Postman, Bruno, os dois Swagger e o HTML. Use se quiser mais de um formato, porque exportar apaga a captura.
+
+   Esses documentos são deduzidos do que a página chamou e podem estar incompletos. Das respostas a extensão guarda só os nomes e os tipos dos campos; os exemplos são dados falsos gerados por ela.
 5. Depois de exportar (ou em **Descartar**), a captura é apagada da extensão. Fechar a aba mapeada para a captura e mantém a lista para exportar; fechar o navegador apaga tudo.
 
-Limites: 200 requisições por página carregada e 500 por mapeamento. Requisições feitas antes de iniciar, imagens, scripts e cookies que o navegador envia sozinho não aparecem. Detalhes em `docs/11-registro-decisoes.md` (ADR 015).
+Limites: 200 requisições por página carregada e 500 por mapeamento. Requisições feitas antes de iniciar, imagens, scripts e cookies que o navegador envia sozinho não aparecem. Detalhes em `docs/11-registro-decisoes.md` (ADR 015 e 021).
 
 Seletores inválidos são sinalizados no próprio campo. O gerador prioriza `id` único, atributos de teste, ARIA/semânticos, `value`, `ng-model`, `name` e `type`; classes e estilos não são usados. Fallbacks estruturais ficam marcados como frágeis. **Copiar JSON dos seletores**, no menu **⋯** da subaba Campos, copia somente os pares `locatorName: selector`.
 
+## Acessibilidade
+
+A aba **Acessibilidade** confere a página aberta com o [axe-core](https://github.com/dequelabs/axe-core) (empacotado na extensão, MPL 2.0) e mostra o que o leitor de tela diz, pela árvore de acessibilidade do Chrome.
+
+- Escolha a página e as **regras**: WCAG 2.0, 2.1 ou 2.2, nível A, AA ou AAA (padrão 2.1 AA). As boas práticas do axe aparecem marcadas como "Boa prática" e podem ser filtradas.
+- **Analisar página** só roda no clique. Enquanto lê a árvore, o Chrome mostra a faixa "“FakeData” começou a depurar este navegador"; ao terminar a extensão desconecta e a faixa some. **Parar análise** ou **Cancelar** na faixa encerram antes. **Só as regras WCAG, sem o leitor** não usa o depurador.
+- Cada problema traz gravidade (ícone e palavra), critério WCAG ou "Boa prática", como corrigir, **Localizar** na página e **Copiar seletor**. Além das regras do axe, o FakeData aponta rótulo só no placeholder, mensagem de erro solta do campo, campo inválido sem explicação, clicável fora do teclado e, para conferir, cursor de mão sem foco e foco possivelmente invisível.
+- **O que o leitor diz**: ordem de leitura e ordem do Tab, com nome, papel e estado.
+- Exporte em Markdown, CSV, JSON ou HTML, copie um resumo ou **salve o relatório** (até 20, só no navegador) para abrir, exportar ou excluir depois.
+- Antes de mostrar, salvar, exportar ou copiar, o relatório inteiro é limpo com os valores atuais dos campos da página: cada ocorrência vira `***`. O texto que a página mostra entra, mesmo quando repete o que foi digitado; confira o relatório antes de compartilhar (detalhes em `PRIVACY_POLICY.md`).
+- No popup a aba leva ao painel lateral, porque o popup fecha ao clicar na página.
+
+## Performance
+
+A aba **Performance** mede a página aberta com o que o próprio navegador registra, sem biblioteca nem requisição extra.
+
+- **Recarregar e medir** (1, 3, 5 ou 10 vezes, com mediana) recarrega sem usar o cache. **Analisar sem recarregar** usa o carregamento que já aconteceu. Se há algo digitado, a extensão pergunta antes de recarregar.
+- Mostra LCP, CLS, INP, FCP e TTFB com as faixas do web.dev, carregamento, tarefas longas, elementos e peso. O INP só aparece depois que você interage com a página.
+- **O que mais pesa e o que fazer**: imagem maior que o espaço, CSS e scripts que seguram a tela, scripts pesados ou que travam, saltos de layout, servidor lento e excesso de elementos, com **Localizar na página** e **Copiar seletor**.
+- **Simular rede ou celular lento** é opcional e usa o depurador do Chrome só durante a medição. **Parar** devolve a página ao normal a qualquer momento.
+- Exporte em Markdown, CSV, JSON ou HTML, copie o resumo, salve até 20 medições e compare duas. Diferença menor que 10% aparece como "quase igual".
+- Os números são desta máquina e desta rede. Medição com a página em segundo plano é descartada, e arquivo de outra origem que não informa o tamanho fica fora da soma.
+
 ## Armazenamento e privacidade
 
-Perfis, valores fixos, valores usados, catálogo de veículos, preferência de UF e aparência são salvos apenas no armazenamento local do navegador. O mapeamento de endpoints fica só em memória (`chrome.storage.session`), com credenciais já mascaradas, e é apagado ao exportar, descartar ou fechar o navegador. A extensão não possui backend nem envia os dados para a internet. Consulte `PRIVACY_POLICY.md` ou o link **Privacidade** no rodapé para detalhes.
+Perfis, valores fixos, valores usados, catálogo de veículos, preferência de UF e aparência são salvos apenas no armazenamento local do navegador. Documentos colados em **Conferir documento** não são guardados nem enviados. O mapeamento de endpoints fica só em memória (`chrome.storage.session`), com credenciais já mascaradas, e é apagado ao exportar, descartar ou fechar o navegador. A extensão não possui backend nem envia os dados para a internet. Consulte `PRIVACY_POLICY.md` ou o link **Privacidade** no rodapé para detalhes.
 
 ## Segurança
 
 - **Zero rede**: a única requisição externa é a consulta de CEP/municípios na BrasilAPI. O mapeamento de endpoints só observa as requisições que a própria página faz e nunca envia nada; a collection sai apenas como arquivo baixado ou cURL copiado.
 - **CSP restrita**: `script-src 'self'; object-src 'self'` — sem `unsafe-eval`, sem `unsafe-inline`.
-- **Permissões mínimas**: apenas `storage`, `activeTab`, `scripting` e `sidePanel`.
+- **Permissões mínimas**: apenas `storage`, `activeTab`, `scripting`, `sidePanel` e `debugger` (este só conecta durante a análise de acessibilidade ou a simulação de rede e celular lento da aba Performance, e desconecta ao terminar).
 - **Sanitização de saída**: todo conteúdo do usuário é escapado via `escapeHtml()` antes de ser injetado no DOM (previne XSS).
 - **Sem dependências de runtime**: a extensão usa código vanilla JavaScript; todas as dependências npm são apenas de desenvolvimento (vitest, jsdom, ajv, Stryker).
 - **Sem segredos hardcoded**: não há chaves, tokens ou credenciais no código-fonte.
@@ -280,9 +316,18 @@ FakeData/
 │   │   │   ├── endpoint-edit.js     # cURL editado: mascaramento e aplicação aos grupos
 │   │   │   ├── curl-parser.js       # interpreta o cURL (parseCurl)
 │   │   │   ├── endpoint-export.js   # Postman v2.1, Bruno (.bru), ambientes e ZIP
+│   │   │   ├── endpoint-shape.js    # estrutura das respostas (nomes e tipos, sem valores)
+│   │   │   ├── endpoint-docs.js     # modelo único da documentação dos endpoints
+│   │   │   ├── endpoint-parts.js    # partes da URL e pastas por recurso
+│   │   │   ├── endpoint-examples.js # exemplos com dados falsos
+│   │   │   ├── endpoint-openapi.js  # Swagger (OpenAPI 3.0.3)
+│   │   │   ├── endpoint-markdown.js # documentação dentro das collections
+│   │   │   ├── endpoint-html.js     # documentação em HTML
+│   │   │   ├── yaml.js              # serializador YAML
 │   │   │   ├── appearance.js    # aparência salva, migração e Seguir o sistema
 │   │   │   ├── contrast.js      # contraste WCAG
 │   │   │   ├── custom-theme.js  # tema personalizado
+│   │   │   ├── theme-file.js    # arquivo de tema (exportar/importar)
 │   │   │   ├── themes.js        # os sete temas e os pares conferidos
 │   │   │   ├── field-merge.js
 │   │   │   ├── field-value.js
@@ -300,9 +345,11 @@ FakeData/
 │   │   │   └── app-store.js
 │   │   └── ui/
 │   │       ├── endpoint-mapping-panel.js
+│   │       ├── endpoint-exports.js
 │   │       ├── appearance-controller.js
 │   │       ├── appearance-menu.js
 │   │       ├── custom-theme-editor.js
+│   │       ├── theme-transfer.js
 │   │       ├── generator-panel.js
 │   │       ├── navigation-controls.js
 │   │       ├── page-fields-panel.js

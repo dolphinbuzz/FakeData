@@ -14,14 +14,21 @@ export function gerarDadosBancarios() {
   };
 }
 
+// Com `cpf`, `cnpj`, `email` ou `telefone` no contexto, a chave reaproveita esse dado (o
+// Preencher todos usa o CPF, o e-mail e o telefone do mesmo registro). Sem eles, sorteia
+// como antes: a saída de Gerar dados, que não passa esses dados, não muda.
 export function gerarChavePix(tipo, context = {}) {
   const tipoEscolhido = PIX_TIPOS.includes(tipo) ? tipo : pick(PIX_TIPOS);
-  if (tipoEscolhido === "cpf") return cpf(false);
-  if (tipoEscolhido === "cnpj") return cnpj(false);
+  if (tipoEscolhido === "cpf") return context.cpf ? String(context.cpf).replace(/\D/g, "") : cpf(false);
+  if (tipoEscolhido === "cnpj") {
+    return context.cnpj ? String(context.cnpj).replace(/[^0-9A-Z]/gi, "") : cnpj(false);
+  }
   if (tipoEscolhido === "email") {
+    if (context.email) return String(context.email);
     return gerarEmailPessoa(context.nome || "contato", context.sobrenome || "teste");
   }
   if (tipoEscolhido === "telefone") {
+    if (context.telefone) return `+55${String(context.telefone).replace(/\D/g, "")}`;
     const ddd = context.estado && context.estado.ddds ? pick(context.estado.ddds) : pick(DDDS);
     return `+55${ddd}9${digits(8)}`;
   }

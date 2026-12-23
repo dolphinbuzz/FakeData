@@ -152,7 +152,8 @@ describe("qa-selector - editor de seletores", () => {
     qa("selector-editor-button-toggle-perfil-cadastro", list).click();
     await nextTick();
 
-    ["selector-editor-button-save", "selector-editor-button-copy-json", "selector-editor-button-add",
+    ["selector-editor-button-save", "selector-editor-button-copy-as", "selector-editor-menu-copy",
+      "selector-editor-menuitem-copy-json", "selector-editor-menuitem-copy-playwright", "selector-editor-button-add",
       "selector-editor-form-add", "selector-editor-input-add-name", "selector-editor-input-add-selector",
       "selector-editor-select-add-type", "selector-editor-text-add-error", "selector-editor-button-add-insert",
       "selector-editor-button-add-cancel", "selector-editor-input-name", "selector-editor-text-error",

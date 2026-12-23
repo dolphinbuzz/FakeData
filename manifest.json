@@ -26,7 +26,8 @@
     "sidePanel",
     "storage",
     "activeTab",
-    "scripting"
+    "scripting",
+    "debugger"
   ],
   "host_permissions": [
     "<all_urls>",
@@ -39,13 +40,20 @@
         "src/scripts/messages.js",
         "src/scripts/domain/keyboard-shortcuts.js",
         "src/scripts/domain/endpoint-capture.js",
+        "src/scripts/domain/endpoint-shape.js",
         "src/scripts/domain/appearance.js",
         "src/scripts/domain/custom-theme.js",
         "src/scripts/domain/themes.js",
         "src/scripts/domain/contrast.js",
         "src/scripts/domain/auto-map.js",
         "src/scripts/domain/url-utils.js",
-        "src/scripts/domain/mapping-audit.js"
+        "src/scripts/domain/mapping-audit.js",
+        "src/scripts/accessibility-page-audit.js",
+        "src/scripts/domain/a11y-field-values.js",
+        "src/scripts/performance-page-audit.js",
+        "src/scripts/performance-dom.js",
+        "src/scripts/domain/perf-privacy.js",
+        "src/scripts/domain/perf-metrics.js"
       ],
       "matches": [
         "<all_urls>"

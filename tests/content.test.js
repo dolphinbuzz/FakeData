@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { JSDOM } from "jsdom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACTIONS } from "../src/scripts/messages.js";
+import { ESTADOS } from "../src/scripts/data/estados.js";
 
 let dom;
 let messageListener;
@@ -355,6 +356,221 @@ describe("content script", () => {
     expect(await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#uf", value: "SP" })).toEqual({ filled: false });
   });
 
+  it("select sem opção correspondente usa a escolha enviada pelo popup, sem Math.random", async () => {
+    const randomSpy = vi.spyOn(Math, "random");
+    const select = document.querySelector("#uf");
+    select.innerHTML = "<option value=''>Selecione</option><option value='CE'>Ceará</option>" +
+      "<option value='SP'>São Paulo</option><option value='RJ'>Rio de Janeiro</option>";
+    const fillWithPick = async (optionPick) => {
+      select.value = "";
+      await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#uf", value: "Valor inexistente", optionPick });
+      return select.value;
+    };
+
+    // Índice = floor(optionPick × opções válidas); a mesma escolha repete a mesma opção.
+    expect(await fillWithPick(0.5)).toBe("SP");
+    expect(await fillWithPick(0.5)).toBe("SP");
+    expect(await fillWithPick(0.99)).toBe("RJ");
+    // Sem o campo (ou com valor inválido) cai na primeira opção válida, sempre a mesma.
+    expect(await fillWithPick(undefined)).toBe("CE");
+    expect(await fillWithPick(7)).toBe("CE");
+
+    await sendContentMessage({
+      action: ACTIONS.FILL_ALL,
+      fields: [{ selector: "#uf", value: "Outro inexistente", optionPick: 0.4 }]
+    });
+    expect(select.value).toBe("SP");
+    expect(randomSpy).not.toHaveBeenCalled();
+  });
+
+  // Bug: option.disabled continua false quando quem está desabilitado é o <optgroup>.
+  describe("select com <optgroup disabled>", () => {
+    const fillPlan = (value, optionPick) =>
+      sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#uf", value, optionPick });
+
+    beforeEach(() => {
+      document.querySelector("#uf").innerHTML = `<option value="">Selecione</option>
+        <optgroup label="Esgotados" disabled><option value="ouro">Ouro</option><option value="prata">Prata</option></optgroup>
+        <optgroup label="Disponíveis"><option value="bronze">Bronze</option><option value="cobre" disabled>Cobre</option></optgroup>
+        <option value="ferro">Ferro</option>`;
+    });
+
+    it("não escolhe a opção do grupo desabilitado nem quando ela corresponde ao valor", async () => {
+      expect(await fillPlan("Ouro", 0)).toEqual({ filled: true });
+      expect(document.querySelector("#uf").value).toBe("bronze");
+    });
+
+    it.each([[0, "bronze"], [0.49, "bronze"], [0.5, "ferro"], [0.99, "ferro"]])("sorteio %s escolhe só entre as habilitadas", async (pick, expected) => {
+      await fillPlan("Valor inexistente", pick);
+      expect(document.querySelector("#uf").value).toBe(expected);
+    });
+
+    it("não preenche quando todas as opções estão em grupo desabilitado", async () => {
+      document.querySelector("#uf").innerHTML = `<option value="">Selecione</option>
+        <optgroup label="Esgotados" disabled><option value="ouro">Ouro</option></optgroup>`;
+      expect(await fillPlan("Ouro", 0)).toEqual({ filled: false });
+      expect(document.querySelector("#uf").value).toBe("");
+    });
+
+    it.each(["prata", "cobre"])("desfazer devolve a opção desabilitada que já vinha escolhida (%s)", async (initial) => {
+      const select = document.querySelector("#uf");
+      select.value = initial;
+      await sendContentMessage({ action: ACTIONS.FILL_ALL, fields: [{ selector: "#uf", value: "Ferro", optionPick: 0 }] });
+      expect(select.value).toBe("ferro");
+      await sendContentMessage({ action: ACTIONS.UNDO_FILL });
+      expect(select.value).toBe(initial);
+    });
+  });
+
+  it("select customizado sem opção correspondente usa a escolha enviada pelo popup", async () => {
+    const randomSpy = vi.spyOn(Math, "random");
+    document.body.insertAdjacentHTML("beforeend", `
+      <multi-select id="pais"><input role="combobox"><div><ul class="ui-autocomplete">
+        <li list-select>Argentina</li><li list-select>Brasil</li><li list-select>Chile</li>
+      </ul></div></multi-select>
+    `);
+    const clicked = [];
+    document.querySelectorAll("#pais li").forEach((item) => item.addEventListener("click", () => clicked.push(item.textContent)));
+
+    await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#pais", value: "Uruguai", optionPick: 0.7 });
+    await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#pais", value: "Uruguai" });
+
+    expect(clicked).toEqual(["Chile", "Argentina"]);
+    expect(randomSpy).not.toHaveBeenCalled();
+  });
+
+  // Bug: com o valor gerado "SP - São Paulo", a primeira sigla contida no texto vencia
+  // ("PA" está em "paulo") e o select ficava com outra UF.
+  describe("escolha da opção de UF", () => {
+    const FORMATS = [
+      ["só sigla", ({ sigla }) => ({ value: sigla, text: sigla })],
+      ["só nome, value com a sigla", ({ sigla, nome }) => ({ value: sigla, text: nome })],
+      ["só nome, value numérico", ({ nome }, index) => ({ value: String(index + 11), text: nome })],
+      ["só sigla, value numérico", ({ sigla }, index) => ({ value: String(index + 11), text: sigla })],
+      ["SP - São Paulo", ({ sigla, nome }, index) => ({ value: String(index + 11), text: `${sigla} - ${nome}` })],
+      ["SP-São Paulo", ({ sigla, nome }, index) => ({ value: String(index + 11), text: `${sigla}-${nome}` })],
+      ["São Paulo (SP)", ({ sigla, nome }, index) => ({ value: String(index + 11), text: `${nome} (${sigla})` })],
+      ["São Paulo/SP", ({ sigla, nome }, index) => ({ value: String(index + 11), text: `${nome}/${sigla}` })],
+      ["35 - São Paulo", ({ nome }, index) => ({ value: `id${index}`, text: `${index + 11} - ${nome}` })],
+      ["Estado: São Paulo", ({ nome }, index) => ({ value: `id${index}`, text: `Estado: ${nome}` })],
+      ["texto sem a UF, value BR-SP", ({ sigla }, index) => ({ value: `BR-${sigla}`, text: `Unidade ${index}` })]
+    ];
+    // As duas ordens: nenhum acerto pode depender de a opção certa vir antes da parecida.
+    const ORDERS = [["ordem alfabética", (list) => list], ["ordem inversa", (list) => [...list].reverse()]];
+
+    const CASES = FORMATS.flatMap(([format, toOption]) =>
+      ORDERS.map(([order, sort]) => [format, order, sort(ESTADOS.map((estado, index) => ({ ...estado, ...toOption(estado, index) })))]));
+    const expected = Object.fromEntries(ESTADOS.map(({ sigla }) => [sigla, sigla]));
+
+    it.each(CASES)("select nativo: as 27 UFs com opções \"%s\" (%s)", async (_format, _order, options) => {
+      const select = document.querySelector("#uf");
+      select.innerHTML = "<option value=''>Selecione</option>";
+      options.forEach(({ value, text }) => select.add(new window.Option(text, value)));
+
+      const chosen = {};
+      for (const { sigla, nome } of ESTADOS) {
+        select.value = "";
+        await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#uf", value: `${sigla} - ${nome}`, optionPick: 0 });
+        chosen[sigla] = options.find(({ value }) => value === select.value)?.sigla;
+      }
+      expect(chosen).toEqual(expected);
+    });
+
+    it.each(CASES.filter(([format]) => !format.includes("BR-SP")))("select customizado: as 27 UFs com opções \"%s\" (%s)", async (_format, _order, options) => {
+      document.body.insertAdjacentHTML("beforeend", `
+        <multi-select id="ufs"><input role="combobox"><div><ul class="ui-autocomplete">
+          ${options.map(({ sigla, text }) => `<li list-select data-uf="${sigla}">${text}</li>`).join("")}
+        </ul></div></multi-select>
+      `);
+      let clicked;
+      document.querySelector("#ufs ul").addEventListener("click", (event) => { clicked = event.target.dataset.uf; });
+
+      const chosen = {};
+      for (const { sigla, nome } of ESTADOS) {
+        clicked = undefined;
+        await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#ufs", value: `${sigla} - ${nome}`, optionPick: 0 });
+        chosen[sigla] = clicked;
+      }
+      expect(chosen).toEqual(expected);
+    });
+
+    it("usa optionPick quando a UF gerada não está na lista", async () => {
+      const select = document.querySelector("#uf");
+      select.innerHTML = "<option>PA</option><option>MA</option><option>RJ</option>";
+      await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#uf", value: "SP - São Paulo", optionPick: 0.9 });
+      expect(select.value).toBe("RJ");
+    });
+  });
+
+  it("desfazer volta para o value anterior mesmo quando outra opção tem esse número no texto", async () => {
+    const select = document.querySelector("#uf");
+    select.innerHTML = "<option value='1'>2</option><option value='2'>3</option><option value='3'>4</option>";
+    select.value = "2";
+    await sendContentMessage({ action: ACTIONS.FILL_ALL, fields: [{ selector: "#uf", value: "4" }] });
+    expect(select.value).toBe("3");
+    await sendContentMessage({ action: ACTIONS.UNDO_FILL });
+    expect(select.value).toBe("2");
+  });
+
+  it("tipo sanguíneo por extenso: o Rh certo no select nativo e no customizado, sem sorteio", async () => {
+    const texts = ["A positivo", "A negativo", "O positivo", "O negativo"];
+    document.querySelector("#uf").innerHTML = texts.map((text, index) => `<option value="${index}">${text}</option>`).join("");
+    document.body.insertAdjacentHTML("beforeend", `<multi-select id="sangue"><input role="combobox"><div><ul class="ui-autocomplete">${
+      texts.map((text) => `<li list-select>${text}</li>`).join("")}</ul></div></multi-select>`);
+    const clicked = [];
+    document.querySelector("#sangue ul").addEventListener("click", (event) => clicked.push(event.target.textContent));
+
+    for (const [value, expected] of [["A-", "A negativo"], ["A+", "A positivo"], ["O-", "O negativo"], ["O+", "O positivo"]]) {
+      await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#uf", value, optionPick: 0.3 });
+      await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#sangue", value, optionPick: 0.3 });
+      expect([document.querySelector("#uf").selectedOptions[0].textContent, clicked.at(-1)]).toEqual([expected, expected]);
+    }
+  });
+
+  // Bug: o select customizado clicava em opções desabilitadas; o nativo já as ignorava.
+  describe("opções desabilitadas do select customizado", () => {
+    const fillPlan = async (itemsHtml, value, optionPick) => {
+      document.querySelector("#plano")?.remove();
+      document.body.insertAdjacentHTML("beforeend",
+        `<multi-select id="plano"><input role="combobox"><div><ul class="ui-autocomplete">${itemsHtml}</ul></div></multi-select>`);
+      const clicked = [];
+      document.querySelector("#plano ul").addEventListener("click", (event) => clicked.push(event.target.textContent.trim()));
+      const { filled } = await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#plano", value, optionPick });
+      return { filled, clicked };
+    };
+
+    it.each([
+      ["aria-disabled", '<li list-select aria-disabled="true">Ouro</li>'],
+      ["grupo com aria-disabled", '<div role="group" aria-disabled="true"><li list-select>Ouro</li></div>'],
+      ["botão disabled", '<button role="option" disabled>Ouro</button>'],
+      ["disabled", '<li list-select class="disabled">Ouro</li>'],
+      ["ui-state-disabled", '<li class="ui-menu-item ui-state-disabled">Ouro</li>'],
+      ["select2-results__option--disabled", '<li class="select2-results__option select2-results__option--disabled">Ouro</li>'],
+      ["Mui-disabled", '<li role="option" class="Mui-disabled">Ouro</li>']
+    ])("%s: não é escolhida pela correspondência nem pelo optionPick", async (_kind, disabledItem) => {
+      const items = `${disabledItem}<li list-select>Prata</li><li list-select>Bronze</li>`;
+
+      expect(await fillPlan(items, "Ouro", 0)).toEqual({ filled: true, clicked: ["Prata"] });
+      // O índice conta só as opções habilitadas: floor(0,5 × 2) = 1.
+      expect(await fillPlan(items, "Inexistente", 0.5)).toEqual({ filled: true, clicked: ["Bronze"] });
+    });
+
+    it("escolhe a habilitada quando há outra igual desabilitada", async () => {
+      const items = '<li list-select aria-disabled="true">Ouro</li><li list-select>Prata</li><li list-select>Plano Ouro</li>';
+      expect(await fillPlan(items, "Ouro", 0)).toEqual({ filled: true, clicked: ["Plano Ouro"] });
+    });
+
+    it("aria-disabled=\"false\" e classes que só citam disabled continuam valendo", async () => {
+      const items = '<li list-select>Prata</li><li list-select aria-disabled="false" class="disabled:opacity-50 not-disabled">Ouro</li>';
+      expect(await fillPlan(items, "Ouro", 0)).toEqual({ filled: true, clicked: ["Ouro"] });
+    });
+
+    it("não clica em nada e retorna falha quando todas estão desabilitadas", async () => {
+      const items = '<li list-select aria-disabled="true">Ouro</li><li list-select class="is-disabled">Prata</li>';
+      expect(await fillPlan(items, "Ouro", 0)).toEqual({ filled: false, clicked: [] });
+    });
+  });
+
   it("retorna falha para campo desabilitado e aceita mensagem desconhecida", async () => {
     document.querySelector("#email").disabled = true;
     expect(await sendContentMessage({ action: ACTIONS.FILL_FIELD, selector: "#email", value: "x" })).toEqual({ filled: false });
@@ -447,6 +663,220 @@ describe("content script", () => {
       restored: 0,
       total: 0,
       error: expect.stringContaining("Nenhum preenchimento")
+    });
+  });
+
+  // Bug: o select customizado não tem value, o snapshot guardava "" e o Desfazer clicava na
+  // primeira opção. Desfazer nunca sorteia nem chuta: ou volta ao que era, ou diz que não voltou.
+  describe("desfazer em select", () => {
+    const fillAll = (selector, value, optionPick = 0) =>
+      sendContentMessage({ action: ACTIONS.FILL_ALL, fields: [{ selector, value, optionPick }] });
+    const undo = () => sendContentMessage({ action: ACTIONS.UNDO_FILL });
+    const RESTORED = { restored: 1, total: 1, failed: [] };
+    const notRestored = (selector) => ({
+      restored: 0, total: 1, failed: [{ selector, error: "O valor anterior não pôde ser restaurado." }]
+    });
+
+    // Combobox ARIA (div com o texto escolhido e lista à parte), como o de sistemas reais.
+    function addCombobox({ options = ["Acre", "Bahia", "Ceará"], shown = "Escolha", aria = true, multiple = false } = {}) {
+      document.body.insertAdjacentHTML("beforeend", `
+        <div id="cb" role="combobox" tabindex="0" aria-controls="cb-list" aria-expanded="false">${shown}</div>
+        <ul id="cb-list" role="listbox" ${multiple ? 'aria-multiselectable="true"' : ""} hidden>
+          ${options.map((text) => `<li role="option"${aria ? ` aria-selected="${text === shown}"` : ""}>${text}</li>`).join("")}</ul>`);
+      const box = document.querySelector("#cb");
+      const list = document.querySelector("#cb-list");
+      const clicks = [];
+      box.addEventListener("click", () => { list.hidden = false; });
+      list.addEventListener("click", (event) => {
+        const option = event.target.closest("li");
+        clicks.push(option.textContent);
+        if (multiple) option.setAttribute("aria-selected", String(option.getAttribute("aria-selected") !== "true"));
+        else if (aria) list.querySelectorAll("li").forEach((item) => item.setAttribute("aria-selected", String(item === option)));
+        box.textContent = multiple
+          ? [...list.querySelectorAll("[aria-selected=true]")].map((item) => item.textContent).join(", ") || "Escolha"
+          : option.textContent;
+        if (!multiple) list.hidden = true;
+      });
+      return { box, list, clicks };
+    }
+
+    // <multi-select> com a escolha no input interno.
+    function addMultiSelect(value = "") {
+      document.body.insertAdjacentHTML("beforeend", `<multi-select id="ms"><input role="combobox"><div><ul class="ui-autocomplete">
+        <li list-select>Ouro</li><li list-select>Prata</li><li list-select>Bronze</li></ul></div></multi-select>`);
+      const input = document.querySelector("#ms input");
+      input.value = value;
+      const clicks = [];
+      document.querySelector("#ms ul").addEventListener("click", (event) => { clicks.push(event.target.textContent); input.value = event.target.textContent; });
+      return { input, clicks };
+    }
+
+    it.each([true, false])("combobox volta à opção anterior (aria-selected: %s)", async (aria) => {
+      const { box, clicks } = addCombobox({ shown: "Bahia", aria });
+      await fillAll("#cb", "Ceará");
+      expect(box.textContent).toBe("Ceará");
+      expect(await undo()).toEqual(RESTORED);
+      expect(box.textContent).toBe("Bahia");
+      expect(clicks).toEqual(["Ceará", "Bahia"]);
+    });
+
+    it("combobox com texto mostrado diferente do texto da opção volta pelo aria-selected", async () => {
+      const { box, list, clicks } = addCombobox({ options: ["AC - Acre", "BA - Bahia", "CE - Ceará"], shown: "BA" });
+      list.children[1].setAttribute("aria-selected", "true");
+      list.addEventListener("click", (event) => { box.textContent = event.target.textContent.slice(0, 2); });
+      await fillAll("#cb", "Ceará");
+      expect(await undo()).toEqual(RESTORED);
+      expect(box.textContent).toBe("BA");
+      expect(clicks.at(-1)).toBe("BA - Bahia");
+    });
+
+    it("combobox sem escolha antes: não clica em opção nenhuma e conta como não restaurado", async () => {
+      const { box, clicks } = addCombobox();
+      await fillAll("#cb", "Ceará");
+      expect(await undo()).toEqual(notRestored("#cb"));
+      expect(clicks).toEqual(["Ceará"]);
+      expect(box.textContent).toBe("Ceará");
+    });
+
+    it("combobox em que a opção anterior sumiu ou foi desabilitada: não clica em nada", async () => {
+      const { list, clicks } = addCombobox({ shown: "Bahia" });
+      await fillAll("#cb", "Ceará");
+      list.children[1].setAttribute("aria-disabled", "true");
+      expect(await undo()).toEqual(notRestored("#cb"));
+      expect(clicks).toEqual(["Ceará"]);
+
+      await fillAll("#cb", "Acre");
+      list.children[2].remove();
+      expect(await undo()).toEqual(notRestored("#cb"));
+      expect(clicks).toEqual(["Ceará", "Acre"]);
+    });
+
+    it("lista com o texto do placeholder como opção volta para ela", async () => {
+      const { box } = addCombobox({ options: ["Escolha", "Bahia", "Ceará"] });
+      await fillAll("#cb", "Ceará");
+      expect(await undo()).toEqual(RESTORED);
+      expect(box.textContent).toBe("Escolha");
+    });
+
+    it("combobox que já tinha a opção escolhida pelo preenchimento conta como restaurado sem clicar de novo", async () => {
+      const { clicks } = addCombobox({ shown: "Ceará" });
+      await fillAll("#cb", "Ceará");
+      expect(await undo()).toEqual(RESTORED);
+      expect(clicks).toEqual(["Ceará"]);
+    });
+
+    it("componente que não mostra a escolha em lugar nenhum conta como não restaurado", async () => {
+      document.body.insertAdjacentHTML("beforeend", `<multi-select id="ms"><input role="combobox"><div><ul class="ui-autocomplete">
+        <li list-select>Ouro</li><li list-select>Prata</li></ul></div></multi-select>`);
+      const clicks = [];
+      document.querySelector("#ms ul").addEventListener("click", (event) => clicks.push(event.target.textContent));
+      await fillAll("#ms", "Prata");
+      expect(await undo()).toEqual(notRestored("#ms"));
+      expect(clicks).toEqual(["Prata"]);
+    });
+
+    it("multi-select volta ao value anterior do input interno", async () => {
+      const { input, clicks } = addMultiSelect("Prata");
+      await fillAll("#ms", "Bronze");
+      expect(await undo()).toEqual(RESTORED);
+      expect(input.value).toBe("Prata");
+      expect(clicks).toEqual(["Bronze", "Prata"]);
+    });
+
+    it("multi-select vazio antes: limpa o input interno sem clicar em opção", async () => {
+      const { input, clicks } = addMultiSelect("");
+      const events = [];
+      input.addEventListener("change", () => events.push(input.value));
+      await fillAll("#ms", "Bronze");
+      expect(await undo()).toEqual(RESTORED);
+      expect(input.value).toBe("");
+      expect(events).toEqual([""]);
+      expect(clicks).toEqual(["Bronze"]);
+    });
+
+    it("não limpa o texto quando a escolha também fica em outro lugar do componente", async () => {
+      const { input } = addMultiSelect("");
+      document.querySelector("#ms").insertAdjacentHTML("beforeend", '<input type="hidden" value="">');
+      document.querySelector("#ms ul").addEventListener("click", () => { document.querySelector("#ms input[type=hidden]").value = "3"; });
+      await fillAll("#ms", "Bronze");
+      expect(await undo()).toEqual(notRestored("#ms"));
+      expect(input.value).toBe("Bronze");
+    });
+
+    it("lista de seleção múltipla desmarca só o que o preenchimento marcou", async () => {
+      const { box, clicks } = addCombobox({ shown: "Bahia", multiple: true });
+      await fillAll("#cb", "Ceará");
+      expect(box.textContent).toBe("Bahia, Ceará");
+      expect(await undo()).toEqual(RESTORED);
+      expect(box.textContent).toBe("Bahia");
+      expect(clicks).toEqual(["Ceará", "Ceará"]);
+    });
+
+    it.each([
+      ["placeholder vazio e desabilitado", "<option value='' disabled selected>Selecione</option><option value='CE'>Ceará</option><option value='SP'>São Paulo</option>"],
+      ["placeholder sem value", "<option selected>Selecione</option><option value='CE'>Ceará</option><option value='SP'>São Paulo</option>"],
+      ["placeholder com value 0", "<option value='CE'>Ceará</option><option value='0' selected>Selecione</option><option value='SP'>São Paulo</option>"],
+      ["value repetido", "<option value='x'>Ceará</option><option value='x' selected>Bahia</option><option value='SP'>São Paulo</option>"],
+      ["texto vazio", "<option value='CE'>Ceará</option><option value='n' selected></option><option value='SP'>São Paulo</option>"]
+    ])("select nativo no %s volta para a mesma opção", async (_name, options) => {
+      const select = document.querySelector("#uf");
+      select.innerHTML = options;
+      const before = select.selectedIndex;
+      await fillAll("#uf", "SP");
+      expect(select.value).toBe("SP");
+      expect(await undo()).toEqual(RESTORED);
+      expect(select.selectedIndex).toBe(before);
+    });
+
+    it("select nativo sem nada escolhido volta a ficar sem nada", async () => {
+      const select = document.querySelector("#uf");
+      select.innerHTML = "<option value='CE'>Ceará</option><option value='SP'>São Paulo</option>";
+      select.selectedIndex = -1;
+      await fillAll("#uf", "SP");
+      expect(await undo()).toEqual(RESTORED);
+      expect(select.selectedIndex).toBe(-1);
+    });
+
+    it("select nativo múltiplo volta com todas as opções de antes", async () => {
+      const select = document.querySelector("#uf");
+      select.multiple = true;
+      select.innerHTML = "<option value='CE' selected>Ceará</option><option value='BA' selected>Bahia</option><option value='SP'>São Paulo</option>";
+      await fillAll("#uf", "SP");
+      expect(await undo()).toEqual(RESTORED);
+      expect([...select.selectedOptions].map((option) => option.value)).toEqual(["CE", "BA"]);
+    });
+
+    it("select nativo em que a opção anterior sumiu não escolhe outra", async () => {
+      const select = document.querySelector("#uf");
+      select.value = "CE";
+      const changes = [];
+      await fillAll("#uf", "SP");
+      select.querySelector("[value=CE]").remove();
+      select.addEventListener("change", () => changes.push(select.value));
+      expect(await undo()).toEqual(notRestored("#uf"));
+      expect(select.value).toBe("SP");
+      expect(changes).toEqual([]);
+    });
+
+    it("select nativo espera as opções voltarem (listas em cascata)", async () => {
+      const select = document.querySelector("#uf");
+      select.value = "CE";
+      const options = select.innerHTML;
+      await fillAll("#uf", "SP");
+      select.innerHTML = "";
+      setTimeout(() => { select.innerHTML = options; }, 50);
+      expect(await undo()).toEqual(RESTORED);
+      expect(select.value).toBe("CE");
+    });
+
+    it("Select2 volta à opção do select nativo que ele esconde", async () => {
+      document.body.insertAdjacentHTML("beforeend", `
+        <select id="s2" class="select2-hidden-accessible"><option value="1">Ouro</option><option value="2" selected>Prata</option><option value="3">Bronze</option></select>
+        <span class="select2-container"><span id="s2-box" role="combobox" aria-labelledby="select2-s2-container"><span id="select2-s2-container">Prata</span></span></span>`);
+      await fillAll("#s2-box", "Bronze");
+      expect(document.querySelector("#s2").value).toBe("3");
+      expect(await undo()).toEqual(RESTORED);
+      expect(document.querySelector("#s2").value).toBe("2");
     });
   });
 

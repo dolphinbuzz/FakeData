@@ -20,7 +20,7 @@ Popup/Side Panel/Tab (extension pages) <---> Content Script (injetado)
 
 ## Manifest V3 - Configuração Crítica
 
-- Permissions: sidePanel, storage, activeTab, scripting
+- Permissions: sidePanel, storage, activeTab, scripting, debugger (aba Acessibilidade, ADR 019)
 - Host permissions: `<all_urls>` (restaurado em `34fa850`)
 - Content script: **não declarado** em `content_scripts`; injeção sob demanda via `chrome.scripting.executeScript` (com `activeTab` + `scripting`)
 - Web accessible resources: selector-engine.js, messages.js
@@ -163,7 +163,7 @@ Funções puras = alta cobertura (95%+). Integração = mocks complexos (90%+).
 ## Segurança
 - CSP Compliant: No inline scripts, no eval, no new Function()
 - Sanitização: escapeHtml() para todo user content no DOM
-- Permissões mínimas: activeTab, scripting, storage, sidePanel
+- Permissões mínimas: activeTab, scripting, storage, sidePanel e debugger (só durante a análise de acessibilidade, ADR 019)
 - Chamadas externas limitadas ao domínio BrasilAPI para CEP e municípios
 
 ## Performance

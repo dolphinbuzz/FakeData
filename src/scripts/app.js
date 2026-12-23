@@ -7,6 +7,7 @@ import { sendMessageToTab, findSelectedTab } from "./services/tabs-service.js";
 import { migrateLegacyProfiles, writeProfiles } from "./services/profiles-repository.js";
 import { initPageFieldsPanel } from "./ui/page-fields-panel.js";
 import { initGeneratorPanel } from "./ui/generator-panel.js";
+import { initDocumentChecker } from "./ui/document-checker.js";
 import { initVehicleCatalogPanel } from "./ui/vehicle-catalog-panel.js";
 import { initSelectorPlayground } from "./ui/selector-playground.js";
 import { initSelectorEditor } from "./ui/selector-editor.js";
@@ -17,10 +18,14 @@ import { initShortcutsModal } from "./ui/shortcuts-modal.js";
 import { createConfirmDialog } from "./ui/confirm-dialog.js";
 import { initEndpointMappingPanel } from "./ui/endpoint-mapping-panel.js";
 import { downloadFile } from "./ui/download.js";
+import { clearCopied, showCopied } from "./ui/copy-feedback.js";
 import { createAppearanceController } from "./ui/appearance-controller.js";
 import { initAppearanceMenu } from "./ui/appearance-menu.js";
 import { initCustomThemeEditor } from "./ui/custom-theme-editor.js";
+import { initThemeTransfer } from "./ui/theme-transfer.js";
 import { initAutoMapControls } from "./ui/auto-map-controls.js";
+import { initAccessibilityPanel, OPEN_TAB_SESSION_KEY } from "./ui/accessibility-panel.js";
+import { initPerformancePanel } from "./ui/performance-panel.js";
 
 import { state } from "./state/app-store.js";
 
@@ -32,6 +37,7 @@ const saveMappingsButton = document.querySelector("#save-mappings-button");
 const fillAllButton = document.querySelector("#fill-all-button");
 const clearAllButton = document.querySelector("#clear-all-button");
 const floatingControlsToggle = document.querySelector("#floating-controls-toggle");
+const sameValueToggle = document.querySelector("#same-value-toggle");
 const emptyStateScanButton = document.querySelector("#empty-state-scan");
 const emptyStateElement = document.querySelector("#empty-state");
 const emptyStateTitle = document.querySelector("#empty-state-title");
@@ -106,6 +112,21 @@ const generatorPanel = initGeneratorPanel({
   copyText
 });
 
+// "Conferir documento" na aba Gerar dados: só no navegador, sem storage nem rede.
+initDocumentChecker({
+  refs: {
+    panel: document.querySelector("#generator-panel"),
+    input: document.querySelector("#document-check-input"),
+    typeSelect: document.querySelector("#document-check-type"),
+    result: document.querySelector("#document-check-result"),
+    message: document.querySelector("#document-check-message"),
+    detail: document.querySelector("#document-check-detail"),
+    copyMaskedButton: document.querySelector("#document-check-copy-masked"),
+    copyRawButton: document.querySelector("#document-check-copy-raw")
+  },
+  copyText
+});
+
 // Modal de confirmação único (no lugar do window.confirm), usado por todas as exclusões.
 const confirmDialog = createConfirmDialog(document.querySelector("#confirm-modal"));
 
@@ -162,7 +183,10 @@ const selectorEditor = initSelectorEditor({
   confirmDialog,
   sendToPage,
   copyMappingJson,
+  copyText,
   downloadFile,
+  // Fixture do "Exportar como" usa a seed digitada em Gerar dados (a seed só vale lá).
+  getSeed: () => (document.querySelector("#seed-value") || {}).value || "",
   // Marcar/desmarcar aqui reflete nos botões da subaba Campos (o estado é o mesmo).
   onMarksChanged: () => {
     pageFieldsPanel.updateMarkAllButton();
@@ -172,7 +196,10 @@ const selectorEditor = initSelectorEditor({
     list: document.querySelector("#selector-editor-list"),
     status: document.querySelector("#selector-editor-status"),
     exportButton: document.querySelector("#selector-editor-export-all"),
-    exportHint: document.querySelector("#selector-editor-export-hint")
+    exportHint: document.querySelector("#selector-editor-export-hint"),
+    exportMenu: document.querySelector("#selector-editor-export-menu"),
+    exportFormats: document.querySelector("#selector-editor-export-formats"),
+    revealToggle: document.querySelector("#selector-editor-export-reveal")
   },
   onProfilesSaved: ({ baseUrl, profiles, profileId, deleted }) => {
     if (baseUrl !== state.activeBaseUrl) return;
@@ -196,7 +223,7 @@ const shortcutsModal = initShortcutsModal({
   }
 });
 
-// Subaba Endpoints: mapeamento de endpoints com exportação para Postman e Bruno.
+// Subaba Endpoints: mapeamento de endpoints com exportação para Postman, Bruno, Swagger e HTML.
 const endpointMappingPanel = initEndpointMappingPanel({
   refs: {
     toggleButton: document.querySelector("#endpoint-toggle-button"),
@@ -206,6 +233,8 @@ const endpointMappingPanel = initEndpointMappingPanel({
     discardButton: document.querySelector("#endpoint-discard-button"),
     exportPostmanButton: document.querySelector("#endpoint-export-postman-button"),
     exportBrunoButton: document.querySelector("#endpoint-export-bruno-button"),
+    exportDocsButton: document.querySelector("#endpoint-export-docs-button"),
+    exportDocsMenu: document.querySelector("#endpoint-export-docs-menu"),
     ignoreStatic: document.querySelector("#endpoint-ignore-static"),
     ignoreAnalytics: document.querySelector("#endpoint-ignore-analytics"),
     sameOrigin: document.querySelector("#endpoint-same-origin"),
@@ -216,8 +245,30 @@ const endpointMappingPanel = initEndpointMappingPanel({
   copyText
 });
 
+// Aba Acessibilidade: análise com axe-core e o leitor (chrome.debugger), relatórios salvos.
+const accessibilityPanel = initAccessibilityPanel({
+  root: document.querySelector("#accessibility-panel"),
+  confirmDialog,
+  downloadFile
+});
+
+// Aba Performance: mede a página escolhida. Durante a medição o app não escaneia campos nem
+// injeta controles nela (isMeasuring), para não entrar na conta; no fim, escaneia de novo.
+const performancePanel = initPerformancePanel({
+  root: document.querySelector("#performance-panel"),
+  confirmDialog,
+  downloadFile,
+  onMeasured: () => refreshMonitoredTabOptions(() => pageFieldsPanel.scanPageFields())
+});
+
 const navigationControls = initNavigationControls({
   onSelectorEditionOpen: selectorEditor.refresh,
+  onAccessibilityOpen: () => accessibilityPanel.onOpen(),
+  onPerformanceOpen: () => performancePanel.onOpen(),
+  onPopupMode: () => {
+    accessibilityPanel.setPopupMode(true);
+    performancePanel.setPopupMode(true);
+  },
   onEndpointsOpen: () => endpointMappingPanel.refresh(),
   getShortcuts: shortcutsModal.getShortcuts,
   refs: {
@@ -227,6 +278,10 @@ const navigationControls = initNavigationControls({
     mappingTab: document.querySelector("#mapping-tab"),
     generatorPanel: document.querySelector("#generator-panel"),
     mappingPanel: document.querySelector("#mapping-panel"),
+    accessibilityTab: document.querySelector("#accessibility-tab"),
+    accessibilityPanel: document.querySelector("#accessibility-panel"),
+    performanceTab: document.querySelector("#performance-tab"),
+    performancePanel: document.querySelector("#performance-panel"),
     automaticMappingTab: document.querySelector("#automatic-mapping-tab"),
     playgroundMappingTab: document.querySelector("#playground-mapping-tab"),
     automaticMappingPanel: document.querySelector("#automatic-mapping-panel"),
@@ -279,6 +334,7 @@ pageFieldsPanel = initPageFieldsPanel({
     fillAllButton,
     clearAllButton,
     floatingControlsToggle,
+    sameValueToggle,
     remapAllButton,
     monitoredTabSelect,
     copyAuditButton,
@@ -296,10 +352,11 @@ pageFieldsPanel = initPageFieldsPanel({
   getCurrentProfile: profileControls.getCurrentProfile,
   openMappingModal: profileControls.openMappingModal,
   persistPageMapping: profileControls.persistPageMapping,
+  persistSameValueByType: profileControls.persistSameValueByType,
   persistFloatingControls: (visible) => chrome.storage.local.set({ "fakedata-floating-controls": visible }),
   copyMappingJson,
-  generateFieldValue: generatorPanel.generateFieldValue,
-  generateAllFieldValues: generatorPanel.generateAllFieldValues
+  generateFieldFill: generatorPanel.generateFieldFill,
+  generateAllFieldFills: generatorPanel.generateAllFieldFills
 });
 
 // Mapeamento automático durante a navegação (item do menu Mais ações + barra de estado).
@@ -340,6 +397,9 @@ const customThemeEditor = initCustomThemeEditor({
   refs: {
     modal: document.querySelector("#custom-theme-modal"),
     baseSelect: document.querySelector("#custom-theme-base"),
+    nameInput: document.querySelector("#custom-theme-name"),
+    title: document.querySelector("#custom-theme-title"),
+    hint: document.querySelector("#custom-theme-hint"),
     preview: document.querySelector("#custom-theme-preview"),
     alertBox: document.querySelector("#custom-theme-alert"),
     alertText: document.querySelector("#custom-theme-alert-text"),
@@ -360,16 +420,34 @@ initAppearanceMenu({
     editButton: document.querySelector("#edit-custom-theme-button")
   }
 });
+// Exportar/importar tema (arquivo local, separado da exportação de mapeamentos).
+initThemeTransfer({
+  controller: appearanceController,
+  openImportPreview: customThemeEditor.openImport,
+  refs: {
+    exportButton: document.querySelector("#export-theme-button"),
+    importButton: document.querySelector("#import-theme-button"),
+    input: document.querySelector("#import-theme-input"),
+    status: document.querySelector("#appearance-status"),
+    statusText: document.querySelector("#appearance-status-text"),
+    statusClose: document.querySelector("#appearance-status-close"),
+    live: document.querySelector("#appearance-live"),
+    returnFocusTo: document.querySelector("#appearance-button")
+  }
+});
 appearanceController.load();
 
 vehicleCatalogPanel.load();
 shortcutsModal.load();
 endpointMappingPanel.load();
 autoMapControls.load();
+accessibilityPanel.load();
+performancePanel.load();
 migrateLegacyProfiles(() => {
   loadFloatingControlsPreference(() => {
     navigationControls.detectPopupMode((isPopup) => {
       navigationControls.applyPopupMode(isPopup);
+      if (!isPopup) openRequestedTab();
       refreshMonitoredTabOptions(() => {
         if (pageFieldsElement) pageFieldsPanel.scanPageFields();
       });
@@ -378,15 +456,20 @@ migrateLegacyProfiles(() => {
 });
 if (chrome.tabs && chrome.tabs.onActivated) {
   chrome.tabs.onActivated.addListener(() => {
+    performancePanel.handleTabsChanged();
     resetActivePage();
+    if (performancePanel.isMeasuring()) return;
     refreshMonitoredTabOptions(() => pageFieldsPanel.scanPageFields());
   });
 }
 if (chrome.tabs && chrome.tabs.onUpdated) {
   chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+    accessibilityPanel.handleTabUpdated(tabId, changeInfo);
     if (!changeInfo || (!changeInfo.url && changeInfo.status !== "complete")) return;
     // Página recarregada ou navegada: os campos voltam vazios, então as etiquetas "Preenchido" saem.
     if (changeInfo.status === "complete") forgetFilledFields(tabId);
+    performancePanel.handleTabsChanged();
+    if (performancePanel.isMeasuring(tabId)) return;
     const shouldScan = changeInfo.status === "complete" && state.selectedTabId === tabId;
     refreshMonitoredTabOptions(() => {
       if (shouldScan) pageFieldsPanel.scanPageFields();
@@ -397,6 +480,8 @@ if (chrome.tabs && chrome.tabs.onRemoved) {
   chrome.tabs.onRemoved.addListener((tabId) => {
     forgetFilledFields(tabId);
     endpointMappingPanel.handleTabRemoved(tabId);
+    accessibilityPanel.handleTabRemoved(tabId);
+    performancePanel.handleTabsChanged();
     const selectedTabRemoved = state.selectedTabId === tabId;
     if (selectedTabRemoved) {
       state.selectedTabId = null;
@@ -440,11 +525,12 @@ if (chrome.runtime && chrome.runtime.onMessage) {
         sendResponse({ filled: false });
         return true;
       }
-      const value = generatorPanel.generateFieldValue(field);
+      const { value, optionPick } = generatorPanel.generateFieldFill(field);
       sendMessageToTab(sender.tab.id, {
         action: ACTIONS.FILL_FIELD,
         selector: field.selector,
-        value
+        value,
+        optionPick
       }, (response, error) => {
         const filled = !error && response && response.filled;
         if (filled) {
@@ -458,6 +544,8 @@ if (chrome.runtime && chrome.runtime.onMessage) {
       return true;
     }
     if (!message || message.action !== ACTIONS.PAGE_CONTENT_CHANGED) return;
+    // A aba Acessibilidade acompanha a página que analisou, mesmo que não seja a monitorada.
+    accessibilityPanel.handlePageChanged(sender && sender.tab ? sender.tab.id : null);
     if (!shouldHandlePageContentChange(sender)) return;
     const changedUrl = normalizePageUrl(message.url || "") !== state.activePageUrl;
     if (changedUrl || message.changeType === "route") {
@@ -466,6 +554,25 @@ if (chrome.runtime && chrome.runtime.onMessage) {
       return;
     }
     pageFieldsPanel.scanPageFields(false, true);
+  });
+}
+
+// Pedido para abrir direto numa aba: ?tab=accessibility ou ?tab=performance (aba do navegador),
+// ou o aviso deixado em storage.session pelo cartão do popup antes de abrir o painel lateral.
+function openRequestedTab() {
+  const requestable = ["accessibility", "performance"];
+  const requested = new URLSearchParams(window.location.search).get("tab");
+  if (requestable.includes(requested)) {
+    navigationControls.activateTab(requested);
+    return;
+  }
+  const session = chrome.storage && chrome.storage.session;
+  if (!session || typeof session.get !== "function") return;
+  session.get({ [OPEN_TAB_SESSION_KEY]: null }, (result) => {
+    const pending = !chrome.runtime.lastError && result ? result[OPEN_TAB_SESSION_KEY] : null;
+    if (!requestable.includes(pending)) return;
+    session.remove(OPEN_TAB_SESSION_KEY, () => void chrome.runtime.lastError);
+    navigationControls.activateTab(pending);
   });
 }
 
@@ -540,19 +647,17 @@ function copyMappingJson(fields, button) {
   return copyText(auditJson(fields), button);
 }
 
+// Devolve se a cópia deu certo, para quem anuncia o resultado em texto.
 async function copyText(value, button) {
   try {
     await navigator.clipboard.writeText(value);
-    // Guarda o HTML (não só o texto) para devolver também o ícone SVG dos botões.
-    const original = button.innerHTML;
-    button.textContent = "✓";
-    button.classList.add("copied");
-    setTimeout(() => {
-      button.innerHTML = original;
-      button.classList.remove("copied");
-    }, 1200);
+    showCopied(button);
+    return true;
   } catch (error) {
+    // Sem isto, o "✓" de um clique anterior pareceria confirmar esta cópia.
+    clearCopied(button);
     console.error("Não foi possível copiar o dado.", error);
+    return false;
   }
 }
 

@@ -9,9 +9,11 @@ import { mergeScannedFields } from "../domain/field-merge.js";
 import { normalizePageUrl, getBaseUrl } from "../domain/url-utils.js";
 import { profileMatchesPage } from "../domain/auto-map.js";
 import { isSelectorOnlyField } from "../domain/field-value.js";
+import { findConfirmationSource } from "../domain/confirmation-fields.js";
 
 // Ícones das etiquetas: o estado nunca é dito só pela cor (marca-texto e triângulo de alerta).
 const MARK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5-8 8H6v-5z"></path><path d="M4 21h9"></path></svg>';
+const REPEAT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3l3 3-3 3"></path><path d="M4 11V9a3 3 0 0 1 3-3h13"></path><path d="M7 21l-3-3 3-3"></path><path d="M20 13v2a3 3 0 0 1-3 3H4"></path></svg>';
 const WARNING_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19z"></path><path d="M12 10v4M12 17v.5"></path></svg>';
 
 /**
@@ -32,10 +34,11 @@ export function initPageFieldsPanel({
   getCurrentProfile,
   openMappingModal,
   persistPageMapping,
+  persistSameValueByType = (_enabled, callback) => callback(null),
   persistFloatingControls,
   copyMappingJson,
-  generateFieldValue,
-  generateAllFieldValues
+  generateFieldFill,
+  generateAllFieldFills
 }) {
   const {
     pageFieldsElement,
@@ -52,6 +55,7 @@ export function initPageFieldsPanel({
     fillAllButton,
     clearAllButton,
     floatingControlsToggle,
+    sameValueToggle,
     remapAllButton,
     monitoredTabSelect,
     copyAuditButton,
@@ -62,7 +66,8 @@ export function initPageFieldsPanel({
     importProfilesInput
   } = refs;
 
-  const typeMenu = createTypeMenu({ container: pageFieldsElement });
+  // Trocar o tipo muda quais campos são confirmação de quais (etiqueta "Repete").
+  const typeMenu = createTypeMenu({ container: pageFieldsElement, onSelect: () => refreshRepeatChips() });
   // Número do último "Preencher todos"; "Limpar" também avança para invalidar respostas atrasadas.
   let fillAllRequest = 0;
   const { exportProfilesFile, importProfilesFile } = createProfilesTransfer({
@@ -178,6 +183,8 @@ export function initPageFieldsPanel({
           updateSavedProfiles(profiles);
           const selected = getCurrentProfile(profiles);
           const saved = selected && selected.fields ? selected.fields : [];
+          // Sem perfil selecionado a opção fica como o usuário deixou.
+          if (selected) state.sameValueByType = selected.sameValueByType !== false;
           state.pageFields = mergeScannedFields({
             scanned: response.fields || [],
             saved,
@@ -217,6 +224,7 @@ export function initPageFieldsPanel({
       const warningText = field.selectorSuggestion || "Este campo possui um problema no mapeamento.";
       // Mapeamentos antigos podem ter selectorStatus "template" (funcionalidade removida): caem em "Seletor frágil".
       const warningLabel = "Seletor frágil";
+      const repeatSource = repeatSourceFor(field);
       return `
         <div class="page-field${marked ? " is-marked" : ""}${field.filled ? " is-filled" : ""}${hasWarning ? " is-fragile" : ""}" data-index="${index}" qa-selector="fields-item-row">
           <div class="page-field-heading">
@@ -231,6 +239,7 @@ export function initPageFieldsPanel({
             <span class="field-chip chip-filled" qa-selector="fields-item-chip-filled" ${field.filled ? "" : "hidden"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Preenchido</span>
             <span class="field-chip chip-marked" qa-selector="fields-item-chip-marked" ${marked ? "" : "hidden"}>${MARK_ICON}Marcado na página</span>
             ${hasWarning ? `<span class="field-chip chip-warning field-warning" qa-selector="fields-item-chip-warning" title="${escapeHtml(warningText)}" aria-label="${escapeHtml(`${warningLabel}: ${warningText}`)}">${WARNING_ICON}${warningLabel}</span>` : ""}
+            <span class="field-chip chip-repeats" qa-selector="fields-item-chip-repeats" ${repeatSource ? "" : "hidden"}>${REPEAT_ICON}<span class="chip-repeats-text">${repeatSource ? `Repete: ${escapeHtml(repeatSource.label)}` : ""}</span></span>
             ${field.required ? `<span class="field-chip chip-required field-required" qa-selector="fields-item-chip-required" title="Campo obrigatório">obrigatório</span>` : ""}
           </div>
           <div class="page-field-type-control">
@@ -247,11 +256,14 @@ export function initPageFieldsPanel({
           <input class="page-field-selector" qa-selector="fields-item-input-selector" type="text" aria-label="Seletor para ${escapeHtml(field.label)}" value="${escapeHtml(field.selector)}" spellcheck="false">
           <div class="page-field-value-row">
             <input class="page-field-fixed-value" qa-selector="fields-item-input-value" type="text" aria-label="Valor para ${escapeHtml(field.label)}" placeholder="Gerado ao preencher" value="${escapeHtml((field.fixed ? field.fixedValue : field.value) || "")}" ${field.fixed ? "" : "disabled"}>
-            <label class="page-field-fixed" title="Usar sempre este valor em vez de gerar um novo"><input class="page-field-fixed-toggle" qa-selector="fields-item-checkbox-fixed" type="checkbox" ${field.fixed ? "checked" : ""}> Fixar</label>
-            <button type="button" data-action="fill" class="page-field-fill" qa-selector="fields-item-button-fill" title="Preencher este campo na página com o dado gerado ou o valor fixado" aria-label="Preencher ${escapeHtml(field.label)}">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>
-              <span>Preencher</span>
-            </button>
+            <div class="page-field-value-controls">
+              <label class="page-field-fixed" title="Usar sempre este valor em vez de gerar um novo"><input class="page-field-fixed-toggle" qa-selector="fields-item-checkbox-fixed" type="checkbox" ${field.fixed ? "checked" : ""}> Fixar</label>
+              <label class="page-field-fixed page-field-own-value" title="Gerar um valor só deste campo no Preencher todos, sem repetir o de outro campo do mesmo tipo (ex.: CPF do cônjuge)"><input class="page-field-own-value-toggle" qa-selector="fields-item-checkbox-own-value" type="checkbox" ${field.ownValue ? "checked" : ""}> Valor próprio</label>
+              <button type="button" data-action="fill" class="page-field-fill" qa-selector="fields-item-button-fill" title="Preencher este campo na página com o dado gerado ou o valor fixado" aria-label="Preencher ${escapeHtml(field.label)}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>
+                <span>Preencher</span>
+              </button>
+            </div>
           </div>
           <div class="page-field-actions">
             <button type="button" data-action="highlight" qa-selector="fields-item-button-mark" title="Destacar o campo na página">
@@ -271,9 +283,32 @@ export function initPageFieldsPanel({
       `;
     }).join("");
 
+    if (sameValueToggle) sameValueToggle.checked = state.sameValueByType !== false;
     syncPageFieldControls();
     renderEmptyState();
     renderFieldCount();
+  }
+
+  // Origem que a confirmação repete; null se o campo não é confirmação, está fixado ou tem
+  // "Valor próprio" (nesses casos ele não copia ninguém).
+  function repeatSourceFor(field) {
+    if (field.fixed || field.ownValue) return null;
+    return findConfirmationSource(state.pageFields, field);
+  }
+
+  // Atualiza a etiqueta "Repete: <campo>" de todos os cartões sem redesenhar a lista (o foco
+  // continua no controle que o usuário acabou de mudar).
+  function refreshRepeatChips() {
+    if (!pageFieldsElement) return;
+    pageFieldsElement.querySelectorAll(".page-field").forEach((row) => {
+      const field = state.pageFields[Number(row.dataset.index)];
+      const chip = row.querySelector(".chip-repeats");
+      if (!field || !chip) return;
+      const source = repeatSourceFor(field);
+      chip.hidden = !source;
+      const text = chip.querySelector(".chip-repeats-text");
+      if (text) text.textContent = source ? `Repete: ${source.label}` : "";
+    });
   }
 
   // Contagem na barra de ferramentas da lista ("5 campos").
@@ -389,6 +424,8 @@ export function initPageFieldsPanel({
     const value = editor.value.trim();
     if (value) context.field.label = value;
     updatePageFieldRowLabel(context.row, context.field);
+    // O nome da origem aparece na etiqueta "Repete" das confirmações.
+    refreshRepeatChips();
     syncPageFieldControls();
   }
 
@@ -468,6 +505,10 @@ export function initPageFieldsPanel({
         valueInput.disabled = !event.target.checked;
         valueInput.value = String((context.field.fixed ? context.field.fixedValue : context.field.value) || "");
       }
+      refreshRepeatChips();
+    } else if (event.target.matches(".page-field-own-value-toggle")) {
+      context.field.ownValue = event.target.checked;
+      refreshRepeatChips();
     }
   }
 
@@ -639,8 +680,8 @@ export function initPageFieldsPanel({
       setStatus("Botões guardam só o seletor e não são preenchidos.");
       return;
     }
-    const value = generateFieldValue(field);
-    sendToPage({ action: ACTIONS.FILL_FIELD, selector: field.selector, value }, (response, error) => {
+    const { value, optionPick } = generateFieldFill(field);
+    sendToPage({ action: ACTIONS.FILL_FIELD, selector: field.selector, value, optionPick }, (response, error) => {
       if (!error && response && response.filled) {
         field.value = String(value);
         if (field.fixed) field.fixedValue = String(value);
@@ -674,7 +715,7 @@ export function initPageFieldsPanel({
     }
     // P1: só campos fixados participam da escolha do veículo; os demais entram
     // com `value` vazio para não influenciar a coerência marca/modelo.
-    const generated = generateAllFieldValues(fillable);
+    const generated = generateAllFieldFills(fillable);
     // Com campos de endereço, os valores dependem da BrasilAPI e chegam por Promise.
     if (generated && typeof generated.then === "function") {
       if (pageFieldsStatus) pageFieldsStatus.textContent = "Buscando endereço real na BrasilAPI...";
@@ -684,10 +725,11 @@ export function initPageFieldsPanel({
     sendFillAll(generated, fillable);
   }
 
-  function sendFillAll(values, fillable) {
+  function sendFillAll(fills, fillable) {
     const fields = fillable.map((field, index) => ({
       selector: field.selector,
-      value: values[index]
+      value: fills[index].value,
+      optionPick: fills[index].optionPick
     }));
     const request = ++fillAllRequest;
     sendToPage({ action: ACTIONS.FILL_ALL, fields, delay: parseFillDelay() }, (response, error) => {
@@ -732,12 +774,14 @@ export function initPageFieldsPanel({
           : "Não foi possível desfazer o preenchimento.";
         return;
       }
-      state.pageFields.forEach((field) => {
+      const failed = Array.isArray(response.failed) ? response.failed : [];
+      // Campo que não voltou continua preenchido na página: mantém o valor e a etiqueta.
+      const kept = new Set(failed.map((item) => item.selector));
+      state.pageFields.filter((field) => !kept.has(field.selector)).forEach((field) => {
         if (!field.fixed) field.value = "";
         updatePageFieldValueInput(field);
         setFieldFilled(field, false);
       });
-      const failed = Array.isArray(response.failed) ? response.failed : [];
       const resumo = `${response.restored} de ${response.total} campo(s) restaurado(s).`;
       pageFieldsStatus.textContent = failed.length ? `${resumo} ${failed.length} não foi(ram) restaurado(s).` : resumo;
     });
@@ -768,6 +812,13 @@ export function initPageFieldsPanel({
     state.floatingControlsVisible = floatingControlsToggle.checked;
     persistFloatingControls(state.floatingControlsVisible);
     syncPageFieldControls();
+  });
+  // A opção vale para o mapeamento: com perfil selecionado, grava na hora nele.
+  if (sameValueToggle) sameValueToggle.addEventListener("change", () => {
+    state.sameValueByType = sameValueToggle.checked;
+    persistSameValueByType(state.sameValueByType, (error) => {
+      if (error) setStatus("Não foi possível salvar a opção no mapeamento.");
+    });
   });
   if (remapAllButton) remapAllButton.addEventListener("click", remapAllFields);
   if (copyAuditButton) copyAuditButton.addEventListener("click", copyMappingAudit);

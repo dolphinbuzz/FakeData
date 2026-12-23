@@ -2,6 +2,7 @@
 // mapeamentos salvos de um site, um JSON por mapeamento mais um index.json.
 // Lógica pura: não acessa chrome.* nem o DOM. O empacotamento fica em domain/zip.js.
 import { automationFields, automationSelectors } from "./mapping-audit.js";
+import { sanitizeProfiles } from "./profile-credentials.js";
 
 export const SELECTOR_EXPORT_FORMAT = "fakedata-selectors";
 const FORMAT_VERSION = 1;
@@ -38,7 +39,8 @@ function decode(value) {
 }
 
 // Caminho da página: o do mapeamento automático (com :id e rota de hash) ou o da URL salva.
-function pagePath(profile) {
+// Também usado pela exportação como Page Object (domain/page-object-export.js).
+export function pagePath(profile) {
   if (profile.autoMap && profile.autoMap.path) return profile.autoMap.path;
   try {
     return decode(new URL(profile.pageUrl).pathname);
@@ -48,7 +50,7 @@ function pagePath(profile) {
 }
 
 // Host do site (com a porta trocada por hífen), para o nome do ZIP.
-function siteSlug(baseUrl) {
+export function siteSlug(baseUrl) {
   let host = "";
   try {
     host = new URL(baseUrl).host;
@@ -92,7 +94,7 @@ export function buildSelectorExport({ baseUrl, profiles, exportedAt, extensionVe
   const taken = new Set(["index.json"]);
   const exportedAtIso = exportedAt.toISOString();
   const pages = [];
-  const pageFiles = (profiles || []).map((profile) => {
+  const pageFiles = sanitizeProfiles(profiles || []).map((profile) => {
     const fields = profile.fields || [];
     const selectors = automationSelectors(fields);
     const usable = automationFields(fields);

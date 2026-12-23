@@ -4,7 +4,7 @@
 // scripts de captura são registrados com chrome.scripting.registerContentScripts, sem
 // persistir entre sessões, para serem reinjetados a cada navegação na origem mapeada mesmo
 // com a extensão fechada. Não exige permissões além de "scripting", "storage" e <all_urls>.
-import { ENDPOINT_COUNT_KEY, ENDPOINT_REQUEST_PREFIX, ENDPOINT_SCRIPT_IDS, ENDPOINT_SESSION_KEY } from "../domain/endpoint-capture.js";
+import { ENDPOINT_COUNT_KEY, ENDPOINT_REQUEST_PREFIX, ENDPOINT_SCRIPT_IDS, ENDPOINT_SESSION_KEY, ENDPOINT_SHAPE_SIZE_KEY } from "../domain/endpoint-capture.js";
 import { ENDPOINT_EDIT_PREFIX } from "../domain/endpoint-edit.js";
 
 const RECORDER_FILE = "src/scripts/endpoint-recorder.js";
@@ -51,9 +51,10 @@ function unregisterScripts() {
   return call(chrome.scripting, "unregisterContentScripts", { ids: Object.values(ENDPOINT_SCRIPT_IDS) });
 }
 
-// Chaves do mapeamento no storage.session: sessão, contador, requisições e edições de cURL.
+// Chaves do mapeamento no storage.session: sessão, contadores, requisições e edições.
 function isMappingKey(key) {
-  return key === ENDPOINT_SESSION_KEY || key === ENDPOINT_COUNT_KEY || key.startsWith(ENDPOINT_REQUEST_PREFIX) || key.startsWith(ENDPOINT_EDIT_PREFIX);
+  return key === ENDPOINT_SESSION_KEY || key === ENDPOINT_COUNT_KEY || key === ENDPOINT_SHAPE_SIZE_KEY ||
+    key.startsWith(ENDPOINT_REQUEST_PREFIX) || key.startsWith(ENDPOINT_EDIT_PREFIX);
 }
 
 /**

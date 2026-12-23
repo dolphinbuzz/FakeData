@@ -6,9 +6,11 @@ import {
   ENDPOINT_COUNT_KEY,
   ENDPOINT_REQUEST_PREFIX,
   ENDPOINT_SESSION_KEY,
+  ENDPOINT_SHAPE_SIZE_KEY,
   MAX_REQUESTS_PER_PAGE,
   MAX_TOTAL_REQUESTS
 } from "../src/scripts/domain/endpoint-capture.js";
+import { TOTAL_SHAPE_BYTES_LIMIT } from "../src/scripts/domain/endpoint-shape.js";
 
 let sessionData;
 let failWrites;
@@ -159,6 +161,28 @@ describe("endpoint-collector (content script)", () => {
     await settle();
     expect(storedRequests()).toHaveLength(2);
     expect(sessionData[ENDPOINT_COUNT_KEY]).toBe(MAX_TOTAL_REQUESTS);
+  });
+
+  it("guarda só a estrutura validada da resposta e soma o tamanho dela", async () => {
+    const responseShape = {
+      types: ["object"],
+      props: [["cpf", { types: ["string"], valor: "CANARIO-VALOR" }], ["529.982.247-25", { types: ["integer"] }]],
+      exemplo: "CANARIO-VALOR"
+    };
+    postFromPage({ source: "fakedata-endpoint-recorder", request: rawRequest({ responseShape, resposta: "CANARIO-VALOR" }) });
+    await settle();
+    expect(storedRequests()[0].responseShape).toEqual({ types: ["object"], props: [["cpf", { types: ["string"] }]], extra: { types: ["integer"] } });
+    expect(JSON.stringify(sessionData)).not.toMatch(/CANARIO|529/);
+    expect(sessionData[ENDPOINT_SHAPE_SIZE_KEY]).toBe(JSON.stringify(storedRequests()[0].responseShape).length);
+  });
+
+  it("no teto das estruturas, grava a requisição sem a estrutura", async () => {
+    sessionData[ENDPOINT_SHAPE_SIZE_KEY] = TOTAL_SHAPE_BYTES_LIMIT - 5;
+    postFromPage({ source: "fakedata-endpoint-recorder", request: rawRequest({ responseShape: { types: ["string"] } }) });
+    await settle();
+    expect(storedRequests()).toHaveLength(1);
+    expect(storedRequests()[0].responseShape).toBeNull();
+    expect(sessionData[ENDPOINT_SHAPE_SIZE_KEY]).toBe(TOTAL_SHAPE_BYTES_LIMIT - 5);
   });
 
   it("não instala dois ouvintes na mesma página", async () => {

@@ -1,11 +1,12 @@
-import { createGeneratorData, generateMappedValue as generateMappedValuePure, parseAgeRange, pick } from "../generators.js";
+import { buildMappedRecord, createGeneratorData, generateMappedValue as generateMappedValuePure, parseAgeRange, pick, pickMappedValue } from "../generators.js";
 import { DDDS, ESTADOS } from "../data/estados.js";
 import { escapeHtml } from "../domain/html-utils.js";
 import { qaSelectorAttr } from "../domain/qa-selector.js";
 import { parseBatchSize, serializeRecordsAsCsv, serializeRecordsAsJson, serializeRecordsAsSql, serializeRecordsAsXml } from "../domain/batch-export.js";
 import { formatHistoryLabel, getHistoryEntry, pushHistory, removeHistoryEntry } from "../domain/generation-history.js";
-import { normalizeSeed, withSeed } from "../domain/random-source.js";
-import { resolveFieldType, resolveFieldValue } from "../domain/field-value.js";
+import { normalizeSeed, random, withSeed } from "../domain/random-source.js";
+import { resolveFieldFills, resolveFieldType, resolveFieldValue } from "../domain/field-value.js";
+import { findConfirmationSource } from "../domain/confirmation-fields.js";
 import { resolveVehicleContext } from "../domain/vehicle-context.js";
 import { fetchAddressByCep, fetchMunicipiosByUf } from "../domain/address-api.js";
 import { pickRealAddress } from "../domain/real-address.js";
@@ -527,24 +528,42 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     }
   }
 
-  function generateFieldValue(field) {
-    return resolveFieldValue(field, (type, inputType) => {
+  // Valor de um campo da página e `optionPick`: número em [0, 1) com que o content script
+  // escolhe a opção de um select quando nenhuma corresponde ao valor (o content não sorteia
+  // mais com Math.random). Os dois saem do random() do domínio. A seed vale só em Gerar
+  // dados: o preenchimento da página sorteia de novo a cada clique, por decisão do usuário.
+  // Confirmação ("Confirmar senha") sem "Valor próprio" copia o valor atual da origem no
+  // cartão (o último preenchido ou o fixado); sem valor na origem, gera como os demais.
+  function generateFieldFill(field) {
+    const source = field.fixed || field.ownValue ? null : findConfirmationSource(state.pageFields, field);
+    const sourceValue = source ? (source.fixed ? source.fixedValue : source.value) : "";
+    if (sourceValue !== "" && sourceValue != null) return { value: sourceValue, optionPick: random() };
+    const value = resolveFieldValue(field, (type, inputType) => {
       const vehicleContext = resolveVehicleContext(state.vehicleCatalog, state.pageFields, pick, type);
       return generateMappedValuePure(type, data.person.context(), inputType, { ...generatorConfig, vehicleContext });
     });
+    return { value, optionPick: random() };
   }
 
   // Only pinned fields constrain vehicle brand/model selection for bulk fills.
-  // Um único contexto para todos os campos: CEP, endereço, bairro, cidade, UF e coordenadas
-  // saem do mesmo lugar. Com campos de endereço a preencher, consulta a BrasilAPI (uma
+  // Um único registro por execução (buildMappedRecord): CPF, e-mail, senha, telefone, Pix e
+  // endereço se repetem nos campos do mesmo tipo, e as confirmações copiam a origem (veja
+  // resolveFieldFills). Com a opção desligada ou "Valor próprio", o campo gera o dele. Com campos de endereço a preencher, consulta a BrasilAPI (uma
   // chamada) e devolve uma Promise; sem eles, devolve os valores na hora.
-  function generateAllFieldValues(fields) {
+  // Devolve `{ value, optionPick }` por campo (veja generateFieldFill).
+  function generateAllFieldFills(fields) {
     const build = (pool) => withAddressPool(pool, () => {
       const context = data.person.context();
       const pinnedFields = fields.map((field) => (field.fixed ? field : { ...field, value: "" }));
       const vehicleContext = resolveVehicleContext(state.vehicleCatalog, pinnedFields, pick);
-      return fields.map((field) => resolveFieldValue(field, (type, inputType) =>
-        generateMappedValuePure(type, context, inputType, { ...generatorConfig, vehicleContext })));
+      const options = { ...generatorConfig, vehicleContext };
+      const record = buildMappedRecord(context, options);
+      const values = resolveFieldFills(fields, {
+        sameValueByType: state.sameValueByType !== false,
+        pickShared: (type, inputType) => pickMappedValue(record, type, inputType),
+        generateOwn: (type, inputType) => generateMappedValuePure(type, context, inputType, options)
+      });
+      return values.map((value) => ({ value, optionPick: random() }));
     });
     const fillsAddress = fields.some((field) => !field.fixed && ADDRESS_FIELD_TYPES.has(resolveFieldType(field)));
     if (!fillsAddress || addressOverride || !canFetchRealAddress()) return build(null);
@@ -554,5 +573,5 @@ export function initGeneratorPanel({ state, refs, copyText }) {
       .then((pool) => build(pool));
   }
 
-  return { generate, generateFieldValue, generateAllFieldValues };
+  return { generate, generateFieldFill, generateAllFieldFills };
 }

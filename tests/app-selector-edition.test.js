@@ -10,6 +10,8 @@ import { formatLocalDate } from "../src/scripts/domain/selector-export.js";
 import { readZipArchive } from "./helpers/zip-reader.js";
 import { toQaSlug } from "../src/scripts/domain/qa-selector.js";
 import { answerConfirm, confirmTexts } from "./helpers/confirm-dialog.js";
+import { compileTypeScript } from "./helpers/generated-code.js";
+import { MASKED_VALUE } from "../src/scripts/domain/page-object-export.js";
 
 const SITE = "https://sistema.example.test";
 const OTHER_SITE = "https://outro.example.test";
@@ -33,10 +35,10 @@ const otherProfile = {
 let appUtils;
 let chromeMock;
 
-async function setup({ profiles = [profile], extraSites = {}, windowType = "tab" } = {}) {
+async function setup({ profiles = [profile], extraSites = {}, windowType = "tab", storage = {} } = {}) {
   chromeMock = createChromeMock({ scanFields: scannedFields, profiles, windowType });
   const mappings = chromeMock.__testUtils.getStorageData()["fakedata-field-mappings"];
-  chromeMock.__testUtils.setStorageData({ "fakedata-field-mappings": { ...mappings, ...extraSites } });
+  chromeMock.__testUtils.setStorageData({ "fakedata-field-mappings": { ...mappings, ...extraSites }, ...storage });
   createPopupDOM();
   appUtils = await loadApp(chromeMock);
 }
@@ -250,11 +252,11 @@ describe("popup app - Editar seletores", () => {
     await openSelectorEdition();
     click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
     const article = profileArticle("perfil-cadastro");
-    expect([...article.querySelectorAll(".selector-editor-actions button")].map((b) => b.textContent))
-      .toEqual(["Salvar alterações", "Copiar JSON", "Adicionar seletor"]);
+    expect([...article.querySelectorAll(".selector-editor-actions button:not([role^='menuitem'])")].map((b) => b.textContent))
+      .toEqual(["Salvar alterações", "Copiar como ▾", "Adicionar seletor"]);
     // Como na proposta: todos os botões do cartão aberto têm ícone, e o cabeçalho tem a seta.
     const iconButtons = [
-      ...article.querySelectorAll(".selector-editor-actions button, .selector-editor-mark, .selector-editor-discard")
+      ...article.querySelectorAll(".selector-editor-actions button:not([role^='menuitem']), .selector-editor-mark, .selector-editor-discard")
     ];
     expect(iconButtons.length).toBeGreaterThan(3);
     expect(iconButtons.every((button) => button.querySelector("svg"))).toBe(true);
@@ -286,8 +288,8 @@ describe("popup app - Editar seletores", () => {
     click(".selector-editor-copy-json");
     await nextTick();
     expect(navigator.clipboard.writeText.mock.calls.at(-1)[0]).toBe(fromAutomatic);
-    // Mesma função de cópia: a mesma confirmação "✓" nos dois botões.
-    for (const button of [document.querySelector("#copy-audit-button"), document.querySelector(".selector-editor-copy-json")]) {
+    // Mesma função de cópia: a mesma confirmação "✓" nos dois botões (no editor, no Copiar como).
+    for (const button of [document.querySelector("#copy-audit-button"), document.querySelector(".selector-editor-copy-as")]) {
       expect(button.classList.contains("copied")).toBe(true);
       expect(button.textContent).toBe("✓");
     }
@@ -483,8 +485,8 @@ describe("popup app - Selector Edition: Adicionar seletor", () => {
   it("fica à direita de Copiar JSON, com ícone, e o formulário começa escondido", async () => {
     await setup();
     await openProfile();
-    const buttons = [...profileArticle("perfil-cadastro").querySelectorAll(".selector-editor-actions button")];
-    expect(buttons.map((button) => button.textContent)).toEqual(["Salvar alterações", "Copiar JSON", "Adicionar seletor"]);
+    const buttons = [...profileArticle("perfil-cadastro").querySelectorAll(".selector-editor-actions button:not([role^='menuitem'])")];
+    expect(buttons.map((button) => button.textContent)).toEqual(["Salvar alterações", "Copiar como ▾", "Adicionar seletor"]);
     const addButton = buttons[2];
     expect(addButton.classList.contains("selector-editor-add")).toBe(true);
     expect(addButton.querySelector("svg")).not.toBeNull();
@@ -1081,8 +1083,9 @@ describe("popup app - Editar seletores: Exportar todos os seletores", () => {
     await openSelectorEdition();
   }
 
-  async function exportAll() {
+  async function exportAll(format = "json") {
     click("#selector-editor-export-all");
+    click(`[qa-selector="selector-editor-menuitem-export-${format}"]`);
     for (let index = 0; index < 5; index += 1) await nextTick();
   }
 
@@ -1101,10 +1104,11 @@ describe("popup app - Editar seletores: Exportar todos os seletores", () => {
     expect(panel.contains(button())).toBe(true);
     expect(button().getAttribute("qa-selector")).toBe("selector-editor-button-export-all");
     expect(button().querySelector("svg.button-icon")).not.toBeNull();
-    expect(button().querySelector("span").textContent).toBe("Exportar todos os seletores");
+    expect(button().querySelector("span").textContent).toBe("Exportar como");
+    expect(button().getAttribute("aria-haspopup")).toBe("menu");
     expect(button().disabled).toBe(false);
     // Conta só os mapeamentos do site da página monitorada, não os de outros sites.
-    expect(hint()).toBe(`Baixa um ZIP com os 2 mapeamento(s) de ${SITE}, um arquivo JSON por página.`);
+    expect(hint()).toBe(`Baixa um ZIP com os 2 mapeamento(s) de ${SITE}: seletores em JSON ou Page Objects com fixture.`);
     expect(button().getAttribute("aria-describedby")).toBe("selector-editor-export-hint");
   });
 
@@ -1193,7 +1197,7 @@ describe("popup app - Editar seletores: Exportar todos os seletores", () => {
     document.querySelector(`[qa-selector="selector-editor-button-trash-${toQaSlug(autoProfile.id)}"]`).click();
     await answerConfirm(true);
     expect(button().disabled).toBe(false);
-    expect(hint()).toBe(`Baixa um ZIP com os 1 mapeamento(s) de ${SITE}, um arquivo JSON por página.`);
+    expect(hint()).toBe(`Baixa um ZIP com os 1 mapeamento(s) de ${SITE}: seletores em JSON ou Page Objects com fixture.`);
     document.querySelector('[qa-selector="selector-editor-button-trash-perfil-cadastro"]').click();
     await answerConfirm(true);
     // O outro site continua na lista, mas o site monitorado ficou sem mapeamento.
@@ -1208,5 +1212,228 @@ describe("popup app - Editar seletores: Exportar todos os seletores", () => {
     click(".selector-editor-discard");
     await answerConfirm(true);
     expect(button().disabled).toBe(true);
+  });
+  // ----- Exportar como / Copiar como: Page Object Playwright (ADR 020) -----
+  const loginProfile = {
+    id: "perfil-login",
+    name: "Login",
+    pageUrl: `${SITE}/login`,
+    fields: [
+      { key: "#usuario::0", selector: "#usuario", label: "Usuário", dataType: "username", tagName: "input", inputType: "text", selectorStatus: "stable", locatorName: "login-usuario-text" },
+      { key: "#senha::1", selector: "#senha", label: "Senha", dataType: "password", tagName: "input", inputType: "password", selectorStatus: "stable", locatorName: "login-senha-password", fixed: true, fixedValue: "SenhaDeVerdade!9" }
+    ]
+  };
+  const menu = () => document.querySelector("#selector-editor-export-menu");
+  const menuItem = (name) => document.querySelector(`[qa-selector="selector-editor-menuitem-export-${name}"]`);
+  const fixtureOf = async () => JSON.parse((await downloadedZip()).text("fixture.json"));
+
+  it("Exportar como abre um menu só com os formatos prontos, dizendo o que sai de cada um", async () => {
+    await setupExport({ profiles: [profile, autoProfile] });
+    click("#selector-editor-export-all");
+    expect(menu().hidden).toBe(false);
+    expect(button().getAttribute("aria-expanded")).toBe("true");
+    const items = [...menu().querySelectorAll('[role="menuitem"]')];
+    expect(items.map((item) => item.dataset.format)).toEqual(["json", "playwright-ts", "cypress-ts", "selenium-java"]);
+    expect(items.map((item) => item.querySelector(".format-menu-name").textContent)).toEqual([
+      "Seletores em JSON", "Page Objects Playwright (TS)", "Page Objects Cypress (TS)", "Page Objects Selenium (Java)"
+    ]);
+    expect(items.map((item) => item.getAttribute("qa-selector"))).toEqual([
+      "selector-editor-menuitem-export-json", "selector-editor-menuitem-export-playwright",
+      "selector-editor-menuitem-export-cypress", "selector-editor-menuitem-export-selenium"
+    ]);
+    expect(menuItem("selenium").textContent).toContain("src/test/java");
+    expect(menuItem("playwright").textContent).toContain("fixture.json");
+    // Sem formato usado antes, o foco vai ao primeiro item.
+    expect(document.activeElement).toBe(menuItem("json"));
+    // Robot Framework ainda não tem adaptador: não aparece.
+    expect(menu().textContent).not.toMatch(/Robot/);
+  });
+
+  it("baixa o ZIP do Playwright com uma classe por mapeamento e o fixture com a seed de Gerar dados", async () => {
+    await setupExport({ profiles: [profile, autoProfile] });
+    document.querySelector("#seed-value").value = "qa-2026";
+    await exportAll("playwright");
+
+    expect(downloads[0].type).toBe("application/zip");
+    expect(downloads[0].filename).toBe(`fakedata-playwright-sistema.example.test-${formatLocalDate(new Date())}.zip`);
+    const archive = await downloadedZip();
+    expect(archive.entries.map((entry) => entry.name)).toEqual([
+      "pages/CadastroDeClientePage.ts",
+      "pages/AutomaticoClientesIdEstado1Page.ts",
+      "fixture.json"
+    ]);
+    const source = archive.text("pages/CadastroDeClientePage.ts");
+    await compileTypeScript(source);
+    expect(source).toContain("// extensionVersion: 9.8.7");
+    expect(source).toContain("// Aviso: seletor frágil");
+    const fixture = JSON.parse(archive.text("fixture.json"));
+    expect(fixture).toMatchObject({ seed: "qa-2026", seedSource: "generator", extensionVersion: "9.8.7", site: SITE });
+    expect(Object.keys(fixture.pages.CadastroDeClientePage)).toEqual(["eMail", "cpf"]);
+    expect(status()).toBe(
+      `2 Page Object(s) de ${SITE} exportado(s) em ${downloads[0].filename}, com fixture.json gerado com a seed "qa-2026" de Gerar dados.`
+    );
+    expect(document.activeElement).toBe(button());
+  });
+
+  it("a mesma seed gera o mesmo fixture em duas exportações", async () => {
+    await setupExport();
+    document.querySelector("#seed-value").value = "qa-2026";
+    await exportAll("playwright");
+    const first = await fixtureOf();
+    downloads = [];
+    await exportAll("playwright");
+    expect((await fixtureOf()).pages).toEqual(first.pages);
+  });
+
+  it("sem seed em Gerar dados, gera uma e escreve no fixture para reproduzir", async () => {
+    await setupExport();
+    await exportAll("playwright");
+    const fixture = await fixtureOf();
+    expect(fixture.seed).toMatch(/^fd-[0-9a-f]{12}$/);
+    expect(fixture.seedSource).toBe("random");
+    expect(status()).toContain(`a seed "${fixture.seed}", gerada agora.`);
+  });
+
+  it("senha fixada sai mascarada por padrão e só entra marcando a opção do menu", async () => {
+    await setupExport({ profiles: [loginProfile] });
+    await exportAll("playwright");
+    expect((await fixtureOf()).pages.LoginPage.senha).toBe(MASKED_VALUE);
+    expect(status()).toContain("1 valor(es) de senha ou cartão saíram mascarados.");
+
+    const reveal = document.querySelector("#selector-editor-export-reveal");
+    expect(reveal.getAttribute("role")).toBe("menuitemcheckbox");
+    expect(reveal.getAttribute("aria-checked")).toBe("false");
+    click("#selector-editor-export-all");
+    click("#selector-editor-export-reveal");
+    // Marcar a opção não exporta nem fecha o menu.
+    expect(reveal.getAttribute("aria-checked")).toBe("true");
+    expect(menu().hidden).toBe(false);
+    downloads = [];
+    click('[qa-selector="selector-editor-menuitem-export-playwright"]');
+    for (let index = 0; index < 5; index += 1) await nextTick();
+    expect((await fixtureOf()).pages.LoginPage.senha).toBe("SenhaDeVerdade!9");
+  });
+
+  it("lembra o último formato: o menu abre com o foco nele e a escolha fica no storage", async () => {
+    await setupExport();
+    await exportAll("playwright");
+    expect(appUtils.getStorageData()["fakedata-export-format"]).toBe("playwright-ts");
+    click("#selector-editor-export-all");
+    expect(document.activeElement).toBe(menuItem("playwright"));
+  });
+
+  it("lê o último formato salvo ao abrir a extensão", async () => {
+    await setupExport({ storage: { "fakedata-export-format": "playwright-ts" } });
+    click("#selector-editor-export-all");
+    expect(document.activeElement).toBe(menuItem("playwright"));
+  });
+
+  it("Copiar como Playwright copia o Page Object do mapeamento salvo e devolve o foco ao botão", async () => {
+    await setupExport();
+    click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
+    // Edição pendente não entra no código copiado.
+    type('.selector-editor-field[data-index="0"] .selector-editor-selector', "#nao-salvo");
+    const copyButton = document.querySelector(".selector-editor-copy-as");
+    copyButton.click();
+    const copyMenu = document.querySelector('[qa-selector="selector-editor-menu-copy"]');
+    expect(copyMenu.hidden).toBe(false);
+    expect(copyButton.getAttribute("aria-expanded")).toBe("true");
+    document.querySelector('[qa-selector="selector-editor-menuitem-copy-playwright"]').click();
+    await nextTick();
+
+    const copied = navigator.clipboard.writeText.mock.calls.at(-1)[0];
+    await compileTypeScript(copied);
+    expect(copied).toContain("export class CadastroDeClientePage {");
+    expect(copied).toContain('this.eMail = page.locator("#email");');
+    expect(copied).not.toContain("#nao-salvo");
+    expect(copyMenu.hidden).toBe(true);
+    expect(document.activeElement).toBe(copyButton);
+    expect(document.querySelector(".selector-editor-feedback").textContent).toBe("Page Object Playwright (TS) copiado.");
+    expect(appUtils.getStorageData()["fakedata-export-format"]).toBe("playwright-ts");
+    // O mesmo formato vale no menu do topo.
+    click("#selector-editor-export-all");
+    expect(document.activeElement).toBe(menuItem("playwright"));
+  });
+  it("Exportar como Cypress e Selenium: ZIP com a estrutura de cada framework e o mesmo fixture", async () => {
+    await setupExport();
+    document.querySelector("#seed-value").value = "qa-2026";
+    await exportAll("cypress");
+    expect(downloads[0].filename).toBe(`fakedata-cypress-sistema.example.test-${formatLocalDate(new Date())}.zip`);
+    const cypress = await downloadedZip();
+    expect(cypress.entries.map((entry) => entry.name)).toEqual(["cypress/support/pages/CadastroDeClientePage.ts", "cypress/fixtures/fixture.json"]);
+    await compileTypeScript(cypress.text("cypress/support/pages/CadastroDeClientePage.ts"));
+    expect(status()).toBe(
+      `1 Page Object(s) de ${SITE} exportado(s) em ${downloads[0].filename}, com fixture.json gerado com a seed "qa-2026" de Gerar dados.`
+    );
+
+    downloads = [];
+    await exportAll("selenium");
+    expect(downloads[0].filename).toBe(`fakedata-selenium-sistema.example.test-${formatLocalDate(new Date())}.zip`);
+    const selenium = await downloadedZip();
+    expect(selenium.entries.map((entry) => entry.name)).toEqual(["src/test/java/pages/CadastroDeClientePage.java", "src/test/resources/fixture.json"]);
+    expect(selenium.text("src/test/java/pages/CadastroDeClientePage.java")).toContain("public class CadastroDeClientePage {");
+    expect(JSON.parse(selenium.text("src/test/resources/fixture.json")).pages)
+      .toEqual(JSON.parse(cypress.text("cypress/fixtures/fixture.json")).pages);
+    expect(appUtils.getStorageData()["fakedata-export-format"]).toBe("selenium-java");
+    click("#selector-editor-export-all");
+    expect(document.activeElement).toBe(menuItem("selenium"));
+  });
+
+  it("Copiar como lista os três frameworks e copia o Java do Selenium", async () => {
+    await setupExport();
+    click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
+    const copyMenu = document.querySelector('[qa-selector="selector-editor-menu-copy"]');
+    expect([...copyMenu.querySelectorAll('[role="menuitem"]')].map((item) => item.getAttribute("qa-selector"))).toEqual([
+      "selector-editor-menuitem-copy-json", "selector-editor-menuitem-copy-playwright",
+      "selector-editor-menuitem-copy-cypress", "selector-editor-menuitem-copy-selenium"
+    ]);
+    document.querySelector(".selector-editor-copy-as").click();
+    document.querySelector('[qa-selector="selector-editor-menuitem-copy-selenium"]').click();
+    await nextTick();
+    const copied = navigator.clipboard.writeText.mock.calls.at(-1)[0];
+    expect(copied).toContain("public class CadastroDeClientePage {");
+    expect(copied).toContain('public final By eMail = By.cssSelector("#email");');
+    expect(document.querySelector(".selector-editor-feedback").textContent).toBe("Page Object Selenium (Java) copiado.");
+  });
+
+  // Bug: o aviso "copiado" era escrito sem esperar a cópia, mesmo quando ela falhava.
+  describe("Copiar como quando a cópia falha", () => {
+    const feedback = () => document.querySelector(".selector-editor-feedback");
+    const openCard = async () => {
+      await setupExport();
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      click('.selector-editor-profile[data-profile-id="perfil-cadastro"] .selector-editor-toggle');
+    };
+
+    it.each(["json", "playwright", "cypress", "selenium"])("%s: avisa na região viva que não foi possível copiar", async (format) => {
+      await openCard();
+      navigator.clipboard.writeText.mockRejectedValueOnce(new Error("Document is not focused."));
+
+      click(`[qa-selector="selector-editor-menuitem-copy-${format}"]`);
+      await nextTick();
+
+      expect(feedback().textContent).toBe("Não foi possível copiar. Tente novamente.");
+      expect(feedback().getAttribute("aria-live")).toBe("polite");
+      expect(document.querySelector(".selector-editor-copy-as").classList.contains("copied")).toBe(false);
+    });
+
+    it("só anuncia o resultado depois que a cópia termina e troca o aviso na tentativa seguinte", async () => {
+      await openCard();
+      let finish;
+      navigator.clipboard.writeText.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+      click(".selector-editor-copy-json");
+      await nextTick();
+      expect(feedback().textContent).toBe("");
+      finish();
+      await nextTick();
+      expect(feedback().textContent).toBe("JSON de seletores copiado.");
+
+      navigator.clipboard.writeText.mockRejectedValueOnce(new Error("negado"));
+      click(".selector-editor-copy-json");
+      // O aviso anterior sai na hora: não confirma esta cópia, e um texto igual volta a ser anunciado.
+      expect(feedback().textContent).toBe("");
+      await nextTick();
+      expect(feedback().textContent).toBe("Não foi possível copiar. Tente novamente.");
+    });
   });
 });

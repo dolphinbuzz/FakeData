@@ -62,6 +62,41 @@ function labelsFor(element) {
   return [...nodes].map((node) => node.textContent).filter(Boolean).join(" ");
 }
 
+const cleanText = (value) => String(value || "").replace(/\s+/g, " ").trim();
+
+// "Ex.: 123", "e.g. 123", "Por exemplo, 123": o que vem depois é um valor, não o nome do campo.
+const EXAMPLE_PREFIX = /^(?:ex\s*[.:]|e\.g\.|(?:por\s+|for\s+)?(?:exemplo|example)(?!\p{L}))/iu;
+// Trechos que são valor de exemplo: e-mail ou @usuário, URL e domínio.
+const EXAMPLE_TOKEN = /(?<![^\s:()])[^\s:()]*@\S*|\bhttps?:\/\/\S*|(?<!\S)[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}(?:\/\S*)?(?!\S)/gi;
+// Código com letras e números: placa (ABC-1234, ABC1D23), RG (MG-12.345.678) ou chassi (17 posições).
+const isCodeToken = (token) => /\d/.test(token) &&
+  (/^[A-HJ-NPR-Z0-9]{17}$/i.test(token) || !/\p{L}{4}/u.test(token));
+// Uma letra só ou repetida: dd, mm, aaaa, yyyy, hh, ss, AAA, XXX e o R de R$.
+const REPEATED_LETTER = /^([a-z])\1*$/i;
+// Ligações, unidades e moeda que acompanham um formato sem descrever o campo.
+const FORMAT_WORDS = new Set(["am", "pm", "de", "as", "às", "até", "ou", "or", "to", "kg", "km", "cm", "ml", "us"]);
+
+// O placeholder diz o que é o campo ("Digite seu CPF") ou só mostra um formato ou exemplo
+// ("dd/mm/aaaa", "nome@exemplo.com")? Basta sobrar uma palavra que não seja de formato.
+// Exemplo sem marca ("João da Silva") não tem como ser distinguido e conta como descrição.
+function describesField(placeholder) {
+  if (EXAMPLE_PREFIX.test(placeholder)) return false;
+  return placeholder.replace(EXAMPLE_TOKEN, " ")
+    .split(/[\s:()]+/)
+    .filter((token) => !isCodeToken(token))
+    .flatMap((token) => token.match(/\p{L}+/gu) || [])
+    .some((word) => /^ddd$/i.test(word) || (!REPEATED_LETTER.test(word) && !FORMAT_WORDS.has(word.toLowerCase())));
+}
+
+// Nome do campo para a pessoa: rótulo visível ou aria-labelledby (labelsFor), aria-label,
+// placeholder que descreve o campo e name. Placeholder de máscara, formato ou exemplo fica
+// depois do name. Sem nenhum texto, devolve "".
+function fieldLabel(element, labelText = cleanText(labelsFor(element))) {
+  const placeholder = cleanText(element.getAttribute("placeholder"));
+  return labelText || cleanText(element.getAttribute("aria-label")) ||
+    (describesField(placeholder) ? placeholder : "") || element.getAttribute("name") || placeholder;
+}
+
 function fieldText(element) {
   return normalizeInferenceText([
     element.getAttribute("name"),
@@ -87,8 +122,19 @@ function inferenceRule(type, keywords = [], inputTypes = []) {
   };
 }
 
+// "E-mail secundário" e variações. O texto normalizado troca o hífen por espaço, então cada
+// combinação existe com "email" e com "e mail".
+const SECONDARY_EMAIL_KEYWORDS = ["email", "e mail"].flatMap((mail) => [
+  `segundo ${mail}`,
+  `second ${mail}`,
+  ...["secundario", "alternativo", "adicional", "de recuperacao", "recuperacao"].map((word) => `${mail} ${word}`),
+  // Em inglês a palavra vem antes no rótulo e às vezes depois no name (email_backup).
+  ...["secondary", "alternate", "alternative", "additional", "backup", "recovery"]
+    .flatMap((word) => [`${word} ${mail}`, `${mail} ${word}`])
+]);
+
 const INFERENCE_RULES = [
-  inferenceRule("secondaryEmail", ["segundo e mail", "segundo email", "e mail alternativo", "email alternativo", "email secundario", "secondary email"]),
+  inferenceRule("secondaryEmail", SECONDARY_EMAIL_KEYWORDS),
   inferenceRule("email", ["e mail", "email", "correo"], ["email"]),
   inferenceRule("invalidCpf", ["cpf invalido", "invalid cpf"]),
   inferenceRule("invalidCnpj", ["cnpj invalido", "invalid cnpj"]),
@@ -284,8 +330,11 @@ function staticText(element) {
 
 // `allowTypedValue: false` (mapeamento automático) impede seletores com o atributo value em
 // campos de texto: alguns frameworks (ex.: React) espelham o valor digitado nesse atributo.
+// `rejectSelector(selector)` (análise de acessibilidade) descarta candidatos que a pessoa que
+// chamou não aceita (ex.: atributo igual ao valor de um campo); o seletor de caminho sobra.
 function selectorFor(element, options = {}) {
   const tag = element.tagName.toLowerCase();
+  const accepts = (selector) => typeof options.rejectSelector !== "function" || !options.rejectSelector(selector);
   const attributeValue = element.getAttribute("value");
   const supportsValueSelector = ["INPUT", "SELECT", "TEXTAREA"].includes(element.tagName) &&
     (options.allowTypedValue !== false || VALUE_CHOICE_TYPES.has(String(element.type || "").toLowerCase()));
@@ -307,7 +356,7 @@ function selectorFor(element, options = {}) {
   for (const [rule, value, create, priority] of testAttributes) {
     if (value) {
       const selector = create(value);
-      if (uniqueCandidate(element, selector)) return { selector, rule, priority, status: "stable" };
+      if (accepts(selector) && uniqueCandidate(element, selector)) return { selector, rule, priority, status: "stable" };
     }
   }
 
@@ -335,7 +384,7 @@ function selectorFor(element, options = {}) {
     ["aria-labelledby + role", labelledBy && element.getAttribute("role"), () => `${tag}[aria-labelledby="${escapeAttribute(element.getAttribute("aria-labelledby"))}"][role="${escapeAttribute(element.getAttribute("role"))}"]`, 2]
   ];
   for (const [rule, value, create, priority] of combinations) {
-    if (value && uniqueCandidate(element, create())) return { selector: create(), rule, priority, status: "stable" };
+    if (value && accepts(create()) && uniqueCandidate(element, create())) return { selector: create(), rule, priority, status: "stable" };
   }
 
   const candidates = [
@@ -354,7 +403,7 @@ function selectorFor(element, options = {}) {
     if (!value) continue;
     if (validate && !validate(value)) continue;
     const selector = create(value);
-    if (uniqueCandidate(element, selector)) return { selector, rule, priority, status: "stable" };
+    if (accepts(selector) && uniqueCandidate(element, selector)) return { selector, rule, priority, status: "stable" };
   }
 
   const text = staticText(element);
@@ -376,18 +425,30 @@ function selectorFor(element, options = {}) {
   };
 }
 
+// Pai, filhos e tag lidos pelos protótipos: num <form>, um campo com name="parentElement" (ou
+// "children", "tagName") esconde o membro do form (DOM clobbering) e o laço não terminaria.
+function protoGetter(proto, name) {
+  let owner = proto;
+  while (owner && !Object.prototype.hasOwnProperty.call(owner, name)) owner = Object.getPrototypeOf(owner);
+  const descriptor = owner && Object.getOwnPropertyDescriptor(owner, name);
+  return (target) => descriptor.get.call(target);
+}
+
 function fallbackSelector(element) {
+  const parentOf = protoGetter(Node.prototype, "parentElement");
+  const childrenOf = protoGetter(Element.prototype, "children");
+  const tagOf = protoGetter(Element.prototype, "tagName");
   const parts = [];
   let node = element;
   while (node && node.nodeType === Node.ELEMENT_NODE && node !== document.body) {
-    const siblings = node.parentElement
-      ? Array.from(node.parentElement.children).filter((child) => child.tagName === node.tagName)
-      : [];
+    const parent = parentOf(node);
+    const tag = tagOf(node);
+    const siblings = parent ? Array.from(childrenOf(parent)).filter((child) => tagOf(child) === tag) : [];
     const index = siblings.indexOf(node);
-    parts.unshift(`${node.tagName.toLowerCase()}${siblings.length > 1 ? `:nth-of-type(${index + 1})` : ""}`);
+    parts.unshift(`${tag.toLowerCase()}${siblings.length > 1 ? `:nth-of-type(${index + 1})` : ""}`);
     const selector = parts.join(" > ");
     if (uniqueCandidate(element, selector)) return selector;
-    node = node.parentElement;
+    node = parent;
   }
   return parts.join(" > ");
 }
@@ -427,7 +488,7 @@ function captureNextClick(sendResponse) {
       captured: true,
       field: {
         ...describe(element, 0),
-        label: labelsFor(element).replace(/\s+/g, " ").trim() || element.getAttribute("name") || element.getAttribute("placeholder") || element.tagName.toLowerCase(),
+        label: fieldLabel(element) || element.tagName.toLowerCase(),
         inferredType: inferType(element),
         tagName: element.tagName.toLowerCase(),
         inputType: element.type || ""
@@ -446,9 +507,12 @@ function isRequiredField(element, labelText) {
 
 function describe(element, index, options = {}) {
   const locator = selectorFor(element, options);
-  const labelText = labelsFor(element).replace(/\s+/g, " ").trim();
-  const label = labelText ||
-    element.getAttribute("name") || element.getAttribute("placeholder") || `${element.tagName.toLowerCase()} ${index + 1}`;
+  const labelText = cleanText(labelsFor(element));
+  const label = fieldLabel(element, labelText) || `${element.tagName.toLowerCase()} ${index + 1}`;
+  // O locatorName é chave do JSON usado em automações: só o genérico "input N" cede lugar ao
+  // aria-label, e o número continua para campos com o mesmo aria-label não colidirem.
+  const locatorContext = labelText || element.getAttribute("name") || element.getAttribute("placeholder") ||
+    `${cleanText(element.getAttribute("aria-label")) || element.tagName.toLowerCase()} ${index + 1}`;
   return {
     key: `${locator.selector || locator.rule}::${index}`,
     selector: locator.selector,
@@ -462,7 +526,7 @@ function describe(element, index, options = {}) {
     selectorRule: locator.rule,
     selectorStatus: locator.status,
     selectorSuggestion: locator.suggestion || "",
-    locatorName: locatorName(element, label)
+    locatorName: locatorName(element, locatorContext)
   };
 }
 
@@ -644,9 +708,141 @@ function installNavigationObserver() {
   };
 }
 
+// Palavras de um texto, separadas por um espaço. "Solteiro(a)" vira "solteiro" e o "+"
+// fica. O "-" sai, por isso o tipo sanguíneo tem níveis próprios (parseBloodType).
+function optionWords(value) {
+  return normalize(value)
+    .replace(/\((?:a|o|as|os)\)/g, " ")
+    .replace(/[^a-z0-9+]+/g, " ")
+    .trim();
+}
+
+// Resultado do primeiro nível que encontrou alguma opção, ou -1.
+function firstMatch(levels) {
+  for (const level of levels) {
+    const index = level();
+    if (index !== -1) return index;
+  }
+  return -1;
+}
+
+const hasWords = (text, words) => words !== "" && ` ${text} `.includes(` ${words} `);
+
+// "SP - São Paulo", "Campinas - SP" ou "Campinas (SP)": nome e sigla em separado.
+function splitCodeAndName(value) {
+  const text = String(value).trim();
+  const leading = text.match(/^([A-Z]{2})\s*[-–—/]\s*(.+)$/);
+  const trailing = text.match(/^(.+?)\s*(?:[-–—/]\s*([A-Z]{2})|\(([A-Z]{2})\))$/);
+  if (!leading && !trailing) return null;
+  const [code, name] = leading ? [leading[1], leading[2]] : [trailing[2] || trailing[3], trailing[1]];
+  return { code: optionWords(code), name: optionWords(name) };
+}
+
+// A opção é só a sigla, só o nome ou os dois juntos; números (código IBGE) não contam.
+function isCodeOrName(words, { code, name }) {
+  const list = words.split(" ");
+  const rest = list.filter((word) => word !== code && !/^\d+$/.test(word)).join(" ");
+  return rest === name || (rest === "" && list.includes(code));
+}
+
+// Um texto começa em início de palavra do outro ("fem" em "feminino"). Com menos de 3
+// letras não vale: "pa" está em "paulo".
+function sharesExcerpt(first, second) {
+  const [short, long] = first.length <= second.length ? [first, second] : [second, first];
+  return short.length >= 3 && ` ${long}`.includes(` ${short}`);
+}
+
+// Grupo e Rh no começo ou no meio do texto: "A+", "A (-)", "A Rh+", "A pos", "A - Negativo",
+// "A_NEG". O sinal só vale sem palavra depois: "Classe A - Especial" não é tipo sanguíneo.
+const BLOOD_TYPE = /(?:^|[^a-z0-9])(ab|a|b|o)[\s_(,]*(?:[-\u2010-\u2015\u2212]\s*)?(?:(?:fator\s*)?rh\s*d?)?[\s_(:]*(?:(\+|pos(?:itiv[aeo]?)?(?![a-z]))|([-\u2010-\u2015\u2212](?!\s*[a-z0-9])|neg(?:ativ[aeo]?)?(?![a-z])))/;
+
+// { group: "ab", rh: "-", whole }: whole quando o texto é só o tipo sanguíneo. Sem tipo, null.
+function parseBloodType(value) {
+  const text = String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const match = text.match(BLOOD_TYPE);
+  if (!match) return null;
+  return { group: match[1], rh: match[2] ? "+" : "-", whole: match.index === 0 && /^\)?$/.test(text.slice(match[0].length)) };
+}
+
+// Níveis do tipo sanguíneo: grupo e Rh iguais e, em lista sem Rh, só o grupo ("AB", "Grupo A").
+// Não há nível por palavra: "A-" nunca pode cair em "A positivo".
+function bloodTypeLevels({ group, rh }, first) {
+  const matches = (text) => {
+    const type = parseBloodType(text);
+    return Boolean(type) && type.group === group && type.rh === rh;
+  };
+  const onlyGroup = (words) => words.replace(/^(?:(?:grupo|tipo|sangue|sanguineo) )+/, "") === group;
+  return [
+    () => first((item) => matches(item.text)),
+    () => first((item) => matches(item.value)),
+    () => first((item) => !parseBloodType(item.text) && !parseBloodType(item.value) &&
+      (onlyGroup(item.textWords) || onlyGroup(item.valueWords)))
+  ];
+}
+
+// Índice da opção ({ value, text }) que corresponde ao valor, ou -1. Vale para o select
+// nativo e o customizado. Cada nível só é tentado se nenhuma opção atendeu ao anterior;
+// nos níveis de palavras e de trecho, vence o texto de tamanho mais próximo do valor
+// ("Mato Grosso" antes de "Mato Grosso do Sul"). O value vem antes do texto porque o
+// Desfazer devolve o value anterior.
+function findMatchingOption(options, value) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return -1;
+  const wanted = optionWords(raw);
+  const items = options.map((option) => ({
+    value: String(option.value || "").trim(),
+    text: String(option.text || "").trim(),
+    valueWords: optionWords(option.value),
+    textWords: optionWords(option.text)
+  }));
+  const first = (matches) => items.findIndex(matches);
+  const closest = (target, matches) => items.reduce((best, item, index) => {
+    if (!item.textWords || !matches(item)) return best;
+    const distance = (candidate) => Math.abs(candidate.textWords.length - target.length);
+    return best === -1 || distance(item) < distance(items[best]) ? index : best;
+  }, -1);
+
+  const levels = [
+    () => first((item) => item.value === raw),
+    () => first((item) => item.text === raw)
+  ];
+  const bloodType = parseBloodType(raw);
+  const parts = splitCodeAndName(raw);
+  if (bloodType && bloodType.whole) {
+    levels.push(...bloodTypeLevels(bloodType, first));
+    return firstMatch(levels);
+  }
+  levels.push(
+    // Valor só com símbolos ("*") não tem palavras: vale apenas o texto idêntico.
+    () => first((item) => wanted !== "" && item.valueWords === wanted),
+    () => first((item) => wanted !== "" && item.textWords === wanted)
+  );
+  if (parts) {
+    const { code, name } = parts;
+    // Sem nível por trecho: "Pará" não pode ser escolhido no lugar de "Paraíba".
+    levels.push(
+      () => first((item) => isCodeOrName(item.textWords, parts)),
+      () => first((item) => isCodeOrName(item.valueWords, parts)),
+      () => first((item) => hasWords(item.textWords, name) && hasWords(item.textWords, code)),
+      () => first((item) => hasWords(item.textWords, code) || hasWords(item.valueWords, code)),
+      () => closest(name, (item) => hasWords(item.textWords, name))
+    );
+  } else {
+    // Opções de uma letra ("M", "F") correspondem à inicial de uma palavra.
+    const initial = /^[a-z]{4}/.test(wanted) ? wanted[0] : null;
+    levels.push(
+      () => closest(wanted, (item) => hasWords(item.textWords, wanted) ||
+        (item.textWords.length >= 3 && hasWords(wanted, item.textWords))),
+      () => first((item) => item.textWords === initial),
+      () => closest(wanted, (item) => sharesExcerpt(item.textWords, wanted))
+    );
+  }
+  return firstMatch(levels);
+}
 
 export {
   captureNextClick,
+  findMatchingOption,
   installNavigationObserver,
   inferType,
   isCustomSelect,

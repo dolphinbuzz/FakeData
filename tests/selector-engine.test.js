@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JSDOM } from "jsdom";
+import { findMatchingOption } from "../src/scripts/selector-engine.js";
 
 // O módulo mantém estado interno (última assinatura da página e flag de contexto
 // invalidado). Recarregamos o módulo a cada teste para isolar esse estado — sem
@@ -200,6 +201,122 @@ describe("selector engine", () => {
     document.body.innerHTML = markup;
 
     expect(inferType(document.querySelector("input"))).toBe(expectedType);
+  });
+
+  describe("rótulo do campo", () => {
+    const labelOf = (html) => {
+      document.body.innerHTML = html;
+      return scan()[0].label;
+    };
+
+    it.each([
+      ["label visível", `<label for="x">E-mail</label><input id="x" aria-label="Aria" placeholder="Dica" name="campo">`, "E-mail"],
+      ["aria-labelledby", `<b id="t">Contato</b><br><input aria-labelledby="t" aria-label="Aria" placeholder="Dica" name="campo">`, "Contato"],
+      ["aria-label", `<input aria-label="  Confirme   o e-mail " placeholder="Dica" name="campo">`, "Confirme o e-mail"],
+      ["placeholder", `<input aria-label=" " placeholder="Confirme a senha" name="campo">`, "Confirme a senha"],
+      ["name", `<input name="campo">`, "campo"],
+      ["name quando o placeholder é só máscara", `<input placeholder="000.000.000-00" name="cpf">`, "cpf"],
+      ["placeholder de máscara sem name", `<input placeholder="00000-000">`, "00000-000"],
+      ["tag e posição sem nenhum texto", `<input>`, "input 1"]
+    ])("usa %s", (_caso, html, expected) => {
+      expect(labelOf(html)).toBe(expected);
+    });
+
+    // Bug: qualquer letra no placeholder o fazia vencer o name, e campos diferentes ficavam com o mesmo nome.
+    it.each([
+      "nome@exemplo.com", "Ex.: nome@exemplo.com", "@usuario",
+      "https://www.exemplo.com.br/pagina", "www.exemplo.com", "exemplo.com.br", "https://",
+      "dd/mm/aaaa", "DD/MM/AAAA", "mm/dd/yyyy", "yyyy-mm-dd", "mm/aa", "hh:mm", "HH:mm:ss", "hh:mm AM/PM", "dd/mm/aaaa às hh:mm",
+      "AAA-0A00", "ABC-1234", "ABC1D23", "9BWZZZ377VT004251", "MG-12.345.678", "XXX.XXX.XXX-XX", "xxxxx-xxx",
+      "000.000.000-00", "(00) 90000-0000", "R$ 0,00", "US$ 0.00", "0,00 kg", "00000-000 ou 00000000",
+      "Ex.: 123", "ex: João da Silva", "Exemplo: 123", "e.g. 123", "Por exemplo, 123"
+    ])("placeholder de formato ou exemplo %j fica depois do name e ainda vale sem ele", (placeholder) => {
+      expect(labelOf(`<input name="campo" placeholder="${placeholder}">`)).toBe("campo");
+      expect(labelOf(`<input placeholder="${placeholder}">`)).toBe(placeholder);
+      expect(labelOf(`<input name="campo" aria-label="Aria" placeholder="${placeholder}">`)).toBe("Aria");
+    });
+
+    it.each([
+      "Digite seu CPF", "Senha", "Buscar", "CPF", "CPF/CNPJ", "UF", "DDD", "Nº", "Exame", "Confirme o e-mail",
+      // Descrição acompanhada do formato ou de um exemplo.
+      "Data (dd/mm/aaaa)", "CPF 000.000.000-00", "CPF:000.000.000-00", "E-mail: nome@exemplo.com", "E-mail:nome@exemplo.com", "Placa ABC-1234", "Telefone com DDD", "Valor em R$",
+      // Ambíguos: exemplo sem marca nem formato, e formato escrito por extenso, continuam como descrição.
+      "João da Silva", "Rua das Flores, 123", "dia/mês/ano"
+    ])("placeholder descritivo %j vence o name", (placeholder) => {
+      expect(labelOf(`<input name="campo" placeholder="${placeholder}">`)).toBe(placeholder);
+    });
+
+    it("campos diferentes com o mesmo placeholder de exemplo ficam com nomes diferentes, sem mudar locator nem seletor", () => {
+      document.body.innerHTML = `<input type="email" name="email" placeholder="nome@exemplo.com">
+        <input type="email" name="email_confirmation" placeholder="nome@exemplo.com">`;
+      expect(scan().map(({ label, locatorName, selector }) => [label, locatorName, selector])).toEqual([
+        ["email", "form-email-email", 'input[placeholder="nome@exemplo.com"][name="email"]'],
+        ["email_confirmation", "form-email-confirmation-email", 'input[placeholder="nome@exemplo.com"][name="email_confirmation"]']
+      ]);
+    });
+
+    it("o aria-label entra no locator no lugar de input N, sem repetir o nome", () => {
+      document.body.innerHTML = `<input aria-label="Quantidade"><input aria-label="Quantidade">`;
+      expect(scan().map((field) => field.locatorName)).toEqual(["form-quantidade-1-input", "form-quantidade-2-input"]);
+    });
+
+    it("mantém o locator de campos com name", () => {
+      document.body.innerHTML = `<input name="pass2" type="password" aria-label="Confirme a senha" placeholder="Senha">`;
+      expect(scan()[0].locatorName).toBe("form-pass2-password");
+    });
+
+    it("não muda o seletor escolhido", () => {
+      document.body.innerHTML = `
+        <input id="e1" type="email" aria-label="E-mail">
+        <input type="email" aria-label="Confirme o e-mail">`;
+      expect(scan().map((field) => field.selector)).toEqual(["#e1", 'input[aria-label="Confirme o e-mail"]']);
+    });
+
+    it("usa o mesmo rótulo ao capturar o campo por clique", () => {
+      document.body.innerHTML = `<input id="e2" type="email" aria-label="Confirme o e-mail">`;
+      const captured = vi.fn();
+      captureNextClick(captured);
+      document.querySelector("#e2").click();
+      expect(captured.mock.calls[0][0].field.label).toBe("Confirme o e-mail");
+    });
+  });
+
+  describe("e-mail secundário", () => {
+    const inferFromLabel = (label) => {
+      document.body.innerHTML = `<label for="x">${label}</label><input id="x" type="email">`;
+      return inferType(document.querySelector("#x"));
+    };
+
+    it.each([
+      "E-mail secundário", "Email secundário", "E-mail alternativo", "Email alternativo",
+      "Segundo e-mail", "Segundo email", "E-mail adicional", "Email adicional",
+      "E-mail de recuperação", "Email de recuperação", "Endereço de e-mail (secundário)",
+      "Secondary email", "Secondary e-mail address", "Alternate email", "Alternate e-mail",
+      "Alternative email", "Alternative e-mail", "Backup email", "Backup e-mail",
+      "Recovery email", "Recovery e-mail", "Confirme o e-mail secundário"
+    ])("reconhece %s", (label) => {
+      expect(inferFromLabel(label)).toBe("secondaryEmail");
+    });
+
+    it.each(["emailSecundario", "e_mail_secundario", "email-recuperacao", "backupEmail", "email_recovery"])(
+      "reconhece pelo name %s", (name) => {
+        document.body.innerHTML = `<input id="x" name="${name}">`;
+        expect(inferType(document.querySelector("#x"))).toBe("secondaryEmail");
+      }
+    );
+
+    it.each([
+      "E-mail", "Email", "Confirme o e-mail", "Confirmar email", "Repita o e-mail",
+      "E-mail principal", "Confirm email address", "E-mail para receber o código",
+      "Informe seu e-mail para recuperar a senha"
+    ])("mantém %s como e-mail", (label) => {
+      expect(inferFromLabel(label)).toBe("email");
+    });
+
+    it("não confunde outros campos secundários ou de recuperação", () => {
+      document.body.innerHTML = `<label for="x">Telefone secundário</label><input id="x">`;
+      expect(inferType(document.querySelector("#x"))).toBe("phone");
+    });
   });
 
   it("não infere tipos por coincidência parcial de texto", () => {
@@ -1031,5 +1148,108 @@ describe("selector engine", () => {
         vi.useRealTimers();
       }
     });
+  });
+});
+
+describe("findMatchingOption", () => {
+  // Texto da opção escolhida; null quando nada corresponde.
+  const choose = (value, texts) => {
+    const index = findMatchingOption(texts.map((text) => ({ value: "", text })), value);
+    return index === -1 ? null : texts[index];
+  };
+
+  it.each([
+    ["Feminino", ["Masculino", "Feminino"], "Feminino"],
+    ["Feminino", ["Masc.", "Fem."], "Fem."],
+    ["Feminino", ["M", "F"], "F"],
+    ["Masculino", ["F", "M"], "M"],
+    ["Feminino", ["Sexo masculino", "Sexo feminino"], "Sexo feminino"],
+    ["Solteiro(a)", ["Casado", "Solteiro"], "Solteiro"],
+    ["Casado(a)", ["Solteiro / a", "Casado / a"], "Casado / a"],
+    ["União estável", ["Solteiro(a)", "Em união estável"], "Em união estável"],
+    ["Divorciado(a)", ["Separado", "Divorciado judicialmente"], "Divorciado judicialmente"],
+    ["Vitória", ["Vitória da Conquista", "Vitória"], "Vitória"],
+    ["São Paulo", ["São Paulo de Olivença - AM", "São Paulo - SP"], "São Paulo - SP"],
+    ["Campinas - SP", ["Campina Grande", "Campinas"], "Campinas"],
+    ["Campinas - SP", ["PA", "MA", "SP"], "SP"],
+    ["Campinas - SP", ["Santos/SP", "Região de Campinas/SP"], "Região de Campinas/SP"],
+    ["Itaú Unibanco", ["Banco do Brasil", "Itaú"], "Itaú"],
+    ["Ativa", ["Inativa", "Ativada"], "Ativada"],
+    ["4", ["14 portas", "4 portas"], "4 portas"],
+    ["ME", ["Médio porte", "Microempresa (ME)"], "Microempresa (ME)"],
+    ["A-", ["Tipo A+", "Tipo A-"], "Tipo A-"],
+    ["A-", ["A+", "A-"], "A-"],
+    // Nem todo "-" e "+" é Rh: sem tipo sanguíneo inteiro no valor, nada muda.
+    ["Classe A - Especial", ["Classe A + Bônus", "Classe A - Especial"], "Classe A - Especial"],
+    ["Pós-graduação", ["Graduação", "Pós graduação"], "Pós graduação"],
+    ["Meio-período", ["Período integral", "Meio período"], "Meio período"],
+    ["*", ["Todos", "*"], "*"],
+    ["SP", ["ES - Espírito Santo", "SP - São Paulo"], "SP - São Paulo"],
+    ["Mato Grosso", ["Mato Grosso do Sul (MS)", "Mato Grosso (MT)"], "Mato Grosso (MT)"]
+  ])("%s em %j escolhe %s", (value, texts, expected) => {
+    expect(choose(value, texts)).toBe(expected);
+  });
+
+  // Bug: optionWords tira o "-" e mantém o "+", então "A-" virava "a" e escolhia "A positivo".
+  describe("tipo sanguíneo", () => {
+    const GROUPS = ["A", "B", "AB", "O"];
+    const TYPES = GROUPS.flatMap((group) => [`${group}+`, `${group}-`]);
+    const byRh = (positive, negative) => (type) => type.slice(0, -1) + (type.endsWith("+") ? positive : negative);
+    const FORMATS = {
+      "A positivo": byRh(" positivo", " negativo"),
+      "A Positivo (A+)": (type) => `${byRh(" Positivo", " Negativo")(type)} (${type})`,
+      "A+": byRh("+", "-"),
+      "A pos": byRh(" pos", " neg"),
+      "A Rh+": byRh(" Rh+", " Rh-"),
+      "A Rh positivo": byRh(" Rh positivo", " Rh negativo"),
+      "A (+)": byRh(" (+)", " (-)"),
+      "A - Positivo": byRh(" - Positivo", " - Negativo"),
+      "A-positivo": byRh("-positivo", "-negativo"),
+      "Tipo A+": (type) => `Tipo ${type}`,
+      "A +, com sinal de menos": byRh(" +", " \u2212"),
+      "A_POS": byRh("_POS", "_NEG"),
+      APOS: byRh("POS", "NEG"),
+      "A positive": byRh(" positive", " negative")
+    };
+    const orders = [(list) => list, (list) => [...list].reverse(), (list) => [...list.slice(3), ...list.slice(0, 3)]];
+
+    it.each(Object.entries(FORMATS))("os 8 tipos contra opções \"%s\", em qualquer ordem, no texto ou só no value", (_name, format) => {
+      orders.forEach((order) => {
+        const types = order(TYPES);
+        TYPES.forEach((type) => {
+          expect(choose(type, types.map(format))).toBe(format(type));
+          const index = findMatchingOption(types.map((item, position) => ({ value: format(item), text: `Opção ${position}` })), type);
+          expect(types[index]).toBe(type);
+        });
+      });
+    });
+
+    it("valor por extenso também encontra a opção abreviada", () => {
+      expect(choose("AB negativo", ["A-", "AB+", "AB-"])).toBe("AB-");
+    });
+
+    it("sem o tipo na lista, não escolhe o Rh oposto", () => {
+      expect(choose("A-", ["A positivo", "O negativo", "AB negativo"])).toBeNull();
+      expect(choose("O+", ["O negativo", "Não sei"])).toBeNull();
+    });
+
+    it("lista só com o grupo, sem Rh, usa o grupo", () => {
+      expect(choose("AB-", ["A", "B", "AB", "O"])).toBe("AB");
+      expect(choose("A+", ["Grupo AB", "Grupo A"])).toBe("Grupo A");
+    });
+  });
+
+  it.each([
+    ["Feminino", ["Homem", "Mulher"]],
+    ["Ativa", ["Inativa", "Baixada"]],
+    ["SP - São Paulo", ["PA", "ES", "Pará"]],
+    ["PB - Paraíba", ["Pará", "Paraná"]],
+    ["Brasileira", ["il", "a", "br"]],
+    ["Solteiro(a)", ["A", "B"]],
+    ["Brasil", ["", "---"]],
+    ["---", ["Brasil", "Chile"]],
+    ["", ["Brasil"]]
+  ])("%s em %j não corresponde a nada", (value, texts) => {
+    expect(choose(value, texts)).toBeNull();
   });
 });

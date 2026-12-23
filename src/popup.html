@@ -8,6 +8,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
     <link rel="stylesheet" href="styles/themes.css">
     <link rel="stylesheet" href="styles/popup.css">
+    <link rel="stylesheet" href="styles/performance.css">
     <script src="scripts/view-mode.js"></script>
     <script src="scripts/theme-boot.js"></script>
   </head>
@@ -56,7 +57,13 @@
                   <button type="button" role="menuitemradio" aria-checked="false" data-motion-choice="reduce" qa-selector="appearance-option-motion-reduce">Reduzir</button>
                 </div>
               </div>
+              <div class="appearance-group" role="group" aria-label="Compartilhar tema">
+                <span class="appearance-group-label" aria-hidden="true">Compartilhar tema</span>
+                <button id="export-theme-button" qa-selector="appearance-button-export-theme" class="appearance-transfer" type="button" role="menuitem"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"></path></svg><span>Exportar tema</span></button>
+                <button id="import-theme-button" qa-selector="appearance-button-import-theme" class="appearance-transfer" type="button" role="menuitem" aria-haspopup="dialog" aria-controls="custom-theme-modal"><svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg><span>Importar tema</span></button>
+              </div>
             </div>
+            <input id="import-theme-input" qa-selector="appearance-input-import-theme" type="file" accept="application/json,.json" hidden>
           </div>
           <button id="maximize-button" qa-selector="header-button-open-tab" class="maximize-button" type="button" title="Abrir em uma nova aba" aria-label="Abrir extensão em uma nova aba">
             <svg class="maximize-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -71,6 +78,16 @@
           </button>
         </div>
       </header>
+      <!-- Aviso visível de exportar/importar tema; o anúncio para leitor de tela sai pela região
+           viva sempre presente logo abaixo (uma região que nasce oculta pode não ser lida). -->
+      <p id="appearance-live" qa-selector="appearance-text-live" class="visually-hidden" role="status" aria-live="polite"></p>
+      <div id="appearance-status" qa-selector="appearance-box-status" class="appearance-status" hidden>
+        <svg class="appearance-status-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="icon-ok" d="M5 12.5l4.5 4.5L19 7.5"></path><path class="icon-error" d="M12 4 2.5 20h19zM12 10v4M12 17v.5"></path></svg>
+        <p id="appearance-status-text" qa-selector="appearance-text-status"></p>
+        <button id="appearance-status-close" qa-selector="appearance-button-close-status" class="icon-button" type="button" aria-label="Fechar aviso">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+        </button>
+      </div>
 
       <nav class="app-tabs" qa-selector="app-tabs-list" role="tablist" aria-label="Funções da extensão">
         <button id="mapping-tab" qa-selector="app-tab-mapping" class="app-tab active" type="button" role="tab" aria-selected="true" aria-controls="mapping-panel">
@@ -78,6 +95,12 @@
         </button>
         <button id="generator-tab" qa-selector="app-tab-generator" class="app-tab" type="button" role="tab" aria-selected="false" aria-controls="generator-panel" tabindex="-1">
           Gerar dados
+        </button>
+        <button id="accessibility-tab" qa-selector="app-tab-accessibility" class="app-tab" type="button" role="tab" aria-selected="false" aria-controls="accessibility-panel" tabindex="-1">
+          Acessibilidade
+        </button>
+        <button id="performance-tab" qa-selector="app-tab-performance" class="app-tab" type="button" role="tab" aria-selected="false" aria-controls="performance-panel" tabindex="-1">
+          Performance
         </button>
       </nav>
 
@@ -170,6 +193,10 @@
                 <input id="floating-controls-toggle" qa-selector="fields-checkbox-floating-controls" type="checkbox" checked data-shortcut-action="floating" data-shortcut-label="Mostrar ou ocultar botões flutuantes" aria-label="Mostrar ou ocultar botões flutuantes. Atalho: Alt+Shift+F">
                 <span>Botões flutuantes na página</span>
               </label>
+              <label class="floating-controls-toggle same-value-toggle" title="No Preencher todos, campos do mesmo tipo (CPF, e-mail, senha, telefone) recebem o mesmo valor. Marque Valor próprio no campo que deve ter um valor só dele.">
+                <input id="same-value-toggle" qa-selector="fields-checkbox-same-value" type="checkbox" checked>
+                <span>Mesmo valor em campos do mesmo tipo</span>
+              </label>
             </div>
           </section>
           <p id="page-fields-status" qa-selector="fields-text-status" class="page-fields-status">Abra uma página com um formulário para começar.</p>
@@ -220,10 +247,20 @@
         <div id="selector-edition-mapping-panel" qa-selector="mapping-panel-selector-editor" class="mapping-subpanel" role="tabpanel" aria-labelledby="selector-edition-mapping-tab" hidden>
           <p id="selector-editor-status" qa-selector="selector-editor-text-status" class="page-fields-status" aria-live="polite">Carregando seletores salvos…</p>
           <div class="selector-editor-export">
-            <button id="selector-editor-export-all" qa-selector="selector-editor-button-export-all" class="copy-all-button selector-editor-export-button" type="button" aria-describedby="selector-editor-export-hint" disabled>
-              <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg>
-              <span>Exportar todos os seletores</span>
-            </button>
+            <div class="menu-anchor">
+              <button id="selector-editor-export-all" qa-selector="selector-editor-button-export-all" class="copy-all-button selector-editor-export-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="selector-editor-export-menu" aria-describedby="selector-editor-export-hint" disabled>
+                <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg>
+                <span>Exportar como</span> <span class="menu-caret" aria-hidden="true">▾</span>
+              </button>
+              <!-- Itens de formato montados por ui/export-format-menu.js (um por formato pronto). -->
+              <div id="selector-editor-export-menu" qa-selector="selector-editor-menu-export" class="action-menu format-menu" role="menu" aria-label="Exportar todos os seletores do site como" hidden>
+                <div id="selector-editor-export-formats" class="format-menu-items" role="none"></div>
+                <button id="selector-editor-export-reveal" qa-selector="selector-editor-menuitemcheckbox-reveal-sensitive" class="action-menu-item appearance-check format-menu-check" type="button" role="menuitemcheckbox" aria-checked="false">
+                  <span class="appearance-checkbox" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+                  <span>Incluir senhas e cartões no fixture</span>
+                </button>
+              </div>
+            </div>
             <p id="selector-editor-export-hint" qa-selector="selector-editor-text-export-hint" class="selector-editor-hint selector-editor-export-hint">Abra uma página do site para exportar os seletores dele.</p>
           </div>
           <div id="selector-editor-list" qa-selector="selector-editor-list-profiles" class="selector-editor-list" tabindex="-1"></div>
@@ -238,6 +275,15 @@
               </button>
               <button id="endpoint-export-postman-button" qa-selector="endpoints-button-export-postman" class="copy-all-button" type="button" title="Baixa um ZIP com a collection e o ambiente do Postman" disabled>Exportar Postman</button>
               <button id="endpoint-export-bruno-button" qa-selector="endpoints-button-export-bruno" class="copy-all-button" type="button" title="Baixa um ZIP com a pasta da collection do Bruno, já com o ambiente" disabled>Exportar Bruno</button>
+              <div class="menu-anchor endpoint-export-docs">
+                <button id="endpoint-export-docs-button" qa-selector="endpoints-button-export-docs" class="copy-all-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="endpoint-export-docs-menu" title="Baixa o Swagger, a documentação em HTML ou tudo num ZIP" disabled>Swagger e HTML <span class="menu-caret" aria-hidden="true">▾</span></button>
+                <div id="endpoint-export-docs-menu" qa-selector="endpoints-menu-export-docs" class="action-menu format-menu" role="menu" aria-label="Exportar Swagger e documentação" hidden>
+                  <button qa-selector="endpoints-menuitem-export-openapi-yaml" class="action-menu-item format-menu-item" type="button" role="menuitem" data-endpoint-export="openapi-yaml"><span class="format-menu-name">Swagger em YAML</span><span class="format-menu-detail">OpenAPI 3.0, o mais fácil de ler</span></button>
+                  <button qa-selector="endpoints-menuitem-export-openapi-json" class="action-menu-item format-menu-item" type="button" role="menuitem" data-endpoint-export="openapi-json"><span class="format-menu-name">Swagger em JSON</span><span class="format-menu-detail">OpenAPI 3.0, o mesmo conteúdo</span></button>
+                  <button qa-selector="endpoints-menuitem-export-docs-html" class="action-menu-item format-menu-item" type="button" role="menuitem" data-endpoint-export="html"><span class="format-menu-name">Documentação em HTML</span><span class="format-menu-detail">Uma página para abrir no navegador</span></button>
+                  <button qa-selector="endpoints-menuitem-export-all" class="action-menu-item format-menu-item" type="button" role="menuitem" data-endpoint-export="all"><span class="format-menu-name">Tudo num ZIP</span><span class="format-menu-detail">Postman, Bruno, Swagger e HTML</span></button>
+                </div>
+              </div>
               <button id="endpoint-discard-button" qa-selector="endpoints-button-discard" class="copy-all-button history-delete-button" type="button" disabled>Descartar</button>
             </div>
           </div>
@@ -257,7 +303,7 @@
             </div>
           </details>
           <div id="endpoint-list" qa-selector="endpoints-list-requests" class="endpoint-list"></div>
-          <p class="endpoint-note">Clique numa requisição para conferir e editar o cURL. Ao exportar, a captura e as edições são apagadas da extensão. Fechar o navegador também apaga tudo.</p>
+          <p class="endpoint-note">Clique numa requisição para conferir, dar nome e descrição e editar o cURL. Ao exportar, a captura e as edições são apagadas da extensão. Fechar o navegador também apaga tudo.</p>
         </div>
         </div>
       </section>
@@ -388,6 +434,41 @@
           <svg class="generate-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3"></path></svg>
           <span>Gerar <span id="generate-label">Pessoa</span></span>
         </button>
+
+        <!-- Conferir documento colado pelo QA: processado só no navegador, nada é guardado. -->
+        <div class="format-options document-check">
+          <details id="document-check" class="format-options-collapsible">
+            <summary class="options-label" qa-selector="generator-summary-document-check">Conferir documento</summary>
+            <div class="document-check-body">
+              <div class="document-check-fields">
+                <label class="document-check-field" for="document-check-input">
+                  <span class="options-label">Documento</span>
+                  <input id="document-check-input" qa-selector="generator-input-document-check" class="option-select" type="text" placeholder="529.982.247-25" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="document-check-result">
+                </label>
+                <label class="document-check-field" for="document-check-type">
+                  <span class="options-label">Conferir como</span>
+                  <select id="document-check-type" qa-selector="generator-select-document-check-type" class="option-select">
+                    <option value="auto">Detectar automaticamente</option>
+                  </select>
+                </label>
+              </div>
+              <div id="document-check-result" qa-selector="generator-text-document-check-result" class="document-check-result" role="status" aria-live="polite" data-tone="idle">
+                <svg class="document-check-icon icon-valid" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"></path></svg>
+                <svg class="document-check-icon icon-invalid" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+                <svg class="document-check-icon icon-neutral" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v6M12 7.5v.5"></path></svg>
+                <div class="document-check-text">
+                  <p id="document-check-message" qa-selector="generator-text-document-check-message" class="document-check-message"></p>
+                  <p id="document-check-detail" qa-selector="generator-text-document-check-detail" class="document-check-detail"></p>
+                </div>
+              </div>
+              <div class="document-check-actions">
+                <button id="document-check-copy-masked" qa-selector="generator-button-document-check-copy-masked" class="copy-all-button" type="button" disabled>Copiar com máscara</button>
+                <button id="document-check-copy-raw" qa-selector="generator-button-document-check-copy-raw" class="copy-all-button" type="button" disabled>Copiar sem máscara</button>
+              </div>
+              <p class="options-hint">Conferido só neste navegador: o documento não é enviado nem guardado.</p>
+            </div>
+          </details>
+        </div>
       </section>
 
       <section id="result-section" qa-selector="result-section-main" class="result-section is-hidden" aria-live="polite">
@@ -418,6 +499,266 @@
         </div>
         <p id="result-search-empty" qa-selector="result-text-search-empty" class="result-search-empty" role="status" hidden></p>
         <div id="result-fields" qa-selector="result-list-fields" class="result-fields"></div>
+      </section>
+      </div>
+
+      <div id="accessibility-panel" qa-selector="app-panel-accessibility" class="tab-panel a11y-panel" role="tabpanel" aria-labelledby="accessibility-tab" hidden>
+      <section class="a11y-section" aria-labelledby="a11y-title">
+        <h2 id="a11y-title" class="visually-hidden">Acessibilidade</h2>
+        <!-- Popup: o popup fecha quando a pessoa clica na página, então a análise abre no painel. -->
+        <div id="a11y-popup-card" qa-selector="accessibility-panel-popup" class="a11y-empty" hidden>
+          <svg class="a11y-big-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M15 4v16M18 9v6"></path></svg>
+          <h3 class="a11y-heading">A análise abre no painel lateral</h3>
+          <p>Para localizar um problema você clica na página, e o popup fecha nesse clique. No painel lateral o relatório continua aberto enquanto você testa.</p>
+          <button id="a11y-open-sidepanel" qa-selector="accessibility-button-open-sidepanel" class="a11y-cta" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M15 4v16M18 9v6"></path></svg>Analisar no painel lateral</button>
+          <button id="a11y-open-tab" qa-selector="accessibility-button-open-tab" class="a11y-ghost" type="button">Abrir em uma aba</button>
+        </div>
+
+        <div id="a11y-main" class="a11y-main">
+          <div class="mapping-context a11y-context">
+            <label class="mapping-context-label" for="a11y-page-select">Página</label>
+            <select id="a11y-page-select" qa-selector="accessibility-select-page">
+              <option value="">Detectando páginas abertas...</option>
+            </select>
+            <label class="mapping-context-label" for="a11y-level-select">Regras</label>
+            <select id="a11y-level-select" qa-selector="accessibility-select-level"></select>
+          </div>
+          <div class="a11y-saved-row">
+            <button id="a11y-saved-button" qa-selector="accessibility-button-saved-reports" class="a11y-link" type="button" aria-controls="a11y-saved">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"></path><path d="M14 3v5h5M9 13h7M9 17h5"></path></svg>
+              <span>Relatórios salvos</span> <span id="a11y-saved-count" class="a11y-count-pill">0</span><span class="visually-hidden"> de 20</span>
+            </button>
+          </div>
+          <!-- Região viva sempre presente: anúncios de etapas, cópias, exportações e erros curtos. -->
+          <p id="a11y-live" qa-selector="accessibility-text-live" class="visually-hidden" role="status" aria-live="polite"></p>
+
+          <div id="a11y-empty" qa-selector="accessibility-panel-empty-state" class="a11y-empty">
+            <svg class="a11y-big-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"></path><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"></path></svg>
+            <h3 class="a11y-heading">Confira o que o leitor de tela vai dizer</h3>
+            <p>A análise lê a página aberta: nome de botões e campos, títulos, imagens, contraste e a ordem do Tab.</p>
+            <button id="a11y-analyze" qa-selector="accessibility-button-analyze" class="a11y-cta" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.5" r="1.8"></circle><path d="M5 8.5l7 1.5 7-1.5M12 10v4.5M12 14.5l-3.5 6M12 14.5l3.5 6"></path></svg>Analisar página</button>
+            <button id="a11y-analyze-rules" qa-selector="accessibility-button-analyze-rules" class="a11y-ghost" type="button">Só as regras WCAG, sem o leitor</button>
+            <div class="a11y-facts">
+              <span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2"></path></svg>Nada sai do navegador</span>
+              <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M12 8v4l3 2"></path></svg>Leva poucos segundos</span>
+            </div>
+          </div>
+
+          <!-- Aviso antes da primeira análise com o leitor: a faixa amarela do Chrome. -->
+          <div id="a11y-notice" qa-selector="accessibility-panel-notice" class="a11y-card a11y-notice" role="region" aria-labelledby="a11y-notice-title" hidden>
+            <h3 id="a11y-notice-title" class="a11y-heading" tabindex="-1">Antes de analisar</h3>
+            <p>Para saber o que o leitor de tela vai dizer, o FakeData usa o depurador do Chrome nesta aba, só durante a leitura.</p>
+            <ul class="a11y-notice-list">
+              <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="5" rx="1.5"></rect><path d="M3 14h18M3 18h12"></path></svg><span>Enquanto lê, o Chrome mostra uma faixa no topo da página: <span class="a11y-bar-strip">“FakeData” começou a depurar este navegador<span class="a11y-bar-cancel">Cancelar</span></span></span></li>
+              <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M12 8v4l3 2"></path></svg><span>Leva poucos segundos. Ao terminar, o FakeData desconecta sozinho e a faixa some.</span></li>
+              <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg><span>Para encerrar antes, clique em <b>Parar análise</b> aqui ou em <b>Cancelar</b> na faixa.</span></li>
+              <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2"></path></svg><span>Nada sai do seu navegador. O relatório só fica guardado se você salvar.</span></li>
+            </ul>
+            <div class="a11y-actions">
+              <button id="a11y-notice-confirm" qa-selector="accessibility-button-confirm-analyze" class="a11y-cta" type="button">Entendi, analisar</button>
+              <button id="a11y-notice-rules" qa-selector="accessibility-button-notice-rules" class="a11y-ghost" type="button">Só as regras WCAG, sem o leitor</button>
+            </div>
+          </div>
+
+          <div id="a11y-progress" qa-selector="accessibility-panel-progress" class="a11y-card" hidden>
+            <h3 id="a11y-progress-title" class="a11y-heading" tabindex="-1">Analisando a página</h3>
+            <div id="a11y-meter" class="a11y-meter" role="progressbar" aria-labelledby="a11y-progress-title" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0"><i id="a11y-meter-bar"></i></div>
+            <ol id="a11y-steps" qa-selector="accessibility-list-steps" class="a11y-steps" aria-label="Etapas"></ol>
+            <button id="a11y-stop" qa-selector="accessibility-button-stop" class="toolbar-button a11y-tool" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg><span>Parar análise</span></button>
+            <p id="a11y-progress-hint" class="a11y-hint">A faixa <b>“FakeData” começou a depurar este navegador</b> fica no topo da página enquanto a árvore é lida. É o Chrome avisando; some quando o FakeData desconecta.</p>
+          </div>
+
+          <div id="a11y-error" qa-selector="accessibility-panel-error" class="a11y-empty" role="alert" hidden>
+            <svg class="a11y-big-icon is-error" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 8l8 8M16 8l-8 8"></path></svg>
+            <h3 id="a11y-error-title" qa-selector="accessibility-text-error-title" class="a11y-heading" tabindex="-1"></h3>
+            <p id="a11y-error-message" qa-selector="accessibility-text-error-message"></p>
+            <p id="a11y-error-detail" class="a11y-error-detail" hidden></p>
+            <button id="a11y-error-retry" qa-selector="accessibility-button-retry" class="a11y-cta" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"></path></svg>Analisar de novo</button>
+            <button id="a11y-error-rules" qa-selector="accessibility-button-rules-only" class="a11y-ghost" type="button">Só as regras WCAG, sem o leitor</button>
+          </div>
+
+          <div id="a11y-results" qa-selector="accessibility-panel-results" hidden>
+            <div id="a11y-saved-banner" qa-selector="accessibility-bar-saved" class="a11y-banner" hidden>
+              <span id="a11y-saved-banner-text"></span>
+              <button id="a11y-close-saved" qa-selector="accessibility-button-close-saved" class="toolbar-button a11y-tool" type="button">Fechar relatório</button>
+            </div>
+            <div id="a11y-stale" qa-selector="accessibility-bar-stale" class="a11y-banner a11y-stale" hidden>
+              <span id="a11y-stale-text"></span>
+              <button id="a11y-stale-reanalyze" qa-selector="accessibility-button-stale-reanalyze" class="toolbar-button a11y-tool" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"></path></svg><span>Analisar de novo</span></button>
+            </div>
+            <div class="a11y-subtabs" qa-selector="accessibility-tabs-list" role="tablist" aria-label="Resultado da análise">
+              <button id="a11y-tab-issues" qa-selector="accessibility-tab-issues" class="a11y-subtab active" type="button" role="tab" aria-selected="true" aria-controls="a11y-issues-panel">Problemas<span id="a11y-issues-count" class="a11y-count-pill">0</span></button>
+              <button id="a11y-tab-reader" qa-selector="accessibility-tab-reader" class="a11y-subtab" type="button" role="tab" aria-selected="false" aria-controls="a11y-reader-panel" tabindex="-1">O que o leitor diz</button>
+            </div>
+            <div class="a11y-toolbar">
+              <span id="a11y-count" qa-selector="accessibility-text-count" class="a11y-count" tabindex="-1"></span>
+              <div class="a11y-tools">
+                <button id="a11y-reanalyze" qa-selector="accessibility-button-reanalyze" class="toolbar-button a11y-tool" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"></path></svg><span>Analisar<span class="a11y-wide-only"> de novo</span></span></button>
+                <button id="a11y-save" qa-selector="accessibility-button-save" class="toolbar-button a11y-tool" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"></path><path d="M8 4v5h7V4M8 20v-6h8v6"></path></svg><span>Salvar</span></button>
+                <div class="menu-anchor">
+                  <button id="a11y-options-button" qa-selector="accessibility-button-options" class="icon-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="a11y-options-menu" aria-label="Exportar e copiar relatório" title="Exportar e copiar relatório">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg>
+                  </button>
+                  <div id="a11y-options-menu" qa-selector="accessibility-menu-options" class="action-menu" role="menu" aria-label="Exportar e copiar relatório" hidden>
+                    <button id="a11y-export-markdown" qa-selector="accessibility-menuitem-export-markdown" class="action-menu-item" type="button" role="menuitem" data-a11y-export="markdown"><span>Exportar Markdown</span><kbd>para o bug</kbd></button>
+                    <button id="a11y-export-csv" qa-selector="accessibility-menuitem-export-csv" class="action-menu-item" type="button" role="menuitem" data-a11y-export="csv"><span>Exportar CSV</span><kbd>planilha</kbd></button>
+                    <button id="a11y-export-json" qa-selector="accessibility-menuitem-export-json" class="action-menu-item" type="button" role="menuitem" data-a11y-export="json"><span>Exportar JSON</span><kbd>automação</kbd></button>
+                    <button id="a11y-export-html" qa-selector="accessibility-menuitem-export-html" class="action-menu-item" type="button" role="menuitem" data-a11y-export="html"><span>Exportar HTML</span><kbd>para abrir no navegador</kbd></button>
+                    <button id="a11y-copy-summary" qa-selector="accessibility-menuitem-copy-summary" class="action-menu-item a11y-menu-sep" type="button" role="menuitem"><span>Copiar resumo em Markdown</span></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p id="a11y-status" qa-selector="accessibility-text-status" class="page-fields-status"></p>
+            <p id="a11y-report-warning" qa-selector="accessibility-text-report-warning" class="a11y-save-status a11y-report-warning" hidden></p>
+            <p id="a11y-save-status" qa-selector="accessibility-text-save-status" class="a11y-save-status" hidden></p>
+
+            <div id="a11y-issues-panel" qa-selector="accessibility-panel-issues" role="tabpanel" aria-labelledby="a11y-tab-issues">
+              <div id="a11y-filters" qa-selector="accessibility-group-filters" class="a11y-filters" role="group" aria-label="Mostrar por gravidade e tipo"></div>
+              <div id="a11y-issues" qa-selector="accessibility-box-issues" class="a11y-issues"></div>
+            </div>
+            <div id="a11y-reader-panel" qa-selector="accessibility-panel-reader" role="tabpanel" aria-labelledby="a11y-tab-reader" hidden>
+              <div id="a11y-reader" qa-selector="accessibility-box-reader"></div>
+            </div>
+          </div>
+
+          <div id="a11y-saved" qa-selector="accessibility-panel-saved" class="a11y-saved" hidden>
+            <button id="a11y-saved-back" qa-selector="accessibility-button-saved-back" class="a11y-back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>Voltar</button>
+            <h3 id="a11y-saved-title" class="a11y-heading" tabindex="-1">Relatórios salvos</h3>
+            <p id="a11y-saved-note" qa-selector="accessibility-text-saved-note" class="page-fields-status"></p>
+            <ul id="a11y-saved-list" qa-selector="accessibility-list-saved" class="a11y-saved-list"></ul>
+          </div>
+        </div>
+      </section>
+      </div>
+
+      <div id="performance-panel" qa-selector="app-panel-performance" class="tab-panel perf-panel" role="tabpanel" aria-labelledby="performance-tab" hidden>
+      <section aria-labelledby="perf-title">
+        <h2 id="perf-title" class="visually-hidden">Performance da página</h2>
+
+        <div id="perf-popup-card" qa-selector="performance-panel-popup" class="perf-empty" hidden>
+          <svg class="perf-big-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M15 4v16M18 9v6"></path></svg>
+          <h3 class="perf-heading">A medição abre no painel lateral</h3>
+          <p>O popup fecha quando você clica na página, e fechar interrompe o teste. No painel lateral ele continua aberto enquanto mede.</p>
+          <div class="perf-buttons">
+            <button id="perf-open-sidepanel" qa-selector="performance-button-open-sidepanel" class="perf-cta" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M15 4v16M18 9v6"></path></svg>Medir no painel lateral</button>
+            <button id="perf-open-tab" qa-selector="performance-button-open-tab" class="perf-second" type="button">Abrir em uma aba</button>
+          </div>
+        </div>
+
+        <div id="perf-main">
+          <div id="perf-context" class="mapping-context">
+            <label class="mapping-context-label" for="perf-page-select">Página</label>
+            <select id="perf-page-select" qa-selector="performance-select-page">
+              <option value="">Nenhuma página aberta</option>
+            </select>
+          </div>
+          <div id="perf-nav" class="perf-nav">
+            <button id="perf-results-back" qa-selector="performance-button-results-back" class="perf-link" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>Voltar</button>
+            <button id="perf-saved-button" qa-selector="performance-button-saved" class="perf-link" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM9 12h6M9 16h6"></path></svg>
+              <span>Medições salvas</span> <span id="perf-saved-count" class="perf-count-pill">0</span>
+            </button>
+          </div>
+
+          <p id="perf-live" qa-selector="performance-text-live" class="visually-hidden" role="status" aria-live="polite"></p>
+
+          <div id="perf-empty" qa-selector="performance-panel-empty-state">
+            <div class="perf-empty">
+              <svg class="perf-big-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8.5 8.5 0 1 1 16 0"></path><path d="M12 14l4-5"></path><circle cx="12" cy="14.5" r="1.2"></circle></svg>
+              <h3 class="perf-heading">Descubra o que deixa a página lenta</h3>
+              <p>Veja em quanto tempo a página aparece e responde, e o que mais pesa nela.</p>
+              <div class="perf-buttons">
+                <button id="perf-measure" qa-selector="performance-button-measure" class="perf-cta" type="button" aria-describedby="perf-reload-note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"></path></svg>Recarregar e medir</button>
+                <button id="perf-analyze" qa-selector="performance-button-analyze" class="perf-second" type="button">Analisar sem recarregar</button>
+              </div>
+              <div class="perf-runs">
+                <label for="perf-runs">Quantas vezes medir</label>
+                <select id="perf-runs" qa-selector="performance-select-runs">
+                  <option value="1">1</option>
+                  <option value="3" selected>3</option>
+                  <option value="5">5</option>
+                  <option value="10">10</option>
+                </select>
+              </div>
+            </div>
+            <details class="perf-fold">
+              <summary qa-selector="performance-summary-simulation">Simular rede ou celular lento</summary>
+              <div class="perf-fold-body">
+                <div class="perf-fields">
+                  <div class="perf-field"><label for="perf-network">Rede</label><select id="perf-network" qa-selector="performance-select-network"></select></div>
+                  <div class="perf-field"><label for="perf-cpu">Processador</label><select id="perf-cpu" qa-selector="performance-select-cpu"></select></div>
+                </div>
+                <p class="perf-muted">Vale só para “Recarregar e medir”. Enquanto mede, o Chrome mostra a faixa “começou a depurar este navegador”. Ela some no fim, e a rede volta ao normal.</p>
+              </div>
+            </details>
+            <p id="perf-reload-note" class="perf-note">Recarregar apaga o que você digitou na página. Com mais de uma medição, o resultado é a mediana: um carregamento fora do comum não muda a nota.</p>
+          </div>
+
+          <div id="perf-progress" qa-selector="performance-panel-progress" hidden>
+            <div class="perf-card">
+              <h3 id="perf-progress-title" class="perf-heading" tabindex="-1">Medindo a página</h3>
+              <div id="perf-meter" class="perf-meter" role="progressbar" aria-label="Medições concluídas" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0"><i id="perf-meter-bar"></i></div>
+              <ol id="perf-steps" qa-selector="performance-list-steps" class="perf-steps" aria-label="Medições"></ol>
+              <button id="perf-stop" qa-selector="performance-button-stop" class="toolbar-button perf-tool" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg><span>Parar</span></button>
+            </div>
+            <p class="perf-note">Deixe a aba da página visível. Em segundo plano o Chrome atrasa o desenho da tela e a medida não vale.</p>
+            <p id="perf-progress-banner" class="perf-note" hidden>A faixa “começou a depurar este navegador” é o Chrome avisando da simulação. Cancelar nela interrompe a medição.</p>
+          </div>
+
+          <div id="perf-error" qa-selector="performance-panel-error" class="perf-empty" role="alert" hidden>
+            <svg class="perf-big-icon is-error" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 8l8 8M16 8l-8 8"></path></svg>
+            <h3 id="perf-error-title" qa-selector="performance-text-error-title" class="perf-heading" tabindex="-1"></h3>
+            <div id="perf-error-message" qa-selector="performance-text-error-message"></div>
+            <div class="perf-buttons">
+              <button id="perf-error-retry" qa-selector="performance-button-retry" class="perf-cta" type="button">Tentar de novo</button>
+              <button id="perf-error-plain" qa-selector="performance-button-without-simulation" class="perf-second" type="button" hidden>Medir sem simulação</button>
+            </div>
+          </div>
+
+          <div id="perf-results" qa-selector="performance-panel-results" hidden>
+            <div class="perf-toolbar">
+              <span id="perf-count" qa-selector="performance-text-count" class="perf-muted"></span>
+              <div class="perf-tools">
+                <button id="perf-again" qa-selector="performance-button-again" class="toolbar-button perf-tool" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"></path></svg><span>Medir de novo</span></button>
+                <button id="perf-save" qa-selector="performance-button-save" class="toolbar-button perf-tool" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"></path><path d="M8 4v5h7V4M8 20v-6h8v6"></path></svg><span id="perf-save-label">Salvar</span></button>
+                <div class="menu-anchor">
+                  <button id="perf-export-button" qa-selector="performance-button-export" class="icon-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="perf-export-menu" aria-label="Exportar" title="Exportar">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg>
+                  </button>
+                  <div id="perf-export-menu" qa-selector="performance-menu-export" class="action-menu" role="menu" aria-label="Exportar" hidden>
+                    <button id="perf-copy-summary" qa-selector="performance-menuitem-copy-summary" class="action-menu-item" type="button" role="menuitem"><span>Copiar resumo</span><kbd>para o bug</kbd></button>
+                    <button qa-selector="performance-menuitem-export-markdown" class="action-menu-item" type="button" role="menuitem" data-perf-export="markdown"><span>Exportar Markdown</span><kbd>.md</kbd></button>
+                    <button qa-selector="performance-menuitem-export-csv" class="action-menu-item" type="button" role="menuitem" data-perf-export="csv"><span>Exportar CSV</span><kbd>.csv</kbd></button>
+                    <button qa-selector="performance-menuitem-export-json" class="action-menu-item" type="button" role="menuitem" data-perf-export="json"><span>Exportar JSON</span><kbd>.json</kbd></button>
+                    <button qa-selector="performance-menuitem-export-html" class="action-menu-item" type="button" role="menuitem" data-perf-export="html"><span>Exportar HTML</span><kbd>.html</kbd></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p id="perf-save-status" qa-selector="performance-text-save-status" class="perf-save-status" hidden></p>
+            <div id="perf-summary" class="perf-card"></div>
+            <div id="perf-result-body" class="perf-columns"></div>
+          </div>
+
+          <div id="perf-saved" qa-selector="performance-panel-saved" hidden>
+            <button id="perf-saved-back" qa-selector="performance-button-saved-back" class="perf-link" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>Voltar</button>
+            <h3 id="perf-saved-title" class="perf-heading" tabindex="-1">Medições salvas</h3>
+            <p class="perf-muted">Marque duas para comparar. Ficam só neste navegador, até 20.</p>
+            <ul id="perf-saved-list" qa-selector="performance-list-saved" class="perf-saved-list"></ul>
+            <p id="perf-saved-error" qa-selector="performance-text-saved-error" class="perf-error-line" role="alert"></p>
+            <div id="perf-saved-actions" class="perf-buttons" hidden>
+              <button id="perf-compare-button" qa-selector="performance-button-compare" class="perf-cta" type="button">Comparar as duas</button>
+              <button id="perf-delete-button" qa-selector="performance-button-delete-picked" class="perf-second" type="button">Apagar marcadas</button>
+            </div>
+          </div>
+
+          <div id="perf-compare" qa-selector="performance-panel-compare" hidden>
+            <button id="perf-compare-back" qa-selector="performance-button-compare-back" class="perf-link" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>Medições salvas</button>
+            <h3 id="perf-compare-title" class="perf-heading" tabindex="-1">Antes e depois</h3>
+            <div id="perf-comparison"></div>
+          </div>
+        </div>
       </section>
       </div>
 
@@ -490,6 +831,9 @@
         <p id="custom-theme-hint" class="shortcuts-hint">Escolha quatro cores. Cartões, bordas e texto secundário são calculados a partir delas e ajustados para continuar legíveis. O editor fica no tema de base; só a prévia muda.</p>
         <div class="custom-theme-layout">
           <div class="custom-theme-controls">
+            <label class="custom-theme-base" for="custom-theme-name">Nome do tema</label>
+            <input id="custom-theme-name" qa-selector="custom-theme-modal-input-name" class="custom-theme-name" type="text" maxlength="40" spellcheck="false" autocomplete="off" placeholder="Tema personalizado" aria-describedby="custom-theme-name-hint">
+            <small id="custom-theme-name-hint" class="custom-theme-note">Vai junto quando você exporta o tema.</small>
             <label class="custom-theme-base" for="custom-theme-base">Começar de</label>
             <select id="custom-theme-base" qa-selector="custom-theme-modal-select-base"></select>
             <div class="custom-color-row">
