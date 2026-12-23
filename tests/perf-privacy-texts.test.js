@@ -26,6 +26,7 @@ describe("textos de privacidade da medição de performance", () => {
     expect(text).toMatch(/trechos de html/);
     expect(text).toMatch(/o que foi digitado/);
     expect(text).toMatch(/nome.*(não ser reconhecido|não é reconhecido)/);
+    expect(text).toMatch(/códigos curtos ou só com letras \(token, convite, reserva, placa, número de pedido\)/);
     expect(text).toContain("confira antes de compartilhar");
     expect(text).not.toMatch(/garant/);
   });
@@ -34,5 +35,10 @@ describe("textos de privacidade da medição de performance", () => {
     expect(LONG[name]).toContain(`no máximo ${MAX_SAVED_REPORTS} (até ${MAX_TOTAL_REPORT_BYTES / 1024 / 1024} mb`);
     expect(LONG[name]).toMatch(/só liga quando o usuário a escolhe/);
     expect(LONG[name]).toContain("debugger");
+    expect(LONG[name]).toContain("iframe de outra origem");
+    expect(LONG[name]).toContain("shadow dom fechado");
+    expect(LONG[name]).toMatch(/volta ao topo/);
+    expect(LONG[name]).toMatch(/traz a aba para a frente/);
+    expect(LONG[name]).not.toContain("única ação");
   });
 });

@@ -8,7 +8,8 @@ import { renderComparison, renderSavedList } from "./performance-render.js";
 // Mesmo conteúdo da política de privacidade, resumido; tests/perf-privacy-texts.test.js confere.
 export const SAVE_NOTICE = "Ela fica só neste navegador. Guarda números, endereços sem query, fragmento, usuário e senha, " +
   "e seletores; não guarda textos, trechos de HTML nem o que foi digitado. " +
-  "Um nome escrito no endereço pode não ser reconhecido e continuar: confira antes de compartilhar.";
+  "Um nome escrito no endereço pode não ser reconhecido e continuar, e também códigos curtos ou só com letras " +
+  "(token, convite, reserva, placa, número de pedido): confira antes de compartilhar.";
 
 export function initPerformanceSaved({ root, ctx, confirmDialog }) {
   const $ = (id) => root.querySelector(`#${id}`);
