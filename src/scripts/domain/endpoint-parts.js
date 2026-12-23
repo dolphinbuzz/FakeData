@@ -31,7 +31,7 @@ export function pathSegments(template) {
 // Agrupa os itens de um domínio pela primeira parte do path depois do prefixo comum.
 // Com uma parte só (ou nenhuma), a lista fica sem subpastas.
 export function splitByResource(items) {
-  const fixedSegments = items.map((item) => pathSegments(item.group.pathTemplate).filter((segment) => !segment.startsWith(":")));
+  const fixedSegments = items.map((item) => pathSegments(item.group.pathTemplate).filter((segment) => !segment.startsWith(":") && !segment.includes("{{")));
   let prefix = 0;
   while (fixedSegments.length && fixedSegments.every((segments) => segments.length > prefix + 1 && segments[prefix] === fixedSegments[0][prefix])) {
     prefix += 1;

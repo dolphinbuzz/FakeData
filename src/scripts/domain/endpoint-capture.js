@@ -3,7 +3,7 @@
 //
 // O registro bruto vem da página (endpoint-recorder.js, no mundo MAIN), então é tratado
 // como entrada não confiável: tudo é validado e limitado antes de ir para o storage.
-import { sanitizeShape } from "./endpoint-shape.js";
+import { isDataName, sanitizeShape } from "./endpoint-shape.js";
 
 // Chaves em chrome.storage.session (some ao fechar o navegador).
 export const ENDPOINT_SESSION_KEY = "fakedata-endpoint-mapping";
@@ -103,6 +103,51 @@ function headerPlaceholder(name, value, keepPlaceholders = false) {
 
 export function isSensitiveField(name) {
   return SENSITIVE_FIELD_PATTERN.test(String(name));
+}
+
+/** Nome de header que leva credencial. */
+export function isSensitiveHeader(name) {
+  const lower = String(name).toLowerCase();
+  return lower === "authorization" || Boolean(NAMED_HEADER_VARIABLES[lower]) || SENSITIVE_HEADER_PATTERN.test(lower);
+}
+
+// Credenciais reconhecidas pelo próprio formato: JWT e prefixos conhecidos (Stripe, OpenAI,
+// GitHub, GitLab, AWS, Slack, Google).
+export const JWT = /\beyJ[\w-]{5,}\.[\w-]+\.[\w-]*/;
+export const KNOWN_TOKEN = /\b(?:(?:sk|rk|pk)_(?:live|test)_\w{4,}|sk[-_](?=[\w-]*[\dA-Z])[\w-]{12,}|gh[opusr]_\w{10,}|github_pat_\w{10,}|glpat-[\w-]{10,}|(?:AKIA|ASIA)[A-Z\d]{12,}|xox[a-z]-[\w-]{8,}|AIza[\w-]{20,})/;
+// Parte do caminho que anuncia uma credencial de uso único ("/reset/<token>").
+const SECRET_PATH_WORD = /(?:^|[-_])(?:token|jwt|secret|reset|convite|invite|invitation|verify|verification|verificar|confirm|confirmation|confirmar|confirmacao|activate|activation|ativar|ativacao|magic|magic-?link|recover|recovery|recuperar|redefinir|unsubscribe|descadastrar|share|compartilhar)(?:[-_](?:token|password|senha|link))?$/i;
+
+/** Texto sem cara de palavra: maiúsculas, minúsculas e dígitos em pedaços muito curtos. */
+export function isRandomText(text) {
+  const parts = text.match(/[A-Z]?[a-z]+|[A-Z]+|\d+/g) || [];
+  return text.length >= 12 && parts.length >= 5 && parts.join("").length < parts.length * 3;
+}
+
+function isSecretSegment(text, previous) {
+  if (JWT.test(text) || KNOWN_TOKEN.test(text)) return true;
+  if (!SECRET_PATH_WORD.test(previous) || !/^[\w.~+=-]{8,}$/.test(text)) return false;
+  return (/\d/.test(text) && /[a-z]/i.test(text)) || (text.match(/[A-Z]?[a-z]+|[A-Z]+/g) || []).length >= 4;
+}
+
+// Credencial no caminho vira {{resetToken}} já na captura: não vai para o storage, o cURL, o
+// nome da requisição nem os arquivos. A variável fica vazia e secreta no ambiente.
+function maskPath(pathname, sensitive) {
+  let previous = "";
+  return pathname.split("/").map((segment) => {
+    const text = safeDecode(segment);
+    const before = previous;
+    previous = /^[A-Za-z][\w-]*$/.test(text) && !isDataName(text) ? text : "";
+    if (!isSecretSegment(text, before)) return segment;
+    previous = "";
+    const word = toVariableName(before || "path");
+    const base = /token$/i.test(word) ? word : `${word}Token`;
+    let variable = base;
+    const taken = (name) => sensitive.some((item) => item.location === "path" && item.variable === name);
+    for (let index = 2; taken(variable); index += 1) variable = `${base}${index}`;
+    sensitive.push({ location: "path", name: variable, variable });
+    return `{{${variable}}}`;
+  }).join("/");
 }
 
 function safeDecode(value) {
@@ -208,7 +253,7 @@ function sanitizeUrl(value, sensitive, keep = false) {
   if (!/^https?:$/.test(parsed.protocol)) return null;
   const query = parsed.search ? maskPairs(parsed.search.slice(1), "query", sensitive, keep) : "";
   // Na edição, {{variável}} no path volta a ter chaves (o URL as codifica como %7B%7B…%7D%7D).
-  const pathname = keep ? restorePathPlaceholders(parsed.pathname) : parsed.pathname;
+  const pathname = maskPath(keep ? restorePathPlaceholders(parsed.pathname) : parsed.pathname, sensitive);
   // Sem usuário/senha embutidos e sem fragmento (#), que não vai ao servidor.
   return `${parsed.origin}${pathname}${query ? `?${query}` : ""}`;
 }
@@ -291,7 +336,7 @@ export function sanitizeCapturedRequest(rawRequest, { keepPlaceholders = false }
   }
 
   const tokenPaths = Array.isArray(rawRequest.tokenPaths)
-    ? rawRequest.tokenPaths.filter((path) => isString(path) && path.length <= 100 && TOKEN_PATH_PATTERN.test(path)).slice(0, MAX_TOKEN_PATHS)
+    ? rawRequest.tokenPaths.filter((path) => isString(path) && path.length <= 100 && TOKEN_PATH_PATTERN.test(path) && !path.split(".").some(isDataName)).slice(0, MAX_TOKEN_PATHS)
     : [];
 
   return {
@@ -390,7 +435,7 @@ export function groupRequests(requests) {
     } catch (_error) {
       return;
     }
-    const { template, variables } = normalizePath(parsed.pathname);
+    const { template, variables } = normalizePath(restorePathPlaceholders(parsed.pathname));
     const key = `${request.method} ${parsed.origin}${template}`;
     const existing = groups.get(key);
     if (existing) {

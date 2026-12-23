@@ -5,7 +5,7 @@ import { escapeHtml } from "./html-utils.js";
 import { DEDUCED_NOTICE, describeObservation, fieldRows, statusText, typeLabel } from "./endpoint-docs.js";
 import { authSentences, ENVIRONMENT_STEPS, environmentRows } from "./endpoint-markdown.js";
 
-// SHA-256 do texto de STYLE (tests/endpoint-html.test.js confere). Mudou o estilo, mude o hash.
+// SHA-256 do texto de STYLE (tests/endpoint-docs.test.js confere). Mudou o estilo, mude o hash.
 const STYLE_HASH = "sha256-zWxDnJiBE7WD++/kfVrshnVClsKAdLzavcMlN9gsNy0=";
 export const STYLE = `:root{color-scheme:light dark;--paper:#fff;--ink:#1a1d22;--soft:#5a6371;--line:#d5dae1;--band:#f2f4f7;--link:#1d43c4}
 @media (prefers-color-scheme:dark){:root{--paper:#15181d;--ink:#eceef1;--soft:#a7b0bb;--line:#3a414b;--band:#1e2228;--link:#8fabff}}

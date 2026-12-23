@@ -62,7 +62,7 @@ function maskedNotice(masked, removeMode) {
 }
 
 const DOCS_SAVED = "Nome e descrição salvos. Eles vão para o Swagger, as collections e o HTML.";
-const DOCS_MASKED = " Um trecho que parecia credencial foi tirado do texto.";
+const DOCS_MASKED = " O que parecia credencial foi retirado do texto.";
 
 // Mensagem depois de salvar: o que mudou no cURL e o que mudou no nome e na descrição.
 function saveNotice({ curlChanged, docsChanged, docsMasked, masked, removeMode }) {
@@ -160,10 +160,10 @@ export function initEndpointMappingPanel({ refs, getSelectedTab, downloadFile, c
         <div><dt>Corpo</dt><dd>${body ? `<pre class="endpoint-detail-body" qa-selector="endpoints-item-text-body">${escapeHtml(body)}</pre>` : '<span class="endpoint-detail-empty">Sem corpo</span>'}</dd></div>
       </dl>
       <label class="options-label" for="endpoint-name-${index}">Nome</label>
-      <input id="endpoint-name-${index}" class="endpoint-doc-input" qa-selector="endpoints-item-input-name" type="text" maxlength="${ENDPOINT_NAME_LIMIT}" autocomplete="off" placeholder="${escapeHtml(label)}" value="${escapeHtml(docs.name)}" data-endpoint-doc-field="name">
+      <input id="endpoint-name-${index}" class="endpoint-doc-input" qa-selector="endpoints-item-input-name" type="text" maxlength="${ENDPOINT_NAME_LIMIT}" aria-describedby="endpoint-doc-hint-${index}" autocomplete="off" placeholder="${escapeHtml(label)}" value="${escapeHtml(docs.name)}" data-endpoint-doc-field="name">
       <label class="options-label" for="endpoint-description-${index}">Descrição</label>
       <textarea id="endpoint-description-${index}" class="endpoint-doc-input" qa-selector="endpoints-item-input-description" rows="3" maxlength="${ENDPOINT_DESCRIPTION_LIMIT}" aria-describedby="endpoint-doc-hint-${index}" data-endpoint-doc-field="description">${escapeHtml(docs.description)}</textarea>
-      <p class="endpoint-detail-hint" id="endpoint-doc-hint-${index}">O nome e a descrição vão para o Swagger, as collections e o HTML.</p>
+      <p class="endpoint-detail-hint" id="endpoint-doc-hint-${index}">O nome e a descrição vão para o Swagger, as collections e o HTML. O que parece credencial é retirado do texto; o reconhecimento não é completo, então não escreva segredos nesses campos.</p>
       <label class="options-label" for="endpoint-curl-${index}">cURL</label>
       <textarea id="endpoint-curl-${index}" class="endpoint-curl-input" qa-selector="endpoints-item-input-curl" rows="7" spellcheck="false" autocomplete="off" aria-describedby="endpoint-curl-hint-${index}" aria-invalid="${error ? "true" : "false"}" data-endpoint-curl-input>${escapeHtml(curl)}</textarea>
       <p class="endpoint-detail-hint" id="endpoint-curl-hint-${index}">Edite e salve: a versão editada vale para Copiar cURL e para as exportações. Credenciais digitadas viram {{variáveis}}, como na captura.</p>

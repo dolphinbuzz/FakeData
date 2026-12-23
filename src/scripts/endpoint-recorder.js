@@ -22,6 +22,7 @@
   // Mesmo limite de BODY_LIMIT em domain/endpoint-capture.js (16 KB).
   const BODY_LIMIT = 16 * 1024;
   const MAX_JSON_RESPONSE = 1024 * 1024;
+  const MAX_READ_MS = 10000;
   const TOKEN_KEY = /^(access_?token|id_?token|refresh_?token|auth_?token|token|jwt|bearer|session_?token)$/i;
 
   const now = () => (window.performance && typeof window.performance.now === "function" ? window.performance.now() : Date.now());
@@ -69,10 +70,13 @@
     return { body: null };
   }
 
-  // Caminhos (até 3 níveis) dos campos com nome de token e valor texto. Só os nomes.
+  // Caminhos (até 3 níveis) dos campos com nome de token e valor texto. Só os nomes, e nunca
+  // por dentro de um mapa ou de uma chave que é um dado (UUID, CPF): a chave iria no caminho.
   function findTokenPaths(value, prefix = "", depth = 0, found = []) {
     if (!value || typeof value !== "object" || Array.isArray(value) || depth > 2 || found.length >= 5) return found;
-    Object.keys(value).forEach((key) => {
+    const keys = Object.keys(value);
+    if (isMapObject(value, keys)) return found;
+    keys.filter((key) => !isDataName(key)).forEach((key) => {
       const path = prefix ? `${prefix}.${key}` : key;
       const item = value[key];
       if (TOKEN_KEY.test(key) && typeof item === "string" && item.length >= 8) found.push(path);
@@ -147,11 +151,16 @@
     return shared > 0 && shared * 2 >= counts.size;
   }
 
+  // Objeto usado como mapa: maioria das chaves com cara de dado, ou irmãos com a mesma cara.
+  function isMapObject(value, keys) {
+    return keys.filter(isDataName).length * 2 > keys.length || isNameMap(value, keys);
+  }
+
   function observeObject(node, value, depth, budget) {
     const first = !node.props;
     if (first) node.props = [];
     const keys = Object.keys(value);
-    const isMap = keys.filter(isDataName).length * 2 > keys.length || isNameMap(value, keys);
+    const isMap = isMapObject(value, keys);
     const seen = new Set();
     keys.forEach((key) => {
       if (isMap || isDataName(key)) {
@@ -213,7 +222,53 @@
   }
 
   function isJson(contentType) {
-    return /json/i.test(contentType || "");
+    return /^\s*(?:application\/json|[\w.+-]+\/[\w.+-]+\+json)\s*(?:;|$)/i.test(contentType || "");
+  }
+
+  // Avisa quando a página desiste da resposta. O clone só é solto quando os dois lados cancelam.
+  function onPageCancel(body, listener) {
+    const hook = (target) => {
+      const cancel = target.cancel;
+      target.cancel = function cancelAndNotify() {
+        listener();
+        return cancel.apply(this, arguments);
+      };
+      return target;
+    };
+    hook(body);
+    const getReader = body.getReader;
+    body.getReader = function getReaderAndHook() {
+      return hook(getReader.apply(this, arguments));
+    };
+  }
+
+  // Lê a cópia da resposta aos poucos: para em 1 MB, no prazo ou quando a página cancela, sem
+  // prender a conexão. O que não for lido até o fim não é inspecionado.
+  async function readJson(response) {
+    const { body } = response.clone();
+    if (!body) return NOTHING_INSPECTED;
+    const reader = body.getReader();
+    let stopped = false;
+    const stop = () => {
+      stopped = true;
+      reader.cancel().catch(() => {});
+    };
+    const timer = setTimeout(stop, MAX_READ_MS);
+    try {
+      onPageCancel(response.body, stop);
+      const decoder = new TextDecoder();
+      let text = "";
+      let size = 0;
+      for (let step = await reader.read(); !step.done; step = await reader.read()) {
+        size += step.value.byteLength;
+        if (size > MAX_JSON_RESPONSE) stop();
+        if (stopped) return NOTHING_INSPECTED;
+        text += decoder.decode(step.value, { stream: true });
+      }
+      return stopped ? NOTHING_INSPECTED : inspectText(text + decoder.decode());
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   function normalizeFetchHeaders(source, target) {
@@ -282,7 +337,7 @@
           ? Number(response.headers.get("content-length") || 0)
           : 0;
         const inspected = response && isJson(contentType) && length <= MAX_JSON_RESPONSE && typeof response.clone === "function"
-          ? response.clone().text().then(inspectText).catch(() => NOTHING_INSPECTED)
+          ? readJson(response).catch(() => NOTHING_INSPECTED)
           : Promise.resolve(NOTHING_INSPECTED);
         Promise.all([pending.bodyPromise, inspected]).then(([serialized, details]) => {
           const { impliedType, ...bodyFields } = serialized;

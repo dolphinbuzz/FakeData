@@ -180,6 +180,6 @@ describe("nome e descrição do endpoint", () => {
   it("tira credencial colada na descrição, mas mantém a variável", () => {
     const { description, masked } = cleanEndpointDocs({ description: "Use Bearer abc123def456 ou eyJhbGciOi.eyJzdWIi.assinatura. Certo: Bearer {{authToken}}" });
     expect(masked).toBe(true);
-    expect(description).toBe("Use [credencial removida] ou [credencial removida]. Certo: Bearer {{authToken}}");
+    expect(description).toBe("Use Bearer [credencial removida] ou [credencial removida]. Certo: Bearer {{authToken}}");
   });
 });

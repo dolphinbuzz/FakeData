@@ -3,7 +3,7 @@
 // chamadas de cada endpoint: campo que nem sempre aparece não é obrigatório.
 //
 // Do que a página enviou só entram nomes e tipos; os exemplos são dados falsos. Lógica pura.
-import { applyCredentialMode, isSensitiveField, normalizePath, restorePathPlaceholders, toVariableName } from "./endpoint-capture.js";
+import { applyCredentialMode, isRandomText, isSensitiveField, normalizePath, restorePathPlaceholders, toVariableName } from "./endpoint-capture.js";
 import { byHost, parseQuery, splitByResource, splitUrl } from "./endpoint-parts.js";
 import { createExamples } from "./endpoint-examples.js";
 import { describeText, describeValue, isDataName, mergeShapes } from "./endpoint-shape.js";
@@ -11,6 +11,8 @@ import { describeText, describeValue, isDataName, mergeShapes } from "./endpoint
 export const DEDUCED_NOTICE = "Documento deduzido pelo FakeData do que a página chamou durante a captura. Pode estar incompleto: endpoints, parâmetros, campos e respostas que não apareceram na captura não estão aqui. Os exemplos são dados falsos gerados pela extensão.";
 const RESPONSE_SECRET_EXAMPLE = "valor-de-exemplo";
 const PLACEHOLDER = /^\{\{\s*([A-Za-z_][\w.-]*)\s*\}\}$/;
+// Teto de parâmetros de query, headers e campos de formulário por endpoint.
+const MAX_PARAMS = 100;
 const BINARY_BODY = /^\[binário: \d+ bytes\]$/;
 const DEFAULT_MEDIA = { json: "application/json", urlencoded: "application/x-www-form-urlencoded", formdata: "multipart/form-data", text: "text/plain" };
 
@@ -38,7 +40,7 @@ function decodeSegment(segment) {
 // Segmento fixo que é um dado (e-mail, CPF com pontos, nome com espaço): vira parâmetro.
 function isDataSegment(segment) {
   const text = decodeSegment(segment);
-  return /[@\s]/.test(text) || (text.match(/\d/g) || []).length >= 5;
+  return /[@\s]/.test(text) || isRandomText(text) || (text.match(/\d/g) || []).length >= 5;
 }
 
 /**
@@ -72,7 +74,8 @@ export function pathSignature(url) {
 
 // Estrutura de objeto a partir de pares nome/estrutura; nome repetido vira lista.
 function pairsShape(pairs) {
-  const shape = { types: ["object"], props: [] };
+  const shape = { types: ["object"] };
+  const props = new Map();
   pairs.forEach(([name, node]) => {
     if (isDataName(name)) {
       // Nomes como "filtro[nome]" são comuns em query e formulário e não são dado.
@@ -81,12 +84,20 @@ function pairsShape(pairs) {
         return;
       }
     }
-    const existing = shape.props.find(([key]) => key === name);
-    if (!existing) shape.props.push([name, node]);
-    else if (existing[1].types.includes("array")) existing[1].items = mergeShapes(existing[1].items, node);
-    else existing[1] = { types: ["array"], items: mergeShapes(existing[1], node) };
+    const existing = props.get(name);
+    if (existing) {
+      const items = existing.types.includes("array") ? existing.items : existing;
+      props.set(name, { types: ["array"], items: mergeShapes(items, node) });
+    } else if (props.size < MAX_PARAMS) props.set(name, node);
+    else shape.cut = true;
   });
-  return shape;
+  return { ...shape, props: [...props] };
+}
+
+// Une as estruturas sem deixar a soma das chamadas passar do teto de campos.
+function mergePairs(a, b) {
+  const merged = mergeShapes(a, b);
+  return merged && merged.props && merged.props.length > MAX_PARAMS ? { ...merged, props: merged.props.slice(0, MAX_PARAMS), cut: true } : merged;
 }
 
 const mergeAll = (shapes) => shapes.reduce(mergeShapes, null);
@@ -97,13 +108,14 @@ function placeholders(pairs) {
 }
 
 function paramList(shapesPerRequest, variables, examples) {
-  const merged = mergeAll(shapesPerRequest);
-  return ((merged && merged.props) || []).map(([name, shape]) => ({
+  const merged = shapesPerRequest.reduce(mergePairs, null);
+  const list = ((merged && merged.props) || []).map(([name, shape]) => ({
     name,
     shape,
     required: !shape.optional,
     example: variables.get(name) ?? examples.build(shape, { name })
   }));
+  return { list, cut: Boolean(merged && merged.cut) };
 }
 
 function describeQuery(requests, examples) {
@@ -132,12 +144,13 @@ function describeHeaders(requests, examples) {
     present.set(key, { count: item.count + 1, shape: mergeShapes(item.shape, describeText(value)) });
   }));
   const variables = placeholders(perRequest.flat());
-  return [...present].map(([key, { count, shape }]) => ({
+  const list = [...present].slice(0, MAX_PARAMS).map(([key, { count, shape }]) => ({
     name: spelling.get(key),
     shape,
     required: count === requests.length,
     example: variables.get(key) ?? examples.build(shape, { name: key.replace(/^x-/, "") })
   }));
+  return { list, cut: present.size > MAX_PARAMS };
 }
 
 // ---------- autenticação ----------
@@ -156,7 +169,7 @@ function describeAuth(sources) {
   const found = new Map();
   const sets = new Map();
   sources.forEach((request) => {
-    const unique = new Map((request.sensitive || []).filter((item) => item.location !== "body").map((item) => {
+    const unique = new Map((request.sensitive || []).filter((item) => item.location === "query" || item.location === "header").map((item) => {
       const credential = describeCredential(request, item);
       return [`${credential.kind}:${credential.in}:${credential.name.toLowerCase()}`, credential];
     }));
@@ -212,7 +225,7 @@ function describeBody(sources, credentialMode, examples) {
     if (!content) return;
     count += 1;
     const existing = contents.get(content.mediaType);
-    contents.set(content.mediaType, existing ? mergeShapes(existing, content.shape) : content.shape && mergeShapes(null, content.shape));
+    contents.set(content.mediaType, existing ? mergePairs(existing, content.shape) : content.shape && mergeShapes(null, content.shape));
   });
   if (!count) return null;
   // Credencial do corpo: a variável do ambiente, ou vazio quando a pessoa pediu para remover.
@@ -313,6 +326,8 @@ export function describeEndpoint(group, { credentialMode = "mask", examples }) {
     const shape = value === null ? { types: ["string"] } : mergeAll(values.map((list) => describeText((list[index] || { value }).value ?? "")));
     return { name, shape, required: true, example: value === null ? `{{${name}}}` : examples.build(shape, { name }) };
   });
+  const query = describeQuery(requests, examples);
+  const headers = describeHeaders(requests, examples);
   return {
     key: group.key,
     method: group.method,
@@ -324,8 +339,9 @@ export function describeEndpoint(group, { credentialMode = "mask", examples }) {
     count: group.count,
     observation: describeGroup(group),
     pathParams,
-    query: describeQuery(requests, examples),
-    headers: describeHeaders(requests, examples),
+    query: query.list,
+    headers: headers.list,
+    paramsCut: query.cut || headers.cut,
     ...(credentialMode === "remove" ? { auth: [], authSets: [] } : describeAuth(sources)),
     credentialsRemoved: credentialMode === "remove" && sources.some((request) => (request.sensitive || []).length > 0),
     body: describeBody(sources, credentialMode, examples),
@@ -361,6 +377,7 @@ function buildWarnings(endpoints) {
     if (total) list.push(`${total === 1 ? "1 endpoint" : `${total} endpoints`} ${total === 1 ? one : many}`);
   };
   add(count(({ body }) => body && body.truncated), "teve o corpo cortado no limite de captura (16 KB).", "tiveram o corpo cortado no limite de captura (16 KB).");
+  add(count(({ paramsCut }) => paramsCut), `tem parâmetros ou headers demais: só os ${MAX_PARAMS} primeiros foram documentados.`, `têm parâmetros ou headers demais: só os ${MAX_PARAMS} primeiros foram documentados.`);
   add(count(({ responses }) => !responses.length), "não teve resposta (falha de rede ou bloqueio).", "não tiveram resposta (falha de rede ou bloqueio).");
   add(
     count(({ responses }) => responses.some(({ contents }) => contents.some(({ mediaType: type, shape }) => /json/.test(type) && !shape))),

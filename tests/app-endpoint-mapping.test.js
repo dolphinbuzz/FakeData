@@ -812,11 +812,13 @@ describe("popup app - endpoints: Swagger, HTML, nome e descrição", () => {
     await captureOrders();
     rowControl(0, "endpoints-item-button-expand").click();
     type(0, "name", '"><img src=x>');
-    type(0, "description", "</textarea><b>x</b> Bearer CANARIO-1234567");
+    type(0, "description", "</textarea><b>x</b> Bearer CANARIO-1234567 senha: CANARIO-abc");
     await save(0);
-    expect(JSON.stringify(chromeMock.__testUtils.getSessionData())).not.toContain("CANARIO-1234567");
-    expect(rowControl(0, "endpoints-item-text-notice").textContent).toContain("credencial");
+    expect(JSON.stringify(chromeMock.__testUtils.getSessionData())).not.toMatch(/CANARIO-(1234567|abc)/);
+    expect(rowControl(0, "endpoints-item-text-notice").textContent).toContain("O que parecia credencial foi retirado do texto.");
+    const hint = document.getElementById(rowControl(0, "endpoints-item-input-name").getAttribute("aria-describedby"));
+    expect(hint.textContent).toContain("o reconhecimento não é completo, então não escreva segredos nesses campos");
     expect(document.querySelector("#endpoint-list img, #endpoint-list b")).toBeNull();
-    expect(rowControl(0, "endpoints-item-input-description").value).toBe("</textarea><b>x</b> [credencial removida]");
+    expect(rowControl(0, "endpoints-item-input-description").value).toBe("</textarea><b>x</b> Bearer [credencial removida] senha: [credencial removida]");
   });
 });

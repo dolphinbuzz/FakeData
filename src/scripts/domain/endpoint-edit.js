@@ -1,6 +1,7 @@
 // Edição de um endpoint capturado (nome, descrição e cURL): interpreta o cURL editado, passa pelo mesmo
 // mascaramento da captura e aplica a versão editada aos grupos antes de listar, copiar e
 // exportar. Lógica pura, sem acesso a chrome.* nem ao DOM.
+import { removeCredentials } from "./credential-text.js";
 import { parseCurl } from "./curl-parser.js";
 import {
   BODY_LIMIT,
@@ -15,10 +16,6 @@ export const ENDPOINT_EDIT_PREFIX = "fakedata-endpoint-edit:";
 export const ENDPOINT_NAME_LIMIT = 120;
 export const ENDPOINT_DESCRIPTION_LIMIT = 2000;
 
-// Credencial colada na descrição por engano: "Bearer xyz", "Basic abc" ou um JWT.
-const TYPED_CREDENTIAL = /\b(?:Bearer|Basic)\s+(?!\{\{)[\w.~+/=-]{8,}|\beyJ[\w-]{5,}\.[\w-]+\.[\w-]*/gi;
-const REMOVED_CREDENTIAL = "[credencial removida]";
-
 /**
  * Nome e descrição digitados pela pessoa: sem caracteres de controle, dentro dos limites e sem
  * credencial colada. O texto continua não confiável: cada formato exportado faz o seu escape.
@@ -28,13 +25,15 @@ export function cleanEndpointDocs({ name = "", description = "" } = {}) {
   const clean = (text) => String(text ?? "").replace(/\r\n?/g, "\n")
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, " ");
-  const hide = (text) => text.replace(TYPED_CREDENTIAL, REMOVED_CREDENTIAL);
   const cleanName = clean(name).replace(/\s+/g, " ").trim();
   const cleanDescription = clean(description).trim();
+  // Tira antes de cortar no limite, para o corte não deixar meia credencial.
+  const safeName = removeCredentials(cleanName);
+  const safeDescription = removeCredentials(cleanDescription);
   return {
-    name: hide(cleanName).slice(0, ENDPOINT_NAME_LIMIT).trim(),
-    description: hide(cleanDescription).slice(0, ENDPOINT_DESCRIPTION_LIMIT).trim(),
-    masked: hide(cleanName) !== cleanName || hide(cleanDescription) !== cleanDescription
+    name: safeName.slice(0, ENDPOINT_NAME_LIMIT).trim(),
+    description: safeDescription.slice(0, ENDPOINT_DESCRIPTION_LIMIT).trim(),
+    masked: [[safeName, cleanName], [safeDescription, cleanDescription]].some(([safe, typed]) => !typed.startsWith(safe))
   };
 }
 
