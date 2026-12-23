@@ -7,12 +7,20 @@
 // de cada elemento com o selector-engine (regras de seletor do projeto, sem classes CSS) e a
 // ordem do Tab. Tudo volta como dado serializável; nada sai do navegador.
 //
-// Valores dos campos: a página é a fonte única. collectFieldSecrets lê o valor atual de todos
-// os campos do documento (inclusive ocultos e em shadow DOM aberto) e devolve as formas em que
-// ele pode aparecer. A lista vai só na resposta interna para a extensão, que limpa o relatório
-// inteiro com ela (domain/a11y-field-values.js) e a descarta. Aqui ela serve também para recalcular
-// o seletor que espelharia um valor.
-import { createSecretMatcher, secretVariants } from "./domain/a11y-field-values.js";
+// Valores dos campos: a página é a fonte única. Os valores atuais dos campos do documento
+// (inclusive ocultos e em shadow DOM aberto; não botões, checkbox e radio, cujo value é do site)
+// são lidos no começo e de novo no fim da análise, e as duas listas se juntam. As formas em que
+// eles podem aparecer vão só na resposta interna para a extensão, que limpa o relatório inteiro
+// com elas (domain/a11y-field-values.js) e as descarta. Aqui elas servem para limpar trechos e
+// rótulos ANTES do corte de tamanho e para recalcular o seletor que espelharia um valor.
+//
+// Estado: nada fica em variável de módulo. Cada análise tem o seu contexto (auditContext), que
+// leva o casador de valores e as pendências de acabamento, e some no fim da chamada.
+//
+// DOM clobbering: num <form>, um campo com name="closest" (ou id, getAttribute…) esconde o membro
+// do próprio form, e no document um <img name="querySelectorAll"> faz o mesmo. Todo acesso ao
+// DOM aqui passa pelos protótipos (objeto dom, abaixo), nunca pelo membro do elemento.
+import { buildFieldSecrets, createSecretMatcher, FIELD_SECRET_LIMITS } from "./domain/a11y-field-values.js";
 
 // Elementos do próprio FakeData na página (botões flutuantes, aviso de atalho).
 const OWN_CONTROL = "[data-fakedata-control]";
@@ -20,6 +28,7 @@ const RUN_TAGS = ["wcag2a", "wcag2aa", "wcag2aaa", "wcag21a", "wcag21aa", "wcag2
 const MAX_OWN_NODES = 50;
 const MAX_TAB_ITEMS = 500;
 const MAX_HTML = 400;
+const MAX_LABEL = 80;
 const MASKED_VALUE = "***";
 // Acima disso o trecho leva só a etiqueta de abertura, sem clonar a página inteira.
 const LARGE_ELEMENT = 50;
@@ -43,16 +52,70 @@ const FORM_FIELDS = "input:not([type='hidden']):not([type='submit']):not([type='
 const INTERACTIVE_ROLES = "[role='button'], [role='link'], [role='checkbox'], [role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio'], [role='switch'], [role='radio'], [role='tab']";
 const ERROR_WORDS = /(^|[-_\s])(error|errors|erro|erros|invalid|invalido|inválido|invalid-feedback|field-error|help-block-error)([-_\s]|$)/i;
 
+// ---------- DOM pelos protótipos (contra DOM clobbering) ----------
+
+const members = new Map();
+function member(owner, name) {
+  const key = `${owner}.${name}`;
+  if (!members.has(key)) {
+    let proto = window[owner] && window[owner].prototype;
+    while (proto && !Object.prototype.hasOwnProperty.call(proto, name)) proto = Object.getPrototypeOf(proto);
+    members.set(key, proto ? Object.getOwnPropertyDescriptor(proto, name) : null);
+  }
+  return members.get(key);
+}
+const read = (owner, name) => (target) => {
+  const descriptor = member(owner, name);
+  return descriptor && descriptor.get ? descriptor.get.call(target) : undefined;
+};
+const invoke = (owner, name) => (target, ...args) => member(owner, name).value.apply(target, args);
+const ownerOf = (node) => (node.nodeType === 9 ? "Document" : node.nodeType === 11 ? "DocumentFragment" : "Element");
+
+const dom = {
+  closest: invoke("Element", "closest"),
+  matches: invoke("Element", "matches"),
+  getAttribute: invoke("Element", "getAttribute"),
+  hasAttribute: invoke("Element", "hasAttribute"),
+  setAttribute: invoke("Element", "setAttribute"),
+  removeAttribute: invoke("Element", "removeAttribute"),
+  attributes: (element) => Array.from(read("Element", "attributes")(element) || []),
+  localName: read("Element", "localName"),
+  outerHTML: read("Element", "outerHTML"),
+  shadowRoot: read("Element", "shadowRoot"),
+  children: (node) => Array.from(read(ownerOf(node), "children")(node) || []),
+  parentElement: read("Node", "parentElement"),
+  textContent: read("Node", "textContent"),
+  setTextContent: (node, text) => member("Node", "textContent").set.call(node, text),
+  cloneNode: invoke("Node", "cloneNode"),
+  contains: invoke("Node", "contains"),
+  rootNode: invoke("Node", "getRootNode"),
+  all: (root, selector) => Array.from(invoke(ownerOf(root), "querySelectorAll")(root, selector)),
+  first: (root, selector) => invoke(ownerOf(root), "querySelector")(root, selector),
+  descendantCount: (element) => invoke("Element", "getElementsByTagName")(element, "*").length,
+  remove: invoke("Element", "remove"),
+  // Membros de HTMLElement (tabIndex, style) só valem em elementos HTML; SVG usa o próprio.
+  tabIndex: (element) => (element instanceof window.HTMLElement ? read("HTMLElement", "tabIndex")(element) : element.tabIndex),
+  style: (element) => (element instanceof window.HTMLElement ? read("HTMLElement", "style")(element) : element.style),
+  documentElement: () => read("Document", "documentElement")(document),
+  body: () => read("Document", "body")(document),
+  title: () => read("Document", "title")(document),
+  styleSheets: () => Array.from(read("Document", "styleSheets")(document) || []),
+  forms: () => Array.from(read("Document", "forms")(document) || []),
+  byId: (id) => invoke("Document", "getElementById")(document, id),
+  createElement: (tag) => invoke("Document", "createElement")(document, tag)
+};
+
 // ---------- caminho do elemento (para juntar com a árvore do chrome.debugger) ----------
 
 export function elementPath(element) {
-  if (!element || element.getRootNode() !== document) return null;
+  if (!element || dom.rootNode(element) !== document) return null;
   const parts = [];
   let node = element;
-  while (node && node !== document.documentElement) {
-    const parent = node.parentElement;
+  const html = dom.documentElement();
+  while (node && node !== html) {
+    const parent = dom.parentElement(node);
     if (!parent) return null;
-    parts.unshift(Array.prototype.indexOf.call(parent.children, node));
+    parts.unshift(dom.children(parent).indexOf(node));
     node = parent;
   }
   return parts.join(".");
@@ -60,11 +123,11 @@ export function elementPath(element) {
 
 export function resolvePath(path) {
   if (typeof path !== "string") return null;
-  let node = document.documentElement;
+  let node = dom.documentElement();
   if (path === "") return node;
   for (const part of path.split(".")) {
     if (!/^\d+$/.test(part)) return null;
-    node = node && node.children[Number(part)];
+    node = node && dom.children(node)[Number(part)];
     if (!node) return null;
   }
   return node;
@@ -73,7 +136,7 @@ export function resolvePath(path) {
 // ---------- utilidades ----------
 
 function textOf(element) {
-  return (element.textContent || "").replace(/\s+/g, " ").trim();
+  return String(dom.textContent(element) || "").replace(/\s+/g, " ").trim();
 }
 
 // Campos cujo conteúdo entra no nome acessível de quem os contém ou referencia (o Chrome usa o
@@ -86,28 +149,28 @@ const VALUE_FIELDS = [
 ].join(", ");
 
 function hasValueField(root, self) {
-  if (root !== self && root.matches(VALUE_FIELDS)) return true;
-  return Array.from(root.querySelectorAll(VALUE_FIELDS)).some((field) => field !== self);
+  if (root !== self && dom.matches(root, VALUE_FIELDS)) return true;
+  return dom.all(root, VALUE_FIELDS).some((field) => field !== self);
 }
 
 // Texto do elemento sem nenhum campo dentro (nem o valor, nem as opções da lista).
 function textWithoutFields(root) {
-  if (root.matches(VALUE_FIELDS)) return "";
-  const clone = root.cloneNode(true);
-  clone.querySelectorAll(`${VALUE_FIELDS}, script, style, template`).forEach((field) => field.remove());
+  if (dom.matches(root, VALUE_FIELDS)) return "";
+  const clone = dom.cloneNode(root, true);
+  dom.all(clone, `${VALUE_FIELDS}, script, style, template`).forEach((field) => dom.remove(field));
   return textOf(clone);
 }
 
 // Texto visível do elemento sem o que foi digitado. Elemento grande (html, body) não ganha
 // rótulo: o texto dele seria a página inteira.
 function visibleTextWithoutValues(element) {
-  if (element.matches("input, textarea, select") || element.getElementsByTagName("*").length > LARGE_ELEMENT) return "";
+  if (dom.matches(element, "input, textarea, select") || dom.descendantCount(element) > LARGE_ELEMENT) return "";
   return textWithoutFields(element);
 }
 
 function idRefs(element, attribute) {
-  return (element.getAttribute(attribute) || "").split(/\s+/).filter(Boolean)
-    .map((id) => document.getElementById(id))
+  return (dom.getAttribute(element, attribute) || "").split(/\s+/).filter(Boolean)
+    .map((id) => dom.byId(id))
     .filter(Boolean);
 }
 
@@ -115,20 +178,23 @@ function idRefs(element, attribute) {
 // o texto sem o campo, em vez de procurar o valor no nome do Chrome. null = o nome não depende
 // de campo e fica o da árvore.
 export function rebuiltName(element) {
-  if (!element || element.getRootNode() !== document) return null;
+  if (!element || dom.rootNode(element) !== document) return null;
   const refs = idRefs(element, "aria-labelledby");
   if (refs.length) return refs.some((ref) => hasValueField(ref, element)) ? refs.map(textWithoutFields).join(" ").replace(/\s+/g, " ").trim() : null;
-  if ((element.getAttribute("aria-label") || "").trim()) return null;
-  const labels = Array.from(element.labels || []);
+  if ((dom.getAttribute(element, "aria-label") || "").trim()) return null;
+  const labels = dom.localName(element) === "form" ? [] : Array.from(element.labels || []);
   if (labels.length) return labels.some((label) => hasValueField(label, element)) ? labels.map(textWithoutFields).join(" ").replace(/\s+/g, " ").trim() : null;
-  if (element.matches(VALUE_FIELDS) || element.getElementsByTagName("*").length > LARGE_ELEMENT * 20) return null;
+  if (dom.matches(element, VALUE_FIELDS) || dom.descendantCount(element) > LARGE_ELEMENT * 20) return null;
   return hasValueField(element, element) ? textWithoutFields(element) : null;
 }
 
-function shortLabel(element) {
-  const text = element.getAttribute("aria-label") || visibleTextWithoutValues(element) || element.getAttribute("alt") ||
-    element.getAttribute("placeholder") || element.getAttribute("name") || element.getAttribute("title") || "";
-  return text.trim().slice(0, 80);
+// Rótulo inteiro: o corte de 80 caracteres acontece só no acabamento, depois da limpeza dos
+// valores (cortar antes deixaria pedaço de valor, como "529.982.247…").
+function fullLabel(element) {
+  const attr = (name) => dom.getAttribute(element, name);
+  const text = attr("aria-label") || visibleTextWithoutValues(element) || attr("alt") ||
+    attr("placeholder") || attr("name") || attr("title") || "";
+  return text.trim();
 }
 
 // Trechos de HTML vão para a tela, para os relatórios salvos e para as exportações. A limpeza
@@ -152,8 +218,8 @@ const STATE_ATTRIBUTES = new Set(["selected", "checked"]);
 const URL_ATTRIBUTES = new Set(["href", "src", "action", "formaction", "poster", "cite", "data", "background", "xlink:href", "ping"]);
 
 function isFieldLike(node) {
-  const tag = node.localName;
-  return FIELD_TAGS.has(tag) || tag.includes("-") || FIELD_ROLES.has((node.getAttribute("role") || "").trim());
+  const tag = dom.localName(node);
+  return FIELD_TAGS.has(tag) || tag.includes("-") || FIELD_ROLES.has((dom.getAttribute(node, "role") || "").trim());
 }
 
 // Sem query nem fragmento (tokens de sessão em links, imagens e formulários). data: vira só o tipo.
@@ -173,81 +239,159 @@ function stripSrcset(raw) {
 
 function scrubElement(node) {
   const fieldLike = isFieldLike(node);
-  [...node.attributes].forEach((attribute) => {
+  dom.attributes(node).forEach((attribute) => {
     const name = attribute.name.toLowerCase();
-    if (STATE_ATTRIBUTES.has(name) || name.startsWith("on")) node.removeAttribute(attribute.name);
-    else if (name === "srcdoc") node.setAttribute(attribute.name, "");
-    else if (URL_ATTRIBUTES.has(name)) node.setAttribute(attribute.name, stripUrl(attribute.value));
-    else if (name === "srcset" || name === "imagesrcset") node.setAttribute(attribute.name, stripSrcset(attribute.value));
-    else if (VALUE_ATTRIBUTE.test(name)) node.setAttribute(attribute.name, MASKED_VALUE);
-    else if (fieldLike && !FIELD_ATTRIBUTES.has(name) && !name.startsWith("aria-")) node.removeAttribute(attribute.name);
+    if (STATE_ATTRIBUTES.has(name) || name.startsWith("on")) dom.removeAttribute(node, attribute.name);
+    else if (name === "srcdoc") dom.setAttribute(node, attribute.name, "");
+    else if (URL_ATTRIBUTES.has(name)) dom.setAttribute(node, attribute.name, stripUrl(attribute.value));
+    else if (name === "srcset" || name === "imagesrcset") dom.setAttribute(node, attribute.name, stripSrcset(attribute.value));
+    else if (VALUE_ATTRIBUTE.test(name)) dom.setAttribute(node, attribute.name, MASKED_VALUE);
+    else if (fieldLike && !FIELD_ATTRIBUTES.has(name) && !name.startsWith("aria-")) dom.removeAttribute(node, attribute.name);
   });
-  if (node.localName === "textarea") node.textContent = "";
-  if (node.localName === "template" && node.content) scrubTree(node.content);
+  const tag = dom.localName(node);
+  if (tag === "textarea") dom.setTextContent(node, "");
+  if (tag === "template" && node.content) scrubTree(node.content);
 }
 
 function scrubTree(root) {
-  const nodes = root instanceof Element ? [root, ...root.querySelectorAll("*")] : [...root.querySelectorAll("*")];
+  const nodes = root.nodeType === 1 ? [root, ...dom.all(root, "*")] : dom.all(root, "*");
   nodes.forEach((node) => scrubElement(node));
 }
 
-function truncateHtml(html) {
-  return html.length > MAX_HTML ? `${html.slice(0, MAX_HTML)}…` : html;
+function truncate(text, max) {
+  return text.length > max ? `${text.slice(0, max)}…` : text;
 }
 
 // Trecho limpo e inteiro (sem o corte de tamanho).
 export function sanitizedHtml(element) {
-  if (!element || typeof element.cloneNode !== "function") return "";
+  if (!element || element.nodeType !== 1) return "";
   // Elemento grande (html, body, região inteira): só a etiqueta de abertura, sem clonar a página.
-  const large = element.getElementsByTagName("*").length > LARGE_ELEMENT;
-  const clone = element.cloneNode(!large);
+  const large = dom.descendantCount(element) > LARGE_ELEMENT;
+  const clone = dom.cloneNode(element, !large);
   scrubTree(clone);
-  const html = clone.outerHTML || "";
+  const html = dom.outerHTML(clone) || "";
   return large ? html.replace(/<\/[^>]+>$/, "…") : html;
 }
 
-export function sanitizedSnippet(element) {
-  return truncateHtml(sanitizedHtml(element));
+// Trecho com os valores conhecidos trocados por *** e só então cortado em 400 caracteres.
+export function sanitizedSnippet(element, matcher = createSecretMatcher([])) {
+  return truncate(matcher.mask(sanitizedHtml(element)), MAX_HTML);
 }
 
 // Trecho que chega só como texto (sem referência ao elemento): interpretado num <template>,
 // que não executa script nem carrega imagem, e limpo do mesmo jeito.
-export function sanitizeHtmlString(html) {
-  const template = document.createElement("template");
+function fullHtmlFromString(html) {
+  const template = dom.createElement("template");
   template.innerHTML = String(html || "");
   scrubTree(template.content);
-  return truncateHtml(template.innerHTML);
+  return template.innerHTML;
 }
 
-function snippet(element) {
-  return sanitizedSnippet(element);
+export function sanitizeHtmlString(html, matcher = createSecretMatcher([])) {
+  return truncate(matcher.mask(fullHtmlFromString(html)), MAX_HTML);
 }
 
 function isOwnControl(element) {
-  return Boolean(element.closest(OWN_CONTROL));
+  return Boolean(dom.closest(element, OWN_CONTROL));
 }
 
-// Valores de atributo e ids citados num seletor, sem os escapes de CSS.
-function selectorValues(selector) {
-  const unescape = (text) => text.replace(/\\([0-9a-f]{1,6}) ?/gi, (_m, hex) => String.fromCodePoint(parseInt(hex, 16))).replace(/\\(.)/g, "$1");
-  const values = [...selector.matchAll(/="((?:\\.|[^"\\])*)"/g)].map((match) => unescape(match[1]));
-  [...selector.matchAll(/#((?:\\.|[\w-])+)/g)].forEach((match) => values.push(unescape(match[1])));
-  return values;
+// ---------- contexto da análise ----------
+
+// Um por análise: casador de valores, motor de seletores e o que falta acabar (limpar e cortar
+// trechos e rótulos, conferir seletores) quando a lista final de valores estiver pronta.
+function auditContext(selectorEngine, matcher = createSecretMatcher([])) {
+  return {
+    isAuditContext: true,
+    engine: selectorEngine,
+    matcher,
+    pending: [],
+    visible(element) {
+      try {
+        return Boolean(selectorEngine.visible(element));
+      } catch (_error) {
+        return false;
+      }
+    }
+  };
 }
 
-let currentMatcher = createSecretMatcher([]);
+function contextOf(engineOrContext, matcher) {
+  return engineOrContext && engineOrContext.isAuditContext ? engineOrContext : auditContext(engineOrContext, matcher);
+}
 
-function selectorOf(selectorEngine, element) {
-  if (!element || element.getRootNode() !== document) return null;
-  try {
-    // Sem o atributo value no seletor: alguns frameworks espelham nele o que foi digitado
-    // (inclusive em senha). E nenhum candidato com atributo igual ao valor de algum campo: o
-    // seletor vai para relatórios e exportações e não é mascarado (o Localizar precisa dele).
-    const rejectSelector = (selector) => selectorValues(selector).some((text) => currentMatcher.contains(text));
-    return selectorEngine.selectorFor(element, { allowTypedValue: false, rejectSelector }).selector || null;
-  } catch (_error) {
-    return null;
+// Atributos do elemento (inclusive id) cujo valor contém o valor de algum campo.
+function valueAttributes(element, matcher) {
+  const names = new Set();
+  dom.attributes(element).forEach((attribute) => {
+    if (matcher.contains(attribute.value)) names.add(attribute.name.toLowerCase());
+  });
+  return names;
+}
+
+// O seletor usa algum desses atributos? Os candidatos do selector-engine são montados com os
+// atributos do próprio elemento: "#id" no começo ou "[nome=" / "[nome*=".
+function usesAttributes(selector, names) {
+  for (const name of names) {
+    if (name === "id" ? selector.startsWith("#") : selector.includes(`[${name}=`) || selector.includes(`[${name}*=`)) return true;
   }
+  return false;
+}
+
+function cssIdent(text) {
+  return window.CSS && typeof window.CSS.escape === "function" ? window.CSS.escape(text) : text;
+}
+
+// Caminho só com tags a partir do body (nth-of-type em cada nível): único e sem nenhum texto da
+// página. É o seletor de reserva quando todos os candidatos levariam um valor.
+export function tagPath(element) {
+  const parts = [];
+  const body = dom.body();
+  const html = dom.documentElement();
+  let node = element;
+  while (node && node.nodeType === 1 && node !== body && node !== html) {
+    const parent = dom.parentElement(node);
+    const tag = dom.localName(node);
+    const same = parent ? dom.children(parent).filter((child) => dom.localName(child) === tag) : [node];
+    parts.unshift(same.length > 1 ? `${cssIdent(tag)}:nth-of-type(${same.indexOf(node) + 1})` : cssIdent(tag));
+    node = parent;
+  }
+  if (node === body) parts.unshift("body");
+  else if (node === html) parts.unshift("html");
+  return parts.join(" > ");
+}
+
+function selectorOf(ctx, element) {
+  if (!element || dom.rootNode(element) !== document) return null;
+  // Sem o atributo value no seletor: alguns frameworks espelham nele o que foi digitado
+  // (inclusive em senha). E nenhum candidato com atributo igual ao valor de algum campo: o
+  // seletor vai para relatórios e exportações e não é mascarado (o Localizar precisa dele).
+  const unsafe = valueAttributes(element, ctx.matcher);
+  let selector = null;
+  try {
+    selector = ctx.engine.selectorFor(element, { allowTypedValue: false, rejectSelector: (candidate) => usesAttributes(candidate, unsafe) }).selector || null;
+  } catch (_error) {
+    selector = null;
+  }
+  if (!selector || usesAttributes(selector, unsafe)) selector = tagPath(element);
+  // Conferido de novo no acabamento, com a lista final de valores (lida também no fim).
+  return selector;
+}
+
+// Registra um objeto que vai para o relatório e tem campos a acabar no fim da análise.
+function track(ctx, item, element) {
+  ctx.pending.push({ item, element });
+  return item;
+}
+
+function finish(ctx, matcher) {
+  ctx.pending.forEach(({ item, element }) => {
+    if (typeof item.html === "string") item.html = truncate(matcher.mask(item.html), MAX_HTML);
+    if (typeof item.label === "string") item.label = matcher.mask(item.label).trim().slice(0, MAX_LABEL);
+    if (typeof item.selector === "string" && element && usesAttributes(item.selector, valueAttributes(element, matcher))) {
+      item.selector = tagPath(element);
+    }
+  });
+  ctx.pending = [];
 }
 
 function idRefsText(element, attribute) {
@@ -255,36 +399,36 @@ function idRefsText(element, attribute) {
 }
 
 function isDisabled(element) {
-  return element.disabled === true || element.getAttribute("aria-disabled") === "true" || Boolean(element.closest("[inert]"));
+  return element.disabled === true || dom.getAttribute(element, "aria-disabled") === "true" || Boolean(dom.closest(element, "[inert]"));
 }
 
-function toNode(selectorEngine, element, label = shortLabel(element)) {
-  return { selector: selectorOf(selectorEngine, element), html: snippet(element), summary: "", label };
+function toNode(ctx, element, label = fullLabel(element)) {
+  return track(ctx, { selector: selectorOf(ctx, element), html: sanitizedHtml(element), summary: "", label: String(label || "") }, element);
 }
 
 // ---------- checagens próprias ----------
 
 function placeholderOnly(engine) {
-  return Array.from(document.querySelectorAll(TEXT_FIELDS)).filter((field) => {
+  return dom.all(document, TEXT_FIELDS).filter((field) => {
     if (isOwnControl(field) || !engine.visible(field)) return false;
-    if (!(field.getAttribute("placeholder") || "").trim()) return false;
-    if ((field.getAttribute("aria-label") || "").trim() || idRefsText(field, "aria-labelledby")) return false;
-    if ((field.getAttribute("title") || "").trim()) return false;
+    if (!(dom.getAttribute(field, "placeholder") || "").trim()) return false;
+    if ((dom.getAttribute(field, "aria-label") || "").trim() || idRefsText(field, "aria-labelledby")) return false;
+    if ((dom.getAttribute(field, "title") || "").trim()) return false;
     return !Array.from(field.labels || []).some((label) => textOf(label));
   });
 }
 
 function looksLikeError(element) {
-  if (element.getAttribute("role") === "alert") return true;
-  const hint = `${element.id || ""} ${element.getAttribute("class") || ""}`;
+  if (dom.getAttribute(element, "role") === "alert") return true;
+  const hint = `${dom.getAttribute(element, "id") || ""} ${dom.getAttribute(element, "class") || ""}`;
   return ERROR_WORDS.test(hint);
 }
 
 // Campo dono da mensagem: o mais perto subindo até 3 níveis, num bloco com um único campo.
 function fieldForMessage(message) {
-  let container = message.parentElement;
-  for (let level = 0; container && level < 3; level += 1, container = container.parentElement) {
-    const fields = Array.from(container.querySelectorAll(FORM_FIELDS)).filter((field) => !message.contains(field));
+  let container = dom.parentElement(message);
+  for (let level = 0; container && level < 3; level += 1, container = dom.parentElement(container)) {
+    const fields = dom.all(container, FORM_FIELDS).filter((field) => !dom.contains(message, field));
     if (fields.length === 1) return fields[0];
     if (fields.length > 1) return null;
   }
@@ -292,7 +436,7 @@ function fieldForMessage(message) {
 }
 
 function describedIds(field) {
-  return new Set(`${field.getAttribute("aria-describedby") || ""} ${field.getAttribute("aria-errormessage") || ""}`
+  return new Set(`${dom.getAttribute(field, "aria-describedby") || ""} ${dom.getAttribute(field, "aria-errormessage") || ""}`
     .split(/\s+/).filter(Boolean));
 }
 
@@ -300,17 +444,18 @@ function isLinked(field, message) {
   const ids = describedIds(field);
   if (!ids.size) return false;
   return [...ids].some((id) => {
-    const target = document.getElementById(id);
-    return target && (target === message || target.contains(message) || message.contains(target));
+    const target = dom.byId(id);
+    return target && (target === message || dom.contains(target, message) || dom.contains(message, target));
   });
 }
 
 function unlinkedErrors(engine) {
   const found = [];
   const seen = new Set();
-  Array.from(document.body ? document.body.querySelectorAll("*") : []).forEach((message) => {
-    if (!looksLikeError(message) || isOwnControl(message) || message.closest("label")) return;
-    if (message.matches(FORM_FIELDS) || message.querySelector(FORM_FIELDS)) return;
+  const body = dom.body();
+  (body ? dom.all(body, "*") : []).forEach((message) => {
+    if (!looksLikeError(message) || isOwnControl(message) || dom.closest(message, "label")) return;
+    if (dom.matches(message, FORM_FIELDS) || dom.first(message, FORM_FIELDS)) return;
     const text = textOf(message);
     if (!text || text.length > 200 || !engine.visible(message)) return;
     const field = fieldForMessage(message);
@@ -322,43 +467,44 @@ function unlinkedErrors(engine) {
 }
 
 function invalidWithoutMessage(engine, alreadyFlagged) {
-  return Array.from(document.querySelectorAll("[aria-invalid='true']")).filter((field) =>
+  return dom.all(document, "[aria-invalid='true']").filter((field) =>
     !alreadyFlagged.has(field) && !isOwnControl(field) && engine.visible(field) &&
     !idRefsText(field, "aria-describedby") && !idRefsText(field, "aria-errormessage"));
 }
 
 function isKeyboardReachable(element) {
-  return element.matches(NATIVE_FOCUSABLE) || element.hasAttribute("tabindex");
+  return dom.matches(element, NATIVE_FOCUSABLE) || dom.hasAttribute(element, "tabindex");
 }
 
 function hasFocusableRelative(element) {
-  return Boolean(element.querySelector(TAB_CANDIDATES)) ||
-    Boolean(element.parentElement && element.parentElement.closest(TAB_CANDIDATES));
+  const parent = dom.parentElement(element);
+  return Boolean(dom.first(element, TAB_CANDIDATES)) || Boolean(parent && dom.closest(parent, TAB_CANDIDATES));
 }
 
 function clickWithoutKeyboard(engine) {
-  return Array.from(document.querySelectorAll(`[onclick], ${INTERACTIVE_ROLES}`)).filter((element) => {
-    if (element === document.body || element === document.documentElement) return false;
+  return dom.all(document, `[onclick], ${INTERACTIVE_ROLES}`).filter((element) => {
+    if (element === dom.body() || element === dom.documentElement()) return false;
     if (isOwnControl(element) || isKeyboardReachable(element) || isDisabled(element)) return false;
-    if (element.matches("label") || !engine.visible(element)) return false;
+    if (dom.matches(element, "label") || !engine.visible(element)) return false;
     // onclick num invólucro com botão dentro: o teclado usa o botão.
-    if (!element.matches(INTERACTIVE_ROLES) && hasFocusableRelative(element)) return false;
+    if (!dom.matches(element, INTERACTIVE_ROLES) && hasFocusableRelative(element)) return false;
     return true;
   });
 }
 
 function pointerWithoutKeyboard(engine, alreadyFlagged) {
   const found = [];
-  const elements = document.body ? document.body.querySelectorAll("*") : [];
+  const body = dom.body();
+  const elements = body ? dom.all(body, "*") : [];
   for (const element of elements) {
     if (found.length >= MAX_OWN_NODES) break;
-    if (alreadyFlagged.has(element) || isOwnControl(element) || element.matches("label, label *, option")) continue;
+    if (alreadyFlagged.has(element) || isOwnControl(element) || dom.matches(element, "label, label *, option")) continue;
     if (window.getComputedStyle(element).cursor !== "pointer") continue;
-    const parent = element.parentElement;
+    const parent = dom.parentElement(element);
     if (parent && window.getComputedStyle(parent).cursor === "pointer") continue;
     if (isKeyboardReachable(element) || hasFocusableRelative(element) || isDisabled(element)) continue;
     const text = textOf(element);
-    if ((!text && !element.querySelector("img, svg")) || text.length > 80 || !engine.visible(element)) continue;
+    if ((!text && !dom.first(element, "img, svg")) || text.length > 80 || !engine.visible(element)) continue;
     found.push(element);
   }
   return found;
@@ -401,7 +547,7 @@ function focusBases(selectorText) {
 function matchesAny(element, selectors) {
   return selectors.some((selector) => {
     try {
-      return element.matches(selector);
+      return dom.matches(element, selector);
     } catch (_error) {
       return false;
     }
@@ -411,7 +557,7 @@ function matchesAny(element, selectors) {
 function focusInvisible(engine) {
   const removing = [];
   const restoring = [];
-  Array.from(document.styleSheets || []).forEach((sheet) => {
+  dom.styleSheets().forEach((sheet) => {
     flattenRules(styleRules(sheet)).forEach((rule) => {
       if (!rule.selectorText || !rule.style || !/:focus/.test(rule.selectorText)) return;
       const bases = focusBases(rule.selectorText);
@@ -421,7 +567,8 @@ function focusInvisible(engine) {
     });
   });
   return tabCandidates(engine).filter((element) => {
-    const inline = element.style && removesOutline(element.style) && !compensates(element.style);
+    const style = dom.style(element);
+    const inline = style && removesOutline(style) && !compensates(style);
     return (inline || matchesAny(element, removing)) && !matchesAny(element, restoring);
   }).slice(0, MAX_OWN_NODES);
 }
@@ -439,35 +586,40 @@ function result(rule, nodes) {
   };
 }
 
-export function ownChecks(selectorEngine) {
+// selectorEngine: o módulo selector-engine (uso avulso, acaba os nós na hora) ou o contexto de
+// uma análise (runPageAudit acaba tudo no fim, com a lista final de valores).
+export function ownChecks(selectorEngine, matcher) {
+  const ctx = contextOf(selectorEngine, matcher);
   const rule = (id) => OWN_RULES.find((item) => item.id === id);
-  const errors = unlinkedErrors(selectorEngine);
-  const clicks = clickWithoutKeyboard(selectorEngine);
+  const errors = unlinkedErrors(ctx);
+  const clicks = clickWithoutKeyboard(ctx);
   const found = [
-    [rule("fakedata-placeholder-label"), placeholderOnly(selectorEngine).map((field) => toNode(selectorEngine, field, field.getAttribute("placeholder")))],
-    [rule("fakedata-error-unlinked"), errors.map(({ field, text }) => toNode(selectorEngine, field, text.slice(0, 80)))],
-    [rule("fakedata-invalid-without-message"), invalidWithoutMessage(selectorEngine, new Set(errors.map(({ field }) => field))).map((field) => toNode(selectorEngine, field))],
-    [rule("fakedata-click-no-keyboard"), clicks.map((element) => toNode(selectorEngine, element))],
-    [rule("fakedata-pointer-no-keyboard"), pointerWithoutKeyboard(selectorEngine, new Set(clicks)).map((element) => toNode(selectorEngine, element))],
-    [rule("fakedata-focus-invisible"), focusInvisible(selectorEngine).map((element) => toNode(selectorEngine, element))]
+    [rule("fakedata-placeholder-label"), placeholderOnly(ctx).map((field) => toNode(ctx, field, dom.getAttribute(field, "placeholder")))],
+    [rule("fakedata-error-unlinked"), errors.map(({ field, text }) => toNode(ctx, field, text))],
+    [rule("fakedata-invalid-without-message"), invalidWithoutMessage(ctx, new Set(errors.map(({ field }) => field))).map((field) => toNode(ctx, field))],
+    [rule("fakedata-click-no-keyboard"), clicks.map((element) => toNode(ctx, element))],
+    [rule("fakedata-pointer-no-keyboard"), pointerWithoutKeyboard(ctx, new Set(clicks)).map((element) => toNode(ctx, element))],
+    [rule("fakedata-focus-invisible"), focusInvisible(ctx).map((element) => toNode(ctx, element))]
   ];
-  return found.filter(([, nodes]) => nodes.length).map(([item, nodes]) => result(item, nodes.slice(0, MAX_OWN_NODES)));
+  const results = found.filter(([, nodes]) => nodes.length).map(([item, nodes]) => result(item, nodes.slice(0, MAX_OWN_NODES)));
+  if (ctx !== selectorEngine) finish(ctx, ctx.matcher);
+  return results;
 }
 
 // ---------- ordem do Tab ----------
 
 function tabCandidates(engine) {
-  return Array.from(document.querySelectorAll(TAB_CANDIDATES)).filter((element) =>
-    element.tabIndex >= 0 && !isOwnControl(element) && !element.disabled && !element.closest("[inert]") &&
-    !(element.matches("input[type='hidden']")) && engine.visible(element));
+  return dom.all(document, TAB_CANDIDATES).filter((element) =>
+    dom.tabIndex(element) >= 0 && !isOwnControl(element) && element.disabled !== true && !dom.closest(element, "[inert]") &&
+    !(dom.matches(element, "input[type='hidden']")) && engine.visible(element));
 }
 
 // Num grupo de botões de opção, o Tab para só no marcado (ou no primeiro, se nenhum estiver).
 function radioStops(elements) {
   const groups = new Map();
   elements.forEach((element) => {
-    if (!element.matches("input[type='radio'][name]")) return;
-    const key = `${element.form ? Array.prototype.indexOf.call(document.forms, element.form) : -1}|${element.name}`;
+    if (!dom.matches(element, "input[type='radio'][name]")) return;
+    const key = `${element.form ? dom.forms().indexOf(element.form) : -1}|${dom.getAttribute(element, "name")}`;
     const group = groups.get(key) || [];
     group.push(element);
     groups.set(key, group);
@@ -480,19 +632,22 @@ function radioStops(elements) {
   return elements.filter((element) => !skipped.has(element));
 }
 
-export function tabOrder(selectorEngine) {
-  const candidates = radioStops(tabCandidates(selectorEngine));
-  const positive = candidates.filter((element) => element.tabIndex > 0)
+export function tabOrder(selectorEngine, matcher) {
+  const ctx = contextOf(selectorEngine, matcher);
+  const candidates = radioStops(tabCandidates(ctx));
+  const positive = candidates.filter((element) => dom.tabIndex(element) > 0)
     .map((element, index) => ({ element, index }))
-    .sort((a, b) => a.element.tabIndex - b.element.tabIndex || a.index - b.index)
+    .sort((a, b) => dom.tabIndex(a.element) - dom.tabIndex(b.element) || a.index - b.index)
     .map(({ element }) => element);
-  const natural = candidates.filter((element) => element.tabIndex === 0);
-  return [...positive, ...natural].slice(0, MAX_TAB_ITEMS).map((element) => ({
+  const natural = candidates.filter((element) => dom.tabIndex(element) === 0);
+  const items = [...positive, ...natural].slice(0, MAX_TAB_ITEMS).map((element) => track(ctx, {
     path: elementPath(element),
-    selector: selectorOf(selectorEngine, element),
-    label: shortLabel(element),
-    tag: element.tagName.toLowerCase()
-  }));
+    selector: selectorOf(ctx, element),
+    label: fullLabel(element),
+    tag: dom.localName(element)
+  }, element));
+  if (ctx !== selectorEngine) finish(ctx, ctx.matcher);
+  return items;
 }
 
 // ---------- valores dos campos (fonte única) ----------
@@ -503,9 +658,10 @@ const SKIPPED_INPUTS = new Set(["submit", "button", "reset", "image", "checkbox"
 function allElements(root = document) {
   const found = [];
   const visit = (scope) => {
-    scope.querySelectorAll("*").forEach((element) => {
+    dom.all(scope, "*").forEach((element) => {
       found.push(element);
-      if (element.shadowRoot) visit(element.shadowRoot);
+      const shadow = dom.shadowRoot(element);
+      if (shadow) visit(shadow);
     });
   };
   visit(root);
@@ -513,7 +669,7 @@ function allElements(root = document) {
 }
 
 function fieldEntries(element) {
-  const tag = element.localName;
+  const tag = dom.localName(element);
   const entries = [];
   if (tag === "input" && !SKIPPED_INPUTS.has(String(element.type || "").toLowerCase())) {
     entries.push({ type: String(element.type || "text").toLowerCase(), value: element.value });
@@ -524,27 +680,41 @@ function fieldEntries(element) {
     Array.from(element.selectedOptions || []).forEach((option) => {
       entries.push({ type: "option", value: option.value }, { type: "option", value: option.label || option.textContent });
     });
-  } else if ((tag === "meter" || (tag === "progress" && element.hasAttribute("value"))) && typeof element.value === "number") {
+  } else if ((tag === "meter" || (tag === "progress" && dom.hasAttribute(element, "value"))) && typeof element.value === "number") {
     entries.push({ type: "number", value: String(element.value) });
-  } else if (tag.includes("-") && (typeof element.value === "string" || typeof element.value === "number")) {
+  } else if (tag !== "form" && tag.includes("-") && (typeof element.value === "string" || typeof element.value === "number")) {
     // Componente próprio com propriedade value (form-associated custom element).
     entries.push({ type: "custom", value: String(element.value) });
   }
   ["aria-valuetext", "aria-valuenow"].forEach((name) => {
-    if (element.hasAttribute(name)) entries.push({ type: name === "aria-valuenow" ? "number" : "text", value: element.getAttribute(name) });
+    if (dom.hasAttribute(element, name)) entries.push({ type: name === "aria-valuenow" ? "number" : "text", value: dom.getAttribute(element, name) });
+  });
+  return entries;
+}
+
+function collectFieldEntries() {
+  const entries = [];
+  allElements().forEach((element) => {
+    if (isOwnControl(element)) return;
+    entries.push(...fieldEntries(element));
   });
   return entries;
 }
 
 // Formas em que os valores atuais dos campos podem aparecer. Só em memória: vão na resposta
 // interna para a extensão e são descartadas depois que o relatório é limpo.
-export function collectFieldSecrets() {
-  const entries = [];
-  allElements().forEach((element) => {
-    if (element.closest(OWN_CONTROL)) return;
-    entries.push(...fieldEntries(element));
+export function collectFieldSecrets(limits = FIELD_SECRET_LIMITS) {
+  return buildFieldSecrets(collectFieldEntries(), limits).secrets;
+}
+
+function uniqueEntries(entries) {
+  const seen = new Set();
+  return entries.filter((entry) => {
+    const key = `${entry.type}|${entry.value}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
   });
-  return secretVariants(entries);
 }
 
 // ---------- axe-core ----------
@@ -560,18 +730,18 @@ function failedChecks(list) {
   }));
 }
 
-function axeNode(selectorEngine, node) {
-  const element = node.element instanceof Element ? node.element : null;
-  return {
-    selector: element ? selectorOf(selectorEngine, element) : null,
-    html: element ? sanitizedSnippet(element) : sanitizeHtmlString(node.html),
+function axeNode(ctx, node) {
+  const element = node.element instanceof window.Element ? node.element : null;
+  return track(ctx, {
+    selector: element ? selectorOf(ctx, element) : null,
+    html: element ? sanitizedHtml(element) : fullHtmlFromString(node.html),
     summary: "",
     checks: { any: failedChecks(node.any), all: [...failedChecks(node.all), ...failedChecks(node.none)] },
-    label: element ? shortLabel(element) : ""
-  };
+    label: element ? fullLabel(element) : ""
+  }, element);
 }
 
-function axeResults(selectorEngine, list, outcome) {
+function axeResults(ctx, list, outcome) {
   return (list || []).map((rule) => ({
     ruleId: rule.id,
     source: "axe-core",
@@ -582,8 +752,8 @@ function axeResults(selectorEngine, list, outcome) {
     help: "",
     description: "",
     nodes: (rule.nodes || [])
-      .filter((node) => !(node.element instanceof Element && isOwnControl(node.element)))
-      .map((node) => axeNode(selectorEngine, node))
+      .filter((node) => !(node.element instanceof window.Element && isOwnControl(node.element)))
+      .map((node) => axeNode(ctx, node))
   })).filter((item) => item.nodes.length);
 }
 
@@ -599,58 +769,93 @@ function ruleOutcomes(results, own) {
   return outcomes;
 }
 
-export async function runPageAudit({ axe, selectorEngine, readerPaths = [] }) {
+// Formulários em que um campo esconde um membro do DOM (name="getAttribute", id="closest"…):
+// o axe-core lê esses membros direto e quebraria; ficam fora do axe (as checagens próprias,
+// que usam os protótipos, continuam).
+const DOM_MEMBER_OWNERS = ["Element", "HTMLElement", "Node", "EventTarget", "HTMLFormElement"];
+function clobberedForms() {
+  return dom.forms().filter((form) => dom.all(form, "[name], [id]").some((field) => {
+    const names = [dom.getAttribute(field, "name"), dom.getAttribute(field, "id")].filter(Boolean);
+    return names.some((name) => DOM_MEMBER_OWNERS.some((owner) => window[owner] && name in window[owner].prototype));
+  }));
+}
+
+// O axe-core lê membros do DOM direto: numa página com formulário que esconde esses membros
+// (DOM clobbering) ele pode quebrar mesmo com o formulário excluído. Aí a análise continua só
+// com as checagens do FakeData, e o relatório diz isso (axeFailed).
+async function runAxe(axe) {
+  try {
+    return await axe.run({ exclude: [[OWN_CONTROL], ...clobberedForms()] }, {
+      runOnly: { type: "tag", values: RUN_TAGS },
+      resultTypes: ["violations", "incomplete"],
+      iframes: false,
+      elementRef: true,
+      // O pré-carregamento padrão inclui o CSSOM, que baixa por XMLHttpRequest as folhas de estilo
+      // de outra origem: seria rede nova saindo da extensão. "media" só espera os metadados de
+      // áudio e vídeo com autoplay que a própria página já carrega.
+      preload: { assets: ["media"] }
+    });
+  } catch (_error) {
+    return { violations: [], incomplete: [], passes: [], inapplicable: [], failed: true };
+  }
+}
+
+export async function runPageAudit({ axe, selectorEngine, readerPaths = [], limits = FIELD_SECRET_LIMITS }) {
   if (!axe || typeof axe.run !== "function") throw new Error("O axe-core não foi carregado na página.");
   const started = performance.now();
-  const secrets = collectFieldSecrets();
-  currentMatcher = createSecretMatcher(secrets);
+  const startEntries = collectFieldEntries();
+  const ctx = auditContext(selectorEngine, createSecretMatcher(buildFieldSecrets(startEntries, limits).secrets));
   // Sem mensagens para outros frames: o axe roda só no documento principal (iframes: false) e
   // não deve conversar com nenhum script de iframe da página.
   if (typeof axe.frameMessenger === "function") axe.frameMessenger({ open: () => () => {}, post: () => false });
-  const results = await axe.run({ exclude: [[OWN_CONTROL]] }, {
-    runOnly: { type: "tag", values: RUN_TAGS },
-    resultTypes: ["violations", "incomplete"],
-    iframes: false,
-    elementRef: true,
-    // O pré-carregamento padrão inclui o CSSOM, que baixa por XMLHttpRequest as folhas de estilo
-    // de outra origem: seria rede nova saindo da extensão. "media" só espera os metadados de
-    // áudio e vídeo com autoplay que a própria página já carrega.
-    preload: { assets: ["media"] }
-  });
-  const own = ownChecks(selectorEngine);
-  const tab = tabOrder(selectorEngine);
+  const results = await runAxe(axe);
+  const own = ownChecks(ctx);
+  const tab = tabOrder(ctx);
+  const found = [
+    ...axeResults(ctx, results.violations, "violation"),
+    ...axeResults(ctx, results.incomplete, "incomplete"),
+    ...own
+  ];
   const selectorsByPath = {};
   const namesByPath = {};
   const paths = [...new Set([...(Array.isArray(readerPaths) ? readerPaths : []), ...tab.map((item) => item.path)])];
   paths.forEach((path) => {
     const element = resolvePath(path);
-    const selector = selectorOf(selectorEngine, element);
-    if (selector) selectorsByPath[path] = selector;
+    const entry = track(ctx, { selector: selectorOf(ctx, element) }, element);
+    if (entry.selector) selectorsByPath[path] = entry;
     const name = rebuiltName(element);
     if (name != null) namesByPath[path] = name;
   });
-  currentMatcher = createSecretMatcher([]);
+  // Janela de tempo: o que foi digitado durante a análise também entra. As duas leituras se
+  // juntam numa lista só, e com ela os trechos e rótulos são limpos e cortados, e os seletores
+  // conferidos de novo (o que ainda levar um valor vira o caminho por tags).
+  const final = buildFieldSecrets(uniqueEntries([...startEntries, ...collectFieldEntries()]), limits);
+  finish(ctx, createSecretMatcher(final.secrets));
+  Object.keys(selectorsByPath).forEach((path) => { selectorsByPath[path] = selectorsByPath[path].selector; });
+  const html = dom.documentElement();
   return {
-    page: { title: document.title || "", url: window.location.href },
+    page: { title: String(dom.title() || ""), url: window.location.href },
     axeVersion: axe.version || "",
     durationMs: Math.round(performance.now() - started),
     rules: ruleOutcomes(results, own),
-    results: [
-      ...axeResults(selectorEngine, results.violations, "violation"),
-      ...axeResults(selectorEngine, results.incomplete, "incomplete"),
-      ...own
-    ],
+    results: found,
     selectorsByPath,
     // Nomes refeitos sem o conteúdo dos campos (rótulo ou referência com campo dentro).
     namesByPath,
     // Contêineres do próprio FakeData: a extensão os tira da ordem de leitura.
-    ownControlPaths: Array.from(document.querySelectorAll(OWN_CONTROL))
-      .filter((element) => !(element.parentElement && element.parentElement.closest(OWN_CONTROL)))
+    ownControlPaths: dom.all(document, OWN_CONTROL)
+      .filter((element) => {
+        const parent = dom.parentElement(element);
+        return !(parent && parent !== html && dom.closest(parent, OWN_CONTROL));
+      })
       .map(elementPath)
       .filter((path) => path != null),
     tabOrder: tab,
     // Mensagem interna (content script → extensão): usada só para limpar o relatório e
     // descartada em seguida. Nunca entra no relatório, no storage nem em log.
-    secrets
+    secrets: final.secrets,
+    // false = passou do teto de campos ou de tamanho: a limpeza ficou incompleta e a interface avisa.
+    cleaningComplete: final.complete,
+    axeFailed: Boolean(results.failed)
   };
 }

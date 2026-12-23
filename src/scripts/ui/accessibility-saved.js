@@ -1,13 +1,13 @@
 // Relatórios de acessibilidade salvos: Salvar, lista (data, página, nível e totais), Abrir e
 // Excluir (com o modal de confirmação da extensão). Os dados ficam em chrome.storage.local.
 import { MAX_REPORT_BYTES, MAX_SAVED_REPORTS, MAX_TOTAL_REPORT_BYTES, totalSavedBytes } from "../domain/a11y-report-store.js";
-import { formatAnalyzedAt } from "../domain/a11y-report.js";
+import { formatAnalyzedAt, reportWarnings } from "../domain/a11y-report.js";
 import { deleteReport, listSavedReports, loadReport, saveReport } from "../services/a11y-reports-repository.js";
 import { renderSavedList } from "./accessibility-render.js";
 
 // O mesmo conteúdo da política de privacidade (PRIVACY_POLICY.md e privacy.html), resumido;
 // tests/a11y-privacy-texts.test.js confere que os três dizem a mesma coisa.
-export const SAVE_NOTICE = "Ele fica só neste navegador. Os valores dos campos lidos na hora da análise viram ***, " +
+export const SAVE_NOTICE = "Ele fica só neste navegador. Os valores dos campos lidos na hora da análise viram *** onde são reconhecidos, " +
   "mas o relatório guarda textos da página analisada, inclusive quando repetem o que foi digitado em outro formato, " +
   "áreas de texto livre, valores mostrados por componentes da página e estados como marcado e selecionado. " +
   "Confira o relatório antes de compartilhar.";
@@ -78,7 +78,8 @@ export function initAccessibilitySaved({ root, ctx, confirmDialog }) {
         return;
       }
       const full = index.length >= MAX_SAVED_REPORTS;
-      tellSaved(`Relatório salvo (${index.length} de ${MAX_SAVED_REPORTS}). ${SAVE_NOTICE}${full ? " Você chegou ao limite: para salvar outro, exclua um." : ""}`);
+      const warnings = reportWarnings(ctx.report).map((warning) => ` ${warning}`).join("");
+      tellSaved(`Relatório salvo (${index.length} de ${MAX_SAVED_REPORTS}). ${SAVE_NOTICE}${warnings}${full ? " Você chegou ao limite: para salvar outro, exclua um." : ""}`);
     });
   }
 
