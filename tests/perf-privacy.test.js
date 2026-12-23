@@ -28,7 +28,7 @@ describe("reduceUrl: partes que nunca entram", () => {
   });
 
   it("parâmetros dentro do caminho (;jsessionid=, chave=valor) saem", () => {
-    expect(reduceUrl("https://loja.test/conta;jsessionid=A1B2C3/itens", never)).toBe("https://loja.test/conta/itens");
+    expect(reduceUrl("https://loja.test/vitrine;jsessionid=A1B2C3/itens", never)).toBe("https://loja.test/vitrine/itens");
     expect(reduceUrl("https://loja.test/token=abc/itens", never)).toBe(`https://loja.test/${MASKED_SEGMENT}/itens`);
   });
 });
@@ -61,8 +61,8 @@ describe("reduceUrl: segmentos que parecem dado", () => {
     expect(reduceUrl("https://loja.test/main.8f3a9c2b.js", never)).toBe("https://loja.test/main.*.js");
     expect(reduceUrl("https://loja.test/foto-3f2504e0-4f89-41d3-9a0c-0305e82c3301.png", never)).toBe("https://loja.test/foto-*.png");
     expect(reduceUrl("https://loja.test/aB3dE5fG9h", never)).toBe(`https://loja.test/${MASKED_SEGMENT}`);
-    expect(reduceUrl("https://loja.test/sk_live_k3j9x2m1", never)).toBe("https://loja.test/sk_live_*");
-    expect(reduceUrl("https://loja.test/sessao_QWERTYUIOPASDFGHJKLZXCVBNM", never)).toBe("https://loja.test/sessao_*");
+    expect(reduceUrl("https://loja.test/sk_live_k3j9x2m1", never)).toBe(`https://loja.test/${MASKED_SEGMENT}`);
+    expect(reduceUrl("https://loja.test/sessao_QWERTYUIOPASDFGHJKLZXCVBNM", never)).toBe(`https://loja.test/${MASKED_SEGMENT}`);
   });
 
   it("nome de arquivo com documento perde o nome inteiro e mantém a extensão", () => {
@@ -74,6 +74,41 @@ describe("reduceUrl: segmentos que parecem dado", () => {
     expect(reduceUrl("https://loja.test/usuarios/joao.png", never)).toBe(`https://loja.test/usuarios/${MASKED_SEGMENT}.png`);
     expect(reduceUrl("https://loja.test/reset-senha/abcdef", never)).toBe(`https://loja.test/reset-senha/${MASKED_SEGMENT}`);
     expect(reduceUrl("https://loja.test/user/app.js", never)).toBe("https://loja.test/user/app.js");
+  });
+
+  it.each([
+    ["/verificar/kJhGfDsAqWeRtYuI", "/verificar/:id"],
+    ["/reuniao/qwe-rtyu-iop", "/reuniao/:id"],
+    ["/veiculos/ABC1D23", "/veiculos/:id"],
+    ["/x/ABC1D23", "/x/:id"],
+    ["/x/abc-1234", "/x/:id"],
+    ["/x/pedido-12345", "/x/:id"],
+    ["/x/ABC-1234", "/x/:id"],
+    ["/reserva/XK9F2L", "/reserva/:id"],
+    ["/x/XK9F2L", "/x/:id"],
+    ["/x/kJhGfDsAqWeRtYuI", "/x/:id"],
+    ["/x/sessao-kJhGfDsAqWeRtYuI", "/x/:id"],
+    ["/x/qwrtplkjhgfdszxc", "/x/:id"],
+    ["/x/５２９９８２２４７２５", "/x/:id"],
+    ["/x/٥٢٩٩٨٢٢٤٧٢٥", "/x/:id"],
+    ["/clientes//maria-silva", "/clientes//:id"],
+    ["/clientes;v=1/maria-silva", "/clientes/:id"],
+    ["/clientes/ativos/maria-silva", "/clientes/:id/:id"],
+    ["/clientes/maria-silva.js", "/clientes/:id.js"],
+    ["/clientesAtivos/maria-silva", "/clientesAtivos/:id"],
+    ["/clientes/maria/pedidos/joana", "/clientes/:id/pedidos/:id"],
+    ["/share/flamengo", "/share/:id"],
+    ["/meet/abc", "/meet/:id"]
+  ])("%s vira %s", (path, expected) => {
+    expect(reduceUrl(`https://loja.test${path}`, never)).toBe(`https://loja.test${expected}`);
+  });
+
+  it.each([
+    "/assets/js/ProductGalleryCarousel.js", "/js/getElementsByClassName.js", "/js/createBrowserRouter.js", "/api/listarProdutosDisponiveis",
+    "/categorias/eletrodomesticos", "/js/internationalization.js", "/css/background-gradients.css", "/p/iphone-15-128gb",
+    "/black-friday-2024", "/fonts/inter-latin-700.woff2", "/_next/static/chunks/framework.js", "/user/app.js", "/js/html2canvas.js", "/img/IMG_1234.jpg", "/p/air-fryer-4l-1500w"
+  ])("%s continua legível", (path) => {
+    expect(reduceUrl(`https://loja.test${path}`, never)).toBe(`https://loja.test${path}`);
   });
 
   it("subdomínio que parece identificador também sai", () => {
