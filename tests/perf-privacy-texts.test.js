@@ -26,7 +26,9 @@ describe("textos de privacidade da medição de performance", () => {
     expect(text).toMatch(/trechos de html/);
     expect(text).toMatch(/o que foi digitado/);
     expect(text).toMatch(/nome.*(não ser reconhecido|não é reconhecido)/);
-    expect(text).toMatch(/códigos curtos ou só com letras \(token, convite, reserva, placa, número de pedido\)/);
+    expect(text).toMatch(/códigos curtos ou só com letras \(token, convite, reserva, placa, número de pedido/);
+    expect(text).toMatch(/até 12 caracteres/);
+    expect(text).toMatch(/divididos em pedaços curtos/);
     expect(text).toContain("confira antes de compartilhar");
     expect(text).not.toMatch(/garant/);
   });
