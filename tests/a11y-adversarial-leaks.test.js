@@ -32,6 +32,11 @@ const TRANSFORMS = {
   "espaços e quebras de linha": { typed: VALUE, shown: VALUE.replace(/ /g, "  \n\t ") },
   "NFD na página, NFC digitado": { typed: VALUE.normalize("NFC"), shown: VALUE.normalize("NFD") },
   "NFC na página, NFD digitado": { typed: VALUE.normalize("NFD"), shown: VALUE.normalize("NFC") },
+  "espaço vira NBSP (outerHTML escreve &nbsp;)": { typed: VALUE, shown: VALUE.replace(/ /g, "\u00A0") },
+  "espaço vira U+202F": { typed: VALUE, shown: VALUE.replace(/ /g, "\u202F") },
+  "espaço vira U+2009": { typed: VALUE, shown: VALUE.replace(/ /g, "\u2009") },
+  "U+200B (largura zero) junto do espaço": { typed: VALUE, shown: VALUE.replace(/ /g, " \u200B") },
+  "digitado com NBSP, página com espaço comum": { typed: VALUE.replace(/ /g, "\u00A0"), shown: VALUE },
   "codificado em URL": { typed: VALUE, shown: VALUE, url: true },
   "corte em 400 e 80 (o valor cruza o limite)": { typed: VALUE, shown: VALUE, cut: true }
 };
@@ -72,8 +77,8 @@ function treeFor(shown) {
 
 function decoded(text) {
   let value = String(text).replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;/g, "'").replace(/&amp;/g, "&");
-  value = value.replace(/(%[0-9A-Fa-f]{2})+/g, (run) => { try { return decodeURIComponent(run); } catch { return run; } });
-  return value.normalize("NFC").toLowerCase().replace(/[\s\u00A0]+/g, " ").replace(/\\(.)/g, "$1");
+  value = value.replace(/&#160;|&#x0*a0;/gi, " ").replace(/(%[0-9A-Fa-f]{2})+/g, (run) => { try { return decodeURIComponent(run); } catch { return run; } });
+  return value.normalize("NFC").toLowerCase().replace(/\u200B|\u200C|\u200D|\u2060|\u00AD/g, "").replace(/\s+/g, " ").replace(/\\(.)/g, "$1");
 }
 
 async function run(transform, withReader) {

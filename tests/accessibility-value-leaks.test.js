@@ -268,3 +268,85 @@ describe("teto da coleta", () => {
     expect(outputs.markdown).not.toContain("incompleta");
   });
 });
+
+describe("B8: nada é clonado no documento vivo", () => {
+  const PAGE = `<!doctype html><html lang="pt-BR"><head><title>Clone</title></head><body><main><h1>Clone</h1>
+    <div id="clica" onclick="void 0"><img src="/foto.png?v=1" srcset="/a.png?x=1 1x"><x-conta></x-conta><video src="/v.mp4?t=1"></video>Abrir</div>
+    <button id="rot" aria-labelledby="ref"></button><div id="ref">Rótulo <x-conta></x-conta><input id="campo"></div>
+  </main></body></html>`;
+
+  async function prepare() {
+    const win = setupPage(PAGE);
+    // Componente da página: o construtor conta quantas vezes rodou (num clone no documento vivo,
+    // o navegador roda o construtor de novo).
+    win.eval("window.constructed = 0; customElements.define('x-conta', class extends HTMLElement { constructor() { super(); window.constructed += 1; } });");
+    document.getElementById("campo").value = "CloneKnr";
+    const before = win.constructed;
+    // Qualquer clone de nó do documento vivo falha o teste.
+    const nativeClone = win.Node.prototype.cloneNode;
+    const liveClones = [];
+    win.Node.prototype.cloneNode = function cloneNode(...args) {
+      if (this.ownerDocument === win.document || this === win.document) liveClones.push(this.nodeName);
+      return nativeClone.apply(this, args);
+    };
+    const { audit, selectorEngine, analysis } = await modules();
+    return { win, audit, selectorEngine, analysis, before, liveClones };
+  }
+
+  it("trechos, rótulos e nomes refeitos: nenhum cloneNode no documento vivo e nenhum construtor da página rodou", async () => {
+    const { win, audit, selectorEngine, before, liveClones } = await prepare();
+    const raw = await audit.runPageAudit({ axe: win.axe, selectorEngine, readerPaths: [audit.elementPath(document.getElementById("rot"))] });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(liveClones).toEqual([]);
+    expect(win.constructed).toBe(before);
+    expect(raw.namesByPath[audit.elementPath(document.getElementById("rot"))]).toBe("Rótulo");
+    const html = raw.results.flatMap((result) => result.nodes).map((node) => node.html).join("\n");
+    expect(html).toContain('src="/foto.png"');
+  });
+
+  it("trecho que chega só como texto também não usa o documento vivo", async () => {
+    const { audit, liveClones } = await prepare();
+    const created = [];
+    const nativeCreate = window.Document.prototype.createElement;
+    window.Document.prototype.createElement = function createElement(...args) {
+      if (this === window.document) created.push(args[0]);
+      return nativeCreate.apply(this, args);
+    };
+    expect(audit.sanitizeHtmlString('<img src="/x.png?t=1"><x-conta></x-conta>')).toBe('<img src="/x.png"><x-conta></x-conta>');
+    expect(created).toEqual([]);
+    expect(liveClones).toEqual([]);
+  });
+});
+
+describe("6ª auditoria: seletores", () => {
+  const PAGE = `<!doctype html><html lang="pt-BR"><head><title>Seletores</title></head><body><main><h1>Seletores</h1>
+    <input id="cpf6" aria-label="CPF"><input id="cvv" aria-label="CVV">
+    <input data-testid="%529.982.247-25%" autocomplete="nao-existe" aria-label="A">
+    <input data-testid="cvv-739" autocomplete="nao-existe" aria-label="B">
+    <input data-testid="item-1" autocomplete="nao-existe" aria-label="C"><input id="qtd" aria-label="Qtd">
+  </main></body></html>`;
+  const fill = (doc) => {
+    doc.getElementById("cpf6").value = "529.982.247-25";
+    doc.getElementById("cvv").value = "739";
+    doc.getElementById("qtd").value = "1";
+  };
+
+  it("B9 e N6: seletor com %valor% e com o CVV recalculado; “item-1” com valor “1” continua", async () => {
+    const { raw } = await analyze({ html: PAGE, fill });
+    const selectors = raw.results.flatMap((result) => result.nodes.map((node) => node.selector));
+    expect(selectors.join(" ")).not.toMatch(/529|739/);
+    expect(selectors).toContain('[data-testid="item-1"]');
+    selectors.forEach((selector) => expect(document.querySelectorAll(selector)).toHaveLength(1));
+  });
+
+  it("seletor do motor que acha mais de um elemento (ou outro elemento) vira o caminho por tags", async () => {
+    // Cada campo num bloco próprio: "input:nth-of-type(1)" acha todos eles.
+    const html = `<!doctype html><html lang="pt-BR"><head><title>Únicos</title></head><body><main><h1>Únicos</h1>
+      ${Array.from({ length: 4 }, (_v, i) => `<div><input autocomplete="nao-existe" aria-label="C${i}"></div>`).join("")}</main></body></html>`;
+    const engine = (real) => ({ ...real, selectorFor: (element, options) => (element.localName === "input" ? { selector: "input:nth-of-type(1)" } : real.selectorFor(element, options)) });
+    const { raw, audit } = await analyze({ html, engine });
+    raw.results.flatMap((result) => result.nodes).forEach((node) => expect(document.querySelectorAll(node.selector)).toHaveLength(1));
+    raw.tabOrder.forEach((item) => expect(document.querySelector(item.selector)).toBe(audit.resolvePath(item.path)));
+    expect(raw.tabOrder.map((item) => item.selector)).toContain("body > main > div:nth-of-type(2) > input");
+  });
+});

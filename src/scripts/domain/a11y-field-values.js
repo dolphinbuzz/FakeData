@@ -78,8 +78,18 @@ function shortGeneral(number) {
   return text.replace(/(\.\d*?)0+(e|$)/, "$1$2").replace(/\.(e|$)/, "$1");
 }
 
+// Número com milhar digitado como texto: "1.234,56" (pt-BR) ou "1,234.56" (en).
+const GROUPED_PT = /^[+-]?\d{1,3}(\.\d{3})+(,\d+)?$/;
+const GROUPED_EN = /^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/;
+
+function plainNumber(text) {
+  if (GROUPED_PT.test(text)) return text.replace(/\./g, "").replace(",", ".");
+  if (GROUPED_EN.test(text)) return text.replace(/,/g, "");
+  return text.replace(",", ".");
+}
+
 function numberVariants(text) {
-  const number = Number(text.replace(",", "."));
+  const number = Number(plainNumber(text));
   if (!Number.isFinite(number)) return [];
   const forms = [];
   [number, Math.fround(number)].forEach((value) => {
@@ -189,6 +199,9 @@ function urlForms(text) {
   if (component) forms.push(component, component.replace(/%20/g, "+"));
   const uri = safeFormat(() => encodeURI(text));
   if (uri) forms.push(uri);
+  // Só o que o navegador sempre codifica no caminho (espaço, acento, controle); "|" e afins crus.
+  const minimal = safeFormat(() => text.replace(/[^\x21-\x7E]/gu, (char) => encodeURIComponent(char)));
+  if (minimal) forms.push(minimal);
   return forms;
 }
 
@@ -198,7 +211,7 @@ function variantsOfValue(raw) {
   if (!text) return [];
   const forms = [original.trim(), text];
   original.split(/[\r\n]+/).map(collapse).forEach((line) => forms.push(line));
-  if (NUMBER_TEXT.test(text)) forms.push(...numberVariants(text));
+  if (NUMBER_TEXT.test(text) || GROUPED_PT.test(text) || GROUPED_EN.test(text)) forms.push(...numberVariants(text));
   forms.push(...calendarVariants(text));
   forms.push(...digitVariants(text));
   const base = forms.slice();
@@ -222,6 +235,8 @@ export const FIELD_SECRET_LIMITS = Object.freeze({ maxEntries: 20000, maxValueLe
 // entries: [{ type, value }] lidos pela página. Devolve as formas únicas e se coube tudo.
 export function buildFieldSecrets(entries, limits = FIELD_SECRET_LIMITS) {
   const found = new Set();
+  // Valores curtos de campo de senha: o casador nunca usa a regra de identificador com eles.
+  const strict = new Set();
   let complete = true;
   let total = 0;
   const list = Array.isArray(entries) ? entries : [];
@@ -236,13 +251,14 @@ export function buildFieldSecrets(entries, limits = FIELD_SECRET_LIMITS) {
     for (const form of variantsOfValue(value)) {
       // Sem collapse aqui: o casador já trata espaços; o &nbsp; das formas HTML precisa ficar.
       const text = form.trim();
+      if (entry.type === "password" && text && [...text].length <= 2) strict.add(text);
       if (!text || found.has(text)) continue;
       total += text.length;
-      if (total > limits.maxTotalChars) return { secrets: [...found], complete: false };
+      if (total > limits.maxTotalChars) return { secrets: [...found], complete: false, strict: [...strict] };
       found.add(text);
     }
   }
-  return { secrets: [...found], complete };
+  return { secrets: [...found], complete, strict: [...strict] };
 }
 
 export function secretVariants(entries) {
@@ -251,40 +267,120 @@ export function secretVariants(entries) {
 
 // ---------- casador ----------
 
-const SPACE = /[\s\u00A0\u202F]/;
+// Espaços: qualquer espaço Unicode (\s já cobre NBSP, U+2009, U+202F, U+3000…) e o NBSP escrito
+// como entidade pelo outerHTML (&nbsp;, &#160;, &#xa0;). Ignoráveis (somem): U+200B, U+200C,
+// U+200D, U+2060 e o hífen suave.
+const SPACE = /\s/;
+const IGNORABLE = /\u200B|\u200C|\u200D|\u2060|\u00AD/;
 
-// Texto em minúsculas, com cada sequência de espaços virando um espaço, e o mapa de volta para
-// as posições do texto original (a troca para minúsculas pode mudar o tamanho, como em "İ").
-function normalizeWithMap(text) {
+function spaceAt(text, index, reading) {
+  if (SPACE.test(text[index])) return 1;
+  const decoded = decodedAt(text, index, reading);
+  return decoded.size > 1 && (SPACE.test(decoded.char) || IGNORABLE.test(decoded.char)) ? decoded.size : 0;
+}
+
+// Codificação de URL no texto: uma sequência %XX que forma um caractere UTF-8 válido é lida
+// como esse caractere (com o mapa apontando para a sequência inteira). Assim o valor casa mesmo
+// quando a página codifica uma versão transformada dele (maiúsculas, outro espaço, NFD).
+const HEX_PAIR = /^%[0-9a-f]{2}$/i;
+function percentAt(text, index) {
+  if (text[index] !== "%" || !HEX_PAIR.test(text.slice(index, index + 3))) return null;
+  const lead = parseInt(text.slice(index + 1, index + 3), 16);
+  const length = lead < 0x80 ? 1 : lead >= 0xC2 && lead < 0xE0 ? 2 : lead >= 0xE0 && lead < 0xF0 ? 3 : lead >= 0xF0 && lead < 0xF5 ? 4 : 0;
+  if (!length) return null;
+  const chunk = text.slice(index, index + length * 3);
+  if (chunk.length < length * 3) return null;
+  for (let byte = 1; byte < length; byte += 1) {
+    const pair = chunk.slice(byte * 3, byte * 3 + 3);
+    if (!HEX_PAIR.test(pair) || (parseInt(pair.slice(1), 16) & 0xC0) !== 0x80) return null;
+  }
+  try {
+    return { char: decodeURIComponent(chunk), size: chunk.length };
+  } catch (_error) {
+    return null;
+  }
+}
+
+// Entidades HTML no texto (o outerHTML escreve &amp;, &lt;, &gt;, &quot;, &nbsp;; a página pode
+// ter &#39;, &#NN; e &#xHH;): lidas como o caractere, com o mapa apontando para a entidade.
+const NAMED_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'", nbsp: "\u00A0" };
+const ENTITY = /^&(amp|lt|gt|quot|apos|nbsp|#\d{1,7}|#x[0-9a-f]{1,6});/i;
+function entityAt(text, index) {
+  if (text[index] !== "&") return null;
+  const match = ENTITY.exec(text.slice(index, index + 12));
+  if (!match) return null;
+  const name = match[1].toLowerCase();
+  let char = NAMED_ENTITIES[name];
+  if (!char) {
+    const code = name.startsWith("#x") ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
+    if (!(code > 0 && code <= 0x10FFFF) || (code >= 0xD800 && code <= 0xDFFF)) return null;
+    char = String.fromCodePoint(code);
+  }
+  return { char, size: match[0].length };
+}
+
+// Três leituras do mesmo texto (6ª auditoria): crua (só caixa, espaços e ignoráveis), com as
+// entidades HTML lidas e com entidades e %XX lidos. Decodificar sempre deixava escapar o valor
+// idêntico vizinho a "%" ou "&" ("%529..." era lido como "R29..."): agora a procura roda nas três
+// e os intervalos se juntam nas posições do texto original.
+const READINGS = ["raw", "entities", "all"];
+
+// Caractere decodificado na posição, conforme a leitura.
+function decodedAt(text, index, reading = "all") {
+  const decoded = reading === "raw" ? null : entityAt(text, index) || (reading === "all" ? percentAt(text, index) : null);
+  if (decoded) return decoded;
+  const code = text.codePointAt(index);
+  return { char: String.fromCodePoint(code), size: code > 0xFFFF ? 2 : 1 };
+}
+
+// Dobra de caixa: minúsculas, e "ß"/"ẞ" viram "ss" (casa com "SS" maiúsculo).
+function fold(char) {
+  const lower = char.toLowerCase();
+  return lower === "ß" ? "ss" : lower;
+}
+
+// Texto dobrado, com cada sequência de espaços (inclusive ignoráveis no meio) virando um espaço,
+// e o mapa de volta para as posições do texto original (a dobra pode mudar o tamanho).
+function normalizeWithMap(text, reading = "all") {
   let out = "";
   const starts = [];
   const ends = [];
   let index = 0;
   while (index < text.length) {
-    if (SPACE.test(text[index])) {
-      let end = index;
-      while (end < text.length && SPACE.test(text[end])) end += 1;
-      out += " ";
-      starts.push(index);
-      ends.push(end);
-      index = end;
+    const current = decodedAt(text, index, reading);
+    if (IGNORABLE.test(current.char)) {
+      index += current.size;
       continue;
     }
-    const code = text.codePointAt(index);
-    const size = code > 0xFFFF ? 2 : 1;
-    const lower = String.fromCodePoint(code).toLowerCase();
-    for (let unit = 0; unit < lower.length; unit += 1) {
-      starts.push(index);
-      ends.push(index + size);
+    let size = spaceAt(text, index, reading);
+    if (size) {
+      const start = index;
+      const ignorable = (at) => {
+        const decoded = decodedAt(text, at, reading);
+        return IGNORABLE.test(decoded.char) ? decoded.size : 0;
+      };
+      while (index < text.length && (size = spaceAt(text, index, reading) || ignorable(index))) index += size;
+      out += " ";
+      starts.push(start);
+      ends.push(index);
+      continue;
     }
-    out += lower;
-    index += size;
+    const width = current.size;
+    const folded = fold(current.char);
+    for (let unit = 0; unit < folded.length; unit += 1) {
+      starts.push(index);
+      ends.push(index + width);
+    }
+    out += folded;
+    index += width;
   }
   return { out, starts, ends };
 }
 
-function normalizeSecret(secret) {
-  return normalizeWithMap(String(secret == null ? "" : secret)).out.trim();
+// O valor entra na árvore nas três leituras (cru, com entidades lidas, com %XX lido).
+function normalizedSecrets(secret) {
+  const text = String(secret == null ? "" : secret);
+  return [...new Set(READINGS.map((reading) => normalizeWithMap(text, reading).out.trim()))].filter(Boolean);
 }
 
 // Árvore de prefixos compactada (radix): cada aresta guarda um trecho de texto.
@@ -317,67 +413,125 @@ function insert(root, text) {
   node.size = text.length;
 }
 
-export function createSecretMatcher(secrets) {
+// Limite de trabalho (caracteres comparados). Texto patológico contra valor quase igual (1 milhão
+// de "a" contra 20.000 "a" e um "b") custaria minutos; estourou, o texto sai inteiro como "***"
+// (nunca sem limpeza) e o casador fica marcado (exhausted), o que vira o aviso de limpeza
+// incompleta.
+export const MATCH_WORK_LIMIT = Object.freeze({ perText: 5000000, perCharacter: 50, total: 100000000 });
+
+// Atributos de identificador: só neles um valor de 1 ou 2 caracteres colado a "-", "_", ".",
+// ":" ou "/" não conta ("1" não descarta data-testid="item-1"). Valor de 3 caracteres ou de
+// campo de senha: sempre palavra inteira, com pontuação como limite.
+const IDENTIFIER_ATTRIBUTE = /^(id|name|data-.+)$/i;
+const IDENTIFIER_LIMIT = 2;
+
+// options.strict: valores (de campo de senha) que nunca usam a regra de identificador.
+export function createSecretMatcher(secrets, limits = MATCH_WORK_LIMIT, { strict = [] } = {}) {
   const root = createNode();
   let count = 0;
-  new Set((Array.isArray(secrets) ? secrets : []).map(normalizeSecret)).forEach((text) => {
-    if (!text) return;
+  let spent = 0;
+  const matcher = { mask, contains, size: 0, exhausted: false };
+  const strictSet = new Set((Array.isArray(strict) ? strict : []).flatMap(normalizedSecrets));
+  const all = new Set((Array.isArray(secrets) ? secrets : []).flatMap(normalizedSecrets));
+  all.forEach((text) => {
     insert(root, text);
     count += 1;
   });
+  matcher.size = count;
 
-  const isWordAt = (text, index) => index >= 0 && index < text.length && WORD_CHAR.test(text[index]);
+  const WORD_IN_IDENTIFIER = /[\p{L}\p{N}_\-.:/]/u;
+  const isWordAt = (text, index, pattern) => index >= 0 && index < text.length && pattern.test(text[index]);
 
   // Tamanho do segredo mais longo que começa em `index` (0 se nenhum). Segredos de até 3
-  // caracteres só valem entre limites de palavra.
-  function matchAt(text, index) {
+  // caracteres só valem entre limites de palavra; num atributo de identificador, valor de 1 ou 2
+  // caracteres (que não seja de senha) também não vale colado a "-", "_", ".", ":" ou "/".
+  function matchAt(text, index, budget, identifier) {
     let node = root;
     let depth = 0;
     let best = 0;
     for (;;) {
       const edge = node.edges.get(text[index + depth]);
-      if (!edge || !text.startsWith(edge.label, index + depth)) break;
+      if (!edge) break;
+      budget.used += edge.label.length;
+      if (!text.startsWith(edge.label, index + depth)) break;
       depth += edge.label.length;
       node = edge.node;
       if (node.size) {
-        const short = [...text.slice(index, index + depth)].length <= SHORT_LIMIT;
-        if (!short || (!isWordAt(text, index - 1) && !isWordAt(text, index + depth))) best = depth;
+        const piece = text.slice(index, index + depth);
+        const length = [...piece].length;
+        const pattern = identifier && length <= IDENTIFIER_LIMIT && !strictSet.has(piece) ? WORD_IN_IDENTIFIER : WORD_CHAR;
+        if (length > SHORT_LIMIT || (!isWordAt(text, index - 1, pattern) && !isWordAt(text, index + depth, pattern))) best = depth;
       }
     }
     return best;
   }
 
-  function mask(value) {
-    const text = String(value == null ? "" : value).replace(BULLETS, MASK);
-    if (!count) return text;
-    const { out, starts, ends } = normalizeWithMap(text);
-    let output = "";
-    let last = 0;
-    let index = 0;
-    while (index < out.length) {
-      const size = matchAt(out, index);
-      if (size) {
-        const from = starts[index];
-        const to = ends[index + size - 1];
-        if (from >= last) {
-          output += `${text.slice(last, from)}${MASK}`;
-          last = to;
+  // Intervalos [início, fim) NO TEXTO ORIGINAL de todas as ocorrências, nas três leituras,
+  // unidos. O limite de trabalho soma as três. null = estourou.
+  function intervals(text, identifier) {
+    const budget = { used: 0, max: Math.min(limits.perText + limits.perCharacter * text.length * READINGS.length, limits.total - spent) };
+    const found = [];
+    for (const reading of READINGS) {
+      const { out, starts, ends } = normalizeWithMap(text, reading);
+      for (let index = 0; index < out.length; index += 1) {
+        const size = matchAt(out, index, budget, identifier);
+        if (budget.used > budget.max) {
+          spent += budget.used;
+          return null;
         }
-        index += size;
-      } else {
-        index += 1;
+        if (size) found.push([starts[index], ends[index + size - 1]]);
       }
     }
-    return output + text.slice(last);
+    spent += budget.used;
+    found.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+    const merged = [];
+    found.forEach(([from, to]) => {
+      const last = merged[merged.length - 1];
+      if (last && from <= last[1]) last[1] = Math.max(last[1], to);
+      else merged.push([from, to]);
+    });
+    return merged;
   }
 
-  function contains(value) {
-    const { out } = normalizeWithMap(String(value == null ? "" : value));
-    for (let index = 0; index < out.length; index += 1) if (matchAt(out, index)) return true;
-    return false;
+  // Bolinhas de senha (anunciadas pelo leitor) viram "***" sem revelar o tamanho, mas só DEPOIS
+  // da procura dos valores: um valor com "•" ou "●" precisa casar com o texto original.
+  function maskBullets(text) {
+    return text.replace(BULLETS, MASK);
   }
 
-  return { mask, contains, size: count };
+  function mask(value) {
+    const text = String(value == null ? "" : value);
+    if (!count) return maskBullets(text);
+    if (matcher.exhausted) return text ? MASK : text;
+    const found = intervals(text, false);
+    if (!found) {
+      matcher.exhausted = true;
+      return MASK;
+    }
+    let output = "";
+    let last = 0;
+    found.forEach(([start, end]) => {
+      output += `${maskBullets(text.slice(last, start))}${MASK}`;
+      last = end;
+    });
+    return output + maskBullets(text.slice(last));
+  }
+
+  // attribute: nome do atributo de onde veio o texto (seletores); id, name e data-* usam a regra
+  // de identificador. Estourou o limite: diz que contém (o chamador descarta o candidato, que é
+  // o lado seguro).
+  function contains(value, { attribute = "" } = {}) {
+    if (!count) return false;
+    if (matcher.exhausted) return true;
+    const found = intervals(String(value == null ? "" : value), IDENTIFIER_ATTRIBUTE.test(String(attribute)));
+    if (!found) {
+      matcher.exhausted = true;
+      return true;
+    }
+    return found.length > 0;
+  }
+
+  return matcher;
 }
 
 // ---------- relatório ----------
@@ -406,8 +560,8 @@ function isCatalog(path) {
 // Valores de atributo e ids citados num seletor, sem os escapes de CSS.
 function selectorTexts(selector) {
   const unescape = (text) => text.replace(/\\([0-9a-f]{1,6}) ?/gi, (_match, hex) => String.fromCodePoint(parseInt(hex, 16))).replace(/\\(.)/g, "$1");
-  const texts = [...selector.matchAll(/="((?:\\.|[^"\\])*)"/g)].map((match) => unescape(match[1]));
-  [...selector.matchAll(/#((?:\\.|[^\s#.[\]>+~:,()"'])+)/gu)].forEach((match) => texts.push(unescape(match[1])));
+  const texts = [...selector.matchAll(/\[([^\s=\]*^$|~]+)[*^$|~]?="((?:\\.|[^"\\])*)"/g)].map((match) => ({ attribute: match[1], text: unescape(match[2]) }));
+  [...selector.matchAll(/#((?:\\.|[^\s#.[\]>+~:,()"'])+)/gu)].forEach((match) => texts.push({ attribute: "id", text: unescape(match[1]) }));
   return texts;
 }
 
@@ -416,7 +570,7 @@ function selectorTexts(selector) {
 // nunca mascarado (um seletor com *** acharia outro elemento ou nenhum).
 function safeSelector(selector, matcher) {
   if (typeof selector !== "string") return selector;
-  return selectorTexts(selector).some((text) => matcher.contains(text)) ? null : selector;
+  return selectorTexts(selector).some(({ attribute, text }) => matcher.contains(text, { attribute })) ? null : selector;
 }
 
 function walk(value, path, matcher) {
@@ -434,5 +588,9 @@ function walk(value, path, matcher) {
 }
 
 export function sanitizeReport(report, matcher) {
-  return walk(report, [], matcher || createSecretMatcher([]));
+  const active = matcher || createSecretMatcher([]);
+  const clean = walk(report, [], active);
+  // Limite de trabalho estourado: algum texto saiu inteiro como "***" e a pessoa é avisada.
+  if (active.exhausted && clean && typeof clean === "object") clean.cleaningIncomplete = true;
+  return clean;
 }
