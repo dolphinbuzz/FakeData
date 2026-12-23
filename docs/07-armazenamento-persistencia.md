@@ -99,10 +99,12 @@ chrome.storage.local.set({ "fakedata-floating-controls": visible });
 ## Chrome Storage (chrome.storage.session) — mapeamento de endpoints
 Só em memória: o navegador apaga ao fechar. Nada do mapeamento vai para `chrome.storage.local` (ADR 015).
 - `fakedata-endpoint-mapping`: `{ active, tabId, origin, startedAt, tabClosed? }`
-- `fakedata-endpoint-request:<id>`: uma requisição já validada e mascarada (`method`, `url`, `headers`, `body`/`formData`, `bodyMode`, `bodyTruncated`, `status`, `durationMs`, `tokenPaths`, `sensitive` com nome/variável — nunca o valor —, `capturedAt`)
+- `fakedata-endpoint-request:<id>`: uma requisição já validada e mascarada (`method`, `url`, `headers`, `body`/`formData`, `bodyMode`, `bodyTruncated`, `status`, `durationMs`, `tokenPaths`, `sensitive` com nome/variável — nunca o valor —, `capturedAt`, `responseContentType` e `responseShape`: nomes e tipos dos campos da resposta, nunca os valores, até 8 KB)
 - `fakedata-endpoint-count`: requisições gravadas na sessão (teto de 500)
+- `fakedata-endpoint-shape-size`: soma em bytes das estruturas gravadas (teto de 1 MB; acima disso a requisição entra sem estrutura). No pior caso (500 corpos de 16 KB em ASCII mais 1 MB) fica abaixo dos 10 MB da área
+- `fakedata-endpoint-edit:<group.key>`: `{ request?, name, description, editedAt }`, o cURL editado, o nome e a descrição do endpoint
 - Acesso `TRUSTED_AND_UNTRUSTED_CONTEXTS` só enquanto o mapeamento está ativo (o content script coletor grava); volta a `TRUSTED_CONTEXTS` ao finalizar
-- Exportar ou Descartar remove as três famílias de chaves e desregistra os scripts de captura
+- Exportar ou Descartar remove todas essas chaves e desregistra os scripts de captura
 
 ## LocalStorage (Preferências UI)
 

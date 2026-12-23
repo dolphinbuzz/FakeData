@@ -1,34 +1,15 @@
 // Exportadores do mapeamento de endpoints: Postman Collection v2.1 (JSON) com o ambiente do
 // Postman e collection nativa do Bruno (pasta com bruno.json, ambiente e arquivos .bru), cada
-// uma empacotada num ZIP sem compressão. Recebem os grupos de groupRequests() e não acessam
+// uma empacotada num ZIP sem compressão. A documentação (endpoint-docs.js, em Markdown) vai
+// sempre dentro das duas, na collection, nas pastas e nas requisições. Recebem os grupos de groupRequests() e não acessam
 // chrome.* nem o DOM.
 import { applyCredentialMode, toVariableName } from "./endpoint-capture.js";
+import { buildApiDocs } from "./endpoint-docs.js";
+import { endpointMarkdown, folderMarkdown, overviewMarkdown } from "./endpoint-markdown.js";
+import { byHost, parseQuery, pathSegments, splitByResource, splitUrl } from "./endpoint-parts.js";
 
 export const POSTMAN_SCHEMA_URL = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json";
 const MIN_RESPONSE_TIME_MS = 1000;
-
-function decode(value) {
-  try {
-    return decodeURIComponent(value.replace(/\+/g, " "));
-  } catch (_error) {
-    return value;
-  }
-}
-
-function splitUrl(url) {
-  const index = url.indexOf("?");
-  return index === -1 ? { query: "" } : { query: url.slice(index + 1) };
-}
-
-function parseQuery(query) {
-  if (!query) return [];
-  return query.split("&").filter(Boolean).map((pair) => {
-    const separator = pair.indexOf("=");
-    return separator === -1
-      ? { key: decode(pair), value: "" }
-      : { key: decode(pair.slice(0, separator)), value: decode(pair.slice(separator + 1)) };
-  });
-}
 
 // Limite do teste de tempo: 3x o tempo observado, arredondado para cima em 100 ms, mínimo 1 s.
 function responseTimeLimit(durationMs) {
@@ -38,13 +19,6 @@ function responseTimeLimit(durationMs) {
 function tokenVariable(path) {
   const lastKey = path.split(".").pop();
   return /refresh/i.test(lastKey) ? "refreshToken" : "authToken";
-}
-
-function describeGroup(group) {
-  const times = group.count === 1 ? "1 vez" : `${group.count} vezes`;
-  const status = group.sample.status ? `status ${group.sample.status}, ` : "";
-  const truncated = group.sample.bodyTruncated ? " O corpo foi cortado no limite de captura." : "";
-  return `Capturada ${times} pelo FakeData (${status}${group.sample.durationMs} ms).${truncated}`;
 }
 
 function prettyJson(body) {
@@ -140,6 +114,18 @@ function prepareGroups(groups, { credentialMode = "mask", baseOrigin = "" }) {
   return { prepared, environment };
 }
 
+// Documentação da collection e, por endpoint, o texto dele (uma vez só: os exemplos saem dela).
+function prepareDocs(groups, options, environment) {
+  const docs = buildApiDocs(groups, { ...options, environment });
+  const byKey = new Map(docs.endpoints.map((endpoint) => [endpoint.key, endpoint]));
+  const endpointOf = (item) => byKey.get(item.group.key);
+  return {
+    overview: overviewMarkdown(docs),
+    request: (item) => endpointMarkdown(endpointOf(item)),
+    folder: (items) => folderMarkdown([...new Set(items.map((item) => item.group.origin))], items.map(endpointOf))
+  };
+}
+
 /**
  * Variáveis do ambiente da exportação, as mesmas no Postman e no Bruno: URL base de cada
  * origem, IDs dinâmicos do path com o valor capturado e, vazias e secretas, as credenciais
@@ -166,44 +152,8 @@ function rawUrl(item) {
   return `${item.base}${path}${item.query ? `?${item.query}` : ""}`;
 }
 
-function pathSegments(template) {
-  return template.split("/").filter(Boolean);
-}
-
-// Agrupa os itens de um domínio pela primeira parte do path depois do prefixo comum.
-// Com uma parte só (ou nenhuma), a lista fica sem subpastas.
-function splitByResource(items) {
-  const fixedSegments = items.map((item) => pathSegments(item.group.pathTemplate).filter((segment) => !segment.startsWith(":")));
-  let prefix = 0;
-  while (fixedSegments.length && fixedSegments.every((segments) => segments.length > prefix + 1 && segments[prefix] === fixedSegments[0][prefix])) {
-    prefix += 1;
-  }
-  const folders = new Map();
-  const loose = [];
-  items.forEach((item, index) => {
-    const resource = fixedSegments[index].length > prefix ? fixedSegments[index][prefix] : "";
-    if (!resource) {
-      loose.push(item);
-      return;
-    }
-    if (!folders.has(resource)) folders.set(resource, []);
-    folders.get(resource).push(item);
-  });
-  if (folders.size <= 1) return { loose: items, folders: [] };
-  return { loose, folders: [...folders.entries()] };
-}
-
-function byHost(prepared) {
-  const hosts = new Map();
-  prepared.forEach((item) => {
-    if (!hosts.has(item.group.host)) hosts.set(item.group.host, []);
-    hosts.get(item.group.host).push(item);
-  });
-  return [...hosts.entries()];
-}
-
 function requestName(group) {
-  return `${group.method} ${group.pathTemplate}`;
+  return group.name || `${group.method} ${group.pathTemplate}`;
 }
 
 function tokenScriptLines(token, setter) {
@@ -276,12 +226,12 @@ function postmanTestScript(item) {
   return lines;
 }
 
-function postmanItem(item) {
+function postmanItem(item, docs) {
   const request = {
     method: item.request.method,
     header: item.request.headers.map(([key, value]) => ({ key, value, type: "text" })),
     url: postmanUrl(item),
-    description: describeGroup(item.group)
+    description: docs.request(item)
   };
   const body = postmanBody(item.request);
   if (body) request.body = body;
@@ -300,13 +250,16 @@ function postmanItem(item) {
  */
 export function buildPostmanCollection(groups, options) {
   const { prepared, environment } = prepareGroups(groups, options);
+  const docs = prepareDocs(groups, options, environment);
+  const toItem = (entry) => postmanItem(entry, docs);
   const item = byHost(prepared).map(([host, items]) => {
     const { loose, folders } = splitByResource(items);
     return {
       name: host,
+      description: docs.folder(items),
       item: [
-        ...folders.map(([resource, folderItems]) => ({ name: resource, item: folderItems.map(postmanItem) })),
-        ...loose.map(postmanItem)
+        ...folders.map(([resource, folderItems]) => ({ name: resource, description: docs.folder(folderItems), item: folderItems.map(toItem) })),
+        ...loose.map(toItem)
       ]
     };
   });
@@ -315,7 +268,7 @@ export function buildPostmanCollection(groups, options) {
   return {
     info: {
       name: options.name,
-      description: "Gerada pelo mapeamento de endpoints do FakeData. Credenciais capturadas viram variáveis vazias: preencha no ambiente antes de rodar.",
+      description: docs.overview,
       schema: POSTMAN_SCHEMA_URL
     },
     item,
@@ -393,7 +346,12 @@ function bruTests(item) {
   return lines;
 }
 
-function bruRequest(item, seq) {
+// Bloco docs: cada linha entra recuada, então nenhum texto começa a linha com o "}" que o fecha.
+function bruDocs(markdown) {
+  return bruBlock("docs", markdown.split(/\r\n|[\n\r\u2028\u2029]/));
+}
+
+function bruRequest(item, seq, docs) {
   const { request, group } = item;
   const bodyMode = request.formData ? "formdata" : request.body ? request.bodyMode : null;
   const blocks = [
@@ -416,34 +374,41 @@ function bruRequest(item, seq) {
     ]));
   }
   blocks.push(bruBlock("tests", bruTests(item)));
-  blocks.push(bruBlock("docs", [describeGroup(group)]));
+  blocks.push(bruDocs(docs.request(item)));
   return `${blocks.join("\n\n")}\n`;
 }
 
-function bruFiles(items, folder) {
+function bruFolderFile(folder, name, markdown) {
+  return { path: `${folder}/folder.bru`, content: `${bruBlock("meta", [`name: ${oneLine(name)}`])}\n\n${bruDocs(markdown)}\n` };
+}
+
+function bruFiles(items, folder, docs) {
   const used = new Set();
   return items.map((item, index) => {
     let name = bruFileName(item.group);
     for (let suffix = 2; used.has(name); suffix += 1) name = `${bruFileName(item.group)} ${suffix}`;
     used.add(name);
-    return { path: `${folder}/${name}.bru`, content: bruRequest(item, index + 1) };
+    return { path: `${folder}/${name}.bru`, content: bruRequest(item, index + 1, docs) };
   });
 }
 
 /**
- * Collection nativa do Bruno: pasta com bruno.json, environments/<site>.bru e um .bru por
- * endpoint (pasta por domínio e subpasta por recurso). Para abrir: descompactar e usar
+ * Collection nativa do Bruno: pasta com bruno.json, collection.bru (visão geral),
+ * environments/<site>.bru e um .bru por endpoint (pasta por domínio e subpasta por recurso,
+ * cada uma com folder.bru). Para abrir: descompactar e usar
  * "Open Collection" no Bruno.
  * @returns {Array<{path: string, content: string}>}
  */
 export function buildBrunoFiles(groups, options) {
   const { prepared, environment } = prepareGroups(groups, options);
+  const docs = prepareDocs(groups, options, environment);
   const root = safeFileName(options.name);
   const files = [
     {
       path: `${root}/bruno.json`,
       content: `${JSON.stringify({ version: "1", name: options.name, type: "collection", ignore: ["node_modules", ".git"] }, null, 2)}\n`
-    }
+    },
+    { path: `${root}/collection.bru`, content: `${bruDocs(docs.overview)}\n` }
   ];
   // O Bruno usa o nome do arquivo como nome do ambiente. Segredos vão em vars:secret, só com
   // o nome: o valor que o usuário preencher fica guardado no Bruno, fora da pasta.
@@ -458,8 +423,12 @@ export function buildBrunoFiles(groups, options) {
   byHost(prepared).forEach(([host, items]) => {
     const hostFolder = `${root}/${safeFileName(host)}`;
     const { loose, folders } = splitByResource(items);
-    folders.forEach(([resource, folderItems]) => files.push(...bruFiles(folderItems, `${hostFolder}/${safeFileName(resource)}`)));
-    files.push(...bruFiles(loose, hostFolder));
+    files.push(bruFolderFile(hostFolder, host, docs.folder(items)));
+    folders.forEach(([resource, folderItems]) => {
+      const folder = `${hostFolder}/${safeFileName(resource)}`;
+      files.push(bruFolderFile(folder, resource, docs.folder(folderItems)), ...bruFiles(folderItems, folder, docs));
+    });
+    files.push(...bruFiles(loose, hostFolder, docs));
   });
   return files;
 }

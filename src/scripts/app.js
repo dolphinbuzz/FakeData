@@ -222,7 +222,7 @@ const shortcutsModal = initShortcutsModal({
   }
 });
 
-// Subaba Endpoints: mapeamento de endpoints com exportação para Postman e Bruno.
+// Subaba Endpoints: mapeamento de endpoints com exportação para Postman, Bruno, Swagger e HTML.
 const endpointMappingPanel = initEndpointMappingPanel({
   refs: {
     toggleButton: document.querySelector("#endpoint-toggle-button"),
@@ -232,6 +232,8 @@ const endpointMappingPanel = initEndpointMappingPanel({
     discardButton: document.querySelector("#endpoint-discard-button"),
     exportPostmanButton: document.querySelector("#endpoint-export-postman-button"),
     exportBrunoButton: document.querySelector("#endpoint-export-bruno-button"),
+    exportDocsButton: document.querySelector("#endpoint-export-docs-button"),
+    exportDocsMenu: document.querySelector("#endpoint-export-docs-menu"),
     ignoreStatic: document.querySelector("#endpoint-ignore-static"),
     ignoreAnalytics: document.querySelector("#endpoint-ignore-analytics"),
     sameOrigin: document.querySelector("#endpoint-same-origin"),

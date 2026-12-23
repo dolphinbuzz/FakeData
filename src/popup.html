@@ -271,6 +271,15 @@
               </button>
               <button id="endpoint-export-postman-button" qa-selector="endpoints-button-export-postman" class="copy-all-button" type="button" title="Baixa um ZIP com a collection e o ambiente do Postman" disabled>Exportar Postman</button>
               <button id="endpoint-export-bruno-button" qa-selector="endpoints-button-export-bruno" class="copy-all-button" type="button" title="Baixa um ZIP com a pasta da collection do Bruno, já com o ambiente" disabled>Exportar Bruno</button>
+              <div class="menu-anchor endpoint-export-docs">
+                <button id="endpoint-export-docs-button" qa-selector="endpoints-button-export-docs" class="copy-all-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="endpoint-export-docs-menu" title="Baixa o Swagger, a documentação em HTML ou tudo num ZIP" disabled>Swagger e HTML <span class="menu-caret" aria-hidden="true">▾</span></button>
+                <div id="endpoint-export-docs-menu" qa-selector="endpoints-menu-export-docs" class="action-menu format-menu" role="menu" aria-label="Exportar Swagger e documentação" hidden>
+                  <button qa-selector="endpoints-menuitem-export-openapi-yaml" class="action-menu-item format-menu-item" type="button" role="menuitem" data-endpoint-export="openapi-yaml"><span class="format-menu-name">Swagger em YAML</span><span class="format-menu-detail">OpenAPI 3.0, o mais fácil de ler</span></button>
+                  <button qa-selector="endpoints-menuitem-export-openapi-json" class="action-menu-item format-menu-item" type="button" role="menuitem" data-endpoint-export="openapi-json"><span class="format-menu-name">Swagger em JSON</span><span class="format-menu-detail">OpenAPI 3.0, o mesmo conteúdo</span></button>
+                  <button qa-selector="endpoints-menuitem-export-docs-html" class="action-menu-item format-menu-item" type="button" role="menuitem" data-endpoint-export="html"><span class="format-menu-name">Documentação em HTML</span><span class="format-menu-detail">Uma página para abrir no navegador</span></button>
+                  <button qa-selector="endpoints-menuitem-export-all" class="action-menu-item format-menu-item" type="button" role="menuitem" data-endpoint-export="all"><span class="format-menu-name">Tudo num ZIP</span><span class="format-menu-detail">Postman, Bruno, Swagger e HTML</span></button>
+                </div>
+              </div>
               <button id="endpoint-discard-button" qa-selector="endpoints-button-discard" class="copy-all-button history-delete-button" type="button" disabled>Descartar</button>
             </div>
           </div>
@@ -290,7 +299,7 @@
             </div>
           </details>
           <div id="endpoint-list" qa-selector="endpoints-list-requests" class="endpoint-list"></div>
-          <p class="endpoint-note">Clique numa requisição para conferir e editar o cURL. Ao exportar, a captura e as edições são apagadas da extensão. Fechar o navegador também apaga tudo.</p>
+          <p class="endpoint-note">Clique numa requisição para conferir, dar nome e descrição e editar o cURL. Ao exportar, a captura e as edições são apagadas da extensão. Fechar o navegador também apaga tudo.</p>
         </div>
         </div>
       </section>
