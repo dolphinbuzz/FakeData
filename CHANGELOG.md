@@ -49,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Política de privacidade: passa a dizer que Exportar mapeamentos e o `fixture.json` dos Page Objects levam os valores fixados, o que é mascarado e o limite disso. O resumo da página de privacidade não afirma mais que nada pessoal é armazenado, porque mapeamentos e relatórios salvos podem conter dados pessoais.
 - Mapeamentos salvos em páginas abertas com usuário e senha na URL (`https://usuario:senha@site`) guardavam essas credenciais no endereço e no identificador, e elas saíam em Exportar mapeamentos, no ZIP de seletores, nos Page Objects e no Copiar como. Agora a URL é salva sem elas, os mapeamentos existentes são limpos ao abrir a extensão (sem perder nenhum) e a importação e as exportações também limpam. Arquivos exportados antes disso podem conter a senha: apague-os e troque a senha se foram compartilhados
 
 ### Fixed
