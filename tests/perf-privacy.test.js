@@ -116,6 +116,34 @@ describe("reduceUrl: segmentos que parecem dado", () => {
     expect(reduceUrl("https://3f2504e0-4f89-41d3-9a0c-0305e82c3301.loja.test/a", never)).toBe("https://*.loja.test/a");
   });
 
+  it.each([
+    ["/(S(lit3pyzstazrvabvlm2wsfgh))/pedido.aspx", "/:id/pedido.aspx"],
+    ["/(X(1)S(lit3pyzstazrvabvlm2wsfgh))/pedido.aspx", "/:id/pedido.aspx"],
+    ["/(A(x)F(abcd))/p.aspx", "/:id/p.aspx"],
+    ["/x/LVXV-3OU0-0INQ-KXUF", "/x/:id"],
+    ["/x/LVXV/3OU0/0INQ/KXUF", "/x/:id/:id/:id/:id"],
+    ["/x/a2f-91b-c04", "/x/:id"],
+    ["/x/kJhG!fDsAq2WeRt", "/x/:id"],
+    ["/x/oErbbyiPP;TGmJ0B", "/x/:id"],
+    ["/x/p.jsp;jsessionid=lit3pyzstazrvabvlm2wsfgh", "/x/p.jsp"],
+    ["/x/arquivo.XQOUlUs_zZAGlmSdWBEoVYcV3AnPJGbD.js", "/x/arquivo.*_*.js"],
+    ["/users/maria/token-joaosilva", "/users/:id/:id"],
+    ["/users/maria/token/joaosilva", "/users/:id/token/:id"]
+  ])("%s vira %s", (path, expected) => {
+    expect(reduceUrl(`https://loja.test${path}`, never)).toBe(`https://loja.test${expected}`);
+  });
+
+  it.each(["/p/notebook-gamer-i5-16gb-512gb", "/p/smart-tv-55-4k-uhd", "/js/i18n.pt-BR.js", "/js/js-yaml.min.js", "/css/css-any-link.css", "/js/svg-html5.js", "/img/foto (1).png"])("%s continua legível", (path) => {
+    expect(decodeURIComponent(reduceUrl(`https://loja.test${path}`, never))).toBe(`https://loja.test${path}`);
+  });
+
+  it("host local de duas partes é conferido; domínio registrado, não", () => {
+    expect(reduceUrl("http://tok-9f8e7d6c5b4a.localhost:3000/a", never)).toBe("http://*.localhost:3000/a");
+    expect(reduceUrl("http://loja.localhost/a", never)).toBe("http://loja.localhost/a");
+    expect(reduceUrl("http://localhost:8080/a", never)).toBe("http://localhost:8080/a");
+    expect(reduceUrl("https://abc123def4.com/a", never)).toBe("https://abc123def4.com/a");
+  });
+
   it("segmento ou subdomínio igual ao valor de um campo da página sai", () => {
     const check = createFieldValueCheck(["Joana Prado", "vitrine-x"]);
     expect(reduceUrl("https://loja.test/perfis-publicos/joana.prado", check)).toBe(`https://loja.test/perfis-publicos/${MASKED_SEGMENT}`);
