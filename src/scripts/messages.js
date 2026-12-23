@@ -25,3 +25,7 @@ export const ACTIONS = Object.freeze({
   // isolado + checagens próprias) e devolve resultados, seletores dos caminhos pedidos e ordem do Tab.
   ACCESSIBILITY_ANALYZE: "ACCESSIBILITY_ANALYZE"
 });
+
+// Porta (chrome.tabs.connect) entre o painel e a página medida, só para acompanhar o INP
+// enquanto o resultado está na tela. Desconectar encerra a coleta na página (ADR 022).
+export const PERFORMANCE_INP_PORT = "fakedata-performance-inp";

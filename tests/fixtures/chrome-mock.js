@@ -29,6 +29,10 @@ export function createChromeMock(overrides = {}) {
       page: { title: "Cadastro", url: activeTab.url }, axeVersion: "4.14.1", durationMs: 10,
       rules: [], results: [], selectorsByPath: {}, tabOrder: []
     },
+    // Resultado de chrome.scripting.executeScript para injeções com `func` (aba Performance).
+    executeScriptResult = null,
+    // chrome.tabs.reload: false deixa a página "carregando" (o teste termina com emitTabUpdated).
+    completeReload = true,
     // Abas que chrome.tabs.get encontra (padrão: as abas abertas).
     existingTabIds = null,
     // Respostas configuráveis para tabs.sendMessage
@@ -75,6 +79,20 @@ export function createChromeMock(overrides = {}) {
   const detachListeners = new Set();
   const attachedTabs = new Set();
   const debuggerCalls = [];
+  // Eventos de abas e portas abertas com chrome.tabs.connect.
+  const tabEvents = { updated: new Set(), removed: new Set() };
+  const ports = [];
+
+  function eventTarget(listeners) {
+    return {
+      addListener: vi.fn((listener) => { listeners.add(listener); }),
+      removeListener: vi.fn((listener) => { listeners.delete(listener); })
+    };
+  }
+
+  function emitTabUpdated(tabId, changeInfo) {
+    [...tabEvents.updated].forEach((listener) => listener(tabId, changeInfo, { id: tabId }));
+  }
 
   function notifyStorageChange(changes, areaName) {
     storageListeners.forEach((listener) => listener(changes, areaName));
@@ -121,8 +139,29 @@ export function createChromeMock(overrides = {}) {
     },
     tabs: {
       onActivated: { addListener: vi.fn() },
-      onUpdated: { addListener: vi.fn() },
-      onRemoved: { addListener: vi.fn() },
+      onUpdated: eventTarget(tabEvents.updated),
+      onRemoved: eventTarget(tabEvents.removed),
+      reload: vi.fn((tabId, reloadProperties, callback = () => {}) => {
+        callback();
+        Promise.resolve().then(() => {
+          emitTabUpdated(tabId, { status: "loading" });
+          if (completeReload) emitTabUpdated(tabId, { status: "complete" });
+        });
+      }),
+      connect: vi.fn((tabId, connectInfo) => {
+        const messages = new Set();
+        const disconnects = new Set();
+        const port = {
+          tabId, name: connectInfo.name, connected: true,
+          onMessage: eventTarget(messages), onDisconnect: eventTarget(disconnects),
+          disconnect: vi.fn(() => { port.connected = false; }),
+          emit: (message) => messages.forEach((listener) => listener(message)),
+          drop: () => { port.connected = false; disconnects.forEach((listener) => listener(port)); }
+        };
+        ports.push(port);
+        return port;
+      }),
+      getCurrent: vi.fn((callback) => callback(undefined)),
       query: vi.fn((queryInfo, callback) => callback(openTabs)),
       get: vi.fn((tabId, callback) => {
         const ids = existingTabIds || openTabs.map((tab) => tab.id);
@@ -177,7 +216,7 @@ export function createChromeMock(overrides = {}) {
         callback();
       }),
       sendCommand: vi.fn((target, method, params, callback) => {
-        debuggerCalls.push({ type: "command", tabId: target.tabId, method });
+        debuggerCalls.push({ type: "command", tabId: target.tabId, method, params });
         if (debuggerCommandError) {
           chrome.runtime.lastError = { message: debuggerCommandError };
           callback();
@@ -271,7 +310,9 @@ export function createChromeMock(overrides = {}) {
     },
     scripting: {
       executeScript: vi.fn((details, callback) => {
-        if (scriptingExecuteScript && typeof callback === "function") callback();
+        if (scriptingExecuteScript && details.func && executeScriptResult && typeof callback === "function") {
+          Promise.resolve(executeScriptResult(details)).then((result) => callback([{ result }]));
+        } else if (scriptingExecuteScript && typeof callback === "function") callback();
         else if (!scriptingExecuteScript && typeof callback === "function") {
           chrome.runtime.lastError = { message: "Cannot access contents" };
           callback();
@@ -313,6 +354,10 @@ export function createChromeMock(overrides = {}) {
       attachedTabs.delete(tabId);
       [...detachListeners].forEach((listener) => listener({ tabId }, reason));
     },
+    emitTabUpdated,
+    emitTabRemoved: (tabId) => [...tabEvents.removed].forEach((listener) => listener(tabId, {})),
+    getTabListenerCount: () => tabEvents.updated.size + tabEvents.removed.size,
+    getPorts: () => ports,
     setStorageData: (data) => { Object.assign(storageData, data); },
     // Simula uma gravação feita em outra visão da extensão (popup, painel lateral ou aba).
     emitStorageChange: (items, areaName = "local") => {
