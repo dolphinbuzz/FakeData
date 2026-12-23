@@ -268,3 +268,52 @@ describe("teto da coleta", () => {
     expect(outputs.markdown).not.toContain("incompleta");
   });
 });
+
+describe("B8: nada é clonado no documento vivo", () => {
+  const PAGE = `<!doctype html><html lang="pt-BR"><head><title>Clone</title></head><body><main><h1>Clone</h1>
+    <div id="clica" onclick="void 0"><img src="/foto.png?v=1" srcset="/a.png?x=1 1x"><x-conta></x-conta><video src="/v.mp4?t=1"></video>Abrir</div>
+    <button id="rot" aria-labelledby="ref"></button><div id="ref">Rótulo <x-conta></x-conta><input id="campo"></div>
+  </main></body></html>`;
+
+  async function prepare() {
+    const win = setupPage(PAGE);
+    // Componente da página: o construtor conta quantas vezes rodou (num clone no documento vivo,
+    // o navegador roda o construtor de novo).
+    win.eval("window.constructed = 0; customElements.define('x-conta', class extends HTMLElement { constructor() { super(); window.constructed += 1; } });");
+    document.getElementById("campo").value = "CloneKnr";
+    const before = win.constructed;
+    // Qualquer clone de nó do documento vivo falha o teste.
+    const nativeClone = win.Node.prototype.cloneNode;
+    const liveClones = [];
+    win.Node.prototype.cloneNode = function cloneNode(...args) {
+      if (this.ownerDocument === win.document || this === win.document) liveClones.push(this.nodeName);
+      return nativeClone.apply(this, args);
+    };
+    const { audit, selectorEngine, analysis } = await modules();
+    return { win, audit, selectorEngine, analysis, before, liveClones };
+  }
+
+  it("trechos, rótulos e nomes refeitos: nenhum cloneNode no documento vivo e nenhum construtor da página rodou", async () => {
+    const { win, audit, selectorEngine, before, liveClones } = await prepare();
+    const raw = await audit.runPageAudit({ axe: win.axe, selectorEngine, readerPaths: [audit.elementPath(document.getElementById("rot"))] });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(liveClones).toEqual([]);
+    expect(win.constructed).toBe(before);
+    expect(raw.namesByPath[audit.elementPath(document.getElementById("rot"))]).toBe("Rótulo");
+    const html = raw.results.flatMap((result) => result.nodes).map((node) => node.html).join("\n");
+    expect(html).toContain('src="/foto.png"');
+  });
+
+  it("trecho que chega só como texto também não usa o documento vivo", async () => {
+    const { audit, liveClones } = await prepare();
+    const created = [];
+    const nativeCreate = window.Document.prototype.createElement;
+    window.Document.prototype.createElement = function createElement(...args) {
+      if (this === window.document) created.push(args[0]);
+      return nativeCreate.apply(this, args);
+    };
+    expect(audit.sanitizeHtmlString('<img src="/x.png?t=1"><x-conta></x-conta>')).toBe('<img src="/x.png"><x-conta></x-conta>');
+    expect(created).toEqual([]);
+    expect(liveClones).toEqual([]);
+  });
+});

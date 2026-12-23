@@ -86,7 +86,6 @@ const dom = {
   parentElement: read("Node", "parentElement"),
   textContent: read("Node", "textContent"),
   setTextContent: (node, text) => member("Node", "textContent").set.call(node, text),
-  cloneNode: invoke("Node", "cloneNode"),
   contains: invoke("Node", "contains"),
   rootNode: invoke("Node", "getRootNode"),
   all: (root, selector) => Array.from(invoke(ownerOf(root), "querySelectorAll")(root, selector)),
@@ -102,7 +101,19 @@ const dom = {
   styleSheets: () => Array.from(read("Document", "styleSheets")(document) || []),
   forms: () => Array.from(read("Document", "forms")(document) || []),
   byId: (id) => invoke("Document", "getElementById")(document, id),
-  createElement: (tag) => invoke("Document", "createElement")(document, tag)
+  // Cópias para limpar trechos e textos: num documento à parte, sem janela. Ali imagem, vídeo e
+  // áudio não baixam nada, troca de src não faz requisição e construtor de componente da página
+  // não roda (cloneNode no documento vivo faria as três coisas).
+  inertCopy: (node, deep) => {
+    const implementation = read("Document", "implementation")(document);
+    const inert = invoke("DOMImplementation", "createHTMLDocument")(implementation, "");
+    return invoke("Document", "importNode")(inert, node, deep);
+  },
+  inertElement: (tag) => {
+    const implementation = read("Document", "implementation")(document);
+    const inert = invoke("DOMImplementation", "createHTMLDocument")(implementation, "");
+    return invoke("Document", "createElement")(inert, tag);
+  }
 };
 
 // ---------- caminho do elemento (para juntar com a árvore do chrome.debugger) ----------
@@ -156,7 +167,7 @@ function hasValueField(root, self) {
 // Texto do elemento sem nenhum campo dentro (nem o valor, nem as opções da lista).
 function textWithoutFields(root) {
   if (dom.matches(root, VALUE_FIELDS)) return "";
-  const clone = dom.cloneNode(root, true);
+  const clone = dom.inertCopy(root, true);
   dom.all(clone, `${VALUE_FIELDS}, script, style, template`).forEach((field) => dom.remove(field));
   return textOf(clone);
 }
@@ -267,7 +278,7 @@ export function sanitizedHtml(element) {
   if (!element || element.nodeType !== 1) return "";
   // Elemento grande (html, body, região inteira): só a etiqueta de abertura, sem clonar a página.
   const large = dom.descendantCount(element) > LARGE_ELEMENT;
-  const clone = dom.cloneNode(element, !large);
+  const clone = dom.inertCopy(element, !large);
   scrubTree(clone);
   const html = dom.outerHTML(clone) || "";
   return large ? html.replace(/<\/[^>]+>$/, "…") : html;
@@ -281,7 +292,7 @@ export function sanitizedSnippet(element, matcher = createSecretMatcher([])) {
 // Trecho que chega só como texto (sem referência ao elemento): interpretado num <template>,
 // que não executa script nem carrega imagem, e limpo do mesmo jeito.
 function fullHtmlFromString(html) {
-  const template = dom.createElement("template");
+  const template = dom.inertElement("template");
   template.innerHTML = String(html || "");
   scrubTree(template.content);
   return template.innerHTML;
@@ -323,7 +334,7 @@ function contextOf(engineOrContext, matcher) {
 function valueAttributes(element, matcher) {
   const names = new Set();
   dom.attributes(element).forEach((attribute) => {
-    if (matcher.contains(attribute.value)) names.add(attribute.name.toLowerCase());
+    if (matcher.contains(attribute.value, { attribute: true })) names.add(attribute.name.toLowerCase());
   });
   return names;
 }
@@ -830,7 +841,8 @@ export async function runPageAudit({ axe, selectorEngine, readerPaths = [], limi
   // juntam numa lista só, e com ela os trechos e rótulos são limpos e cortados, e os seletores
   // conferidos de novo (o que ainda levar um valor vira o caminho por tags).
   const final = buildFieldSecrets(uniqueEntries([...startEntries, ...collectFieldEntries()]), limits);
-  finish(ctx, createSecretMatcher(final.secrets));
+  const finalMatcher = createSecretMatcher(final.secrets);
+  finish(ctx, finalMatcher);
   Object.keys(selectorsByPath).forEach((path) => { selectorsByPath[path] = selectorsByPath[path].selector; });
   const html = dom.documentElement();
   return {
@@ -855,7 +867,7 @@ export async function runPageAudit({ axe, selectorEngine, readerPaths = [], limi
     // descartada em seguida. Nunca entra no relatório, no storage nem em log.
     secrets: final.secrets,
     // false = passou do teto de campos ou de tamanho: a limpeza ficou incompleta e a interface avisa.
-    cleaningComplete: final.complete,
+    cleaningComplete: final.complete && !finalMatcher.exhausted && !ctx.matcher.exhausted,
     axeFailed: Boolean(results.failed)
   };
 }

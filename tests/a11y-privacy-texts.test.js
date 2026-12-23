@@ -58,5 +58,7 @@ describe("textos de privacidade da análise de acessibilidade", () => {
     expect(text).toContain("se o leitor anunciar o valor");
     expect(text).toContain("uma palavra igual a um valor digitado também vira ***");
     expect(text).toContain("teto");
+    expect(text).toContain("4 milhões de caracteres");
+    expect(text).toContain("trabalho demais");
   });
 });
