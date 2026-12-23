@@ -126,10 +126,10 @@ describe("parar", () => {
     expectPageBackToNormal();
     const last = mock.scripting.executeScript.mock.calls.at(-1)[0];
     expect(last.target).toEqual({ tabId: TAB });
-    const stop = vi.fn();
-    globalThis.__fakedataPerformance = { stop };
+    const release = vi.fn();
+    globalThis.__fakedataPerformance = { release };
     last.func();
-    expect(stop).toHaveBeenCalled();
+    expect(release).toHaveBeenCalled();
     delete globalThis.__fakedataPerformance;
   });
 
@@ -298,6 +298,17 @@ describe("sobras de um painel que travou", () => {
     await flush();
     expect(held).toBe(false);
     expect(mock.__testUtils.getSessionData()[SIMULATION_KEY]).toBeUndefined();
+  });
+
+  it("trava concedida só depois do fim da medição é solta na hora", async () => {
+    setup();
+    let released = false;
+    let answer;
+    Object.defineProperty(navigator, "locks", { configurable: true, value: { request: (_name, _options, callback) => { answer = () => Promise.resolve(callback({})).then(() => { released = true; }); return new Promise(() => {}); } } });
+    await measure().promise;
+    answer();
+    await flush();
+    expect(released).toBe(true);
   });
 
   it("parar antes de conectar não pede detach (poderia derrubar outra análise)", async () => {

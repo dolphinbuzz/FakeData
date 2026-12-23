@@ -258,6 +258,7 @@ export function buildReport(samples, { id, measuredAt, mode, simulation }) {
     viewport: sample.viewport,
     spa: sample.spa,
     restored: sample.restored,
+    partialCleanup: samples.some((item) => item.partialCleanup === true),
     metrics,
     interactions: last.inp ? last.inp.interactions : 0,
     runMetrics: samples.map((item) => ({ ...item.metrics })),

@@ -89,6 +89,7 @@ export function renderFindings(findings) {
 // ---------- medições salvas e comparação ----------
 
 function savedDetail(entry) {
+  if (entry.damaged) return "Não dá para abrir esta medição. Você pode apagá-la.";
   const how = entry.mode === "reload" ? plural(entry.runs || 1, "medição", "medições") : "sem recarregar";
   return `${formatMeasuredAt(entry.measuredAt)}, LCP ${formatMs(entry.lcp)}, ${how}${entry.simulated ? ", com simulação" : ""}`;
 }
@@ -98,8 +99,8 @@ export function renderSavedList(index, picked) {
   return index.map((entry) => {
     const id = `perf-pick-${h(entry.id)}`;
     return `<li${qaSelectorAttr("performance-item-saved", entry.id)}><input type="checkbox" id="${id}" data-perf-pick="${h(entry.id)}"${picked.has(entry.id) ? " checked" : ""}${qaSelectorAttr("performance-item-checkbox-pick", entry.id)}>` +
-      `<label for="${id}"><b>${h(String(entry.url || "").replace(/^https?:\/\//, ""))}</b><small>${h(savedDetail(entry))}</small></label>` +
-      `<button class="perf-mini" type="button" data-perf-open="${h(entry.id)}" aria-label="${h(`Abrir medição de ${formatMeasuredAt(entry.measuredAt)}`)}"${qaSelectorAttr("performance-item-button-open-saved", entry.id)}>Abrir</button></li>`;
+      `<label for="${id}"><b>${entry.damaged ? "Medição danificada" : h(String(entry.url || "").replace(/^https?:\/\//, ""))}</b><small>${h(savedDetail(entry))}</small></label>` +
+      (entry.damaged ? "" : `<button class="perf-mini" type="button" data-perf-open="${h(entry.id)}" aria-label="${h(`Abrir medição de ${formatMeasuredAt(entry.measuredAt)}`)}"${qaSelectorAttr("performance-item-button-open-saved", entry.id)}>Abrir</button>`) + "</li>";
   }).join("");
 }
 

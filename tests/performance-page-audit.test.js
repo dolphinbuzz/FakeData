@@ -235,6 +235,19 @@ describe("privacidade", () => {
     expect(document.querySelector(shift.selector)).toBe(document.querySelector("section"));
   });
 
+  it("campo enorme com muitos arquivos não trava, e avisa que a limpeza foi parcial", async () => {
+    setup("<textarea></textarea><p>a</p>");
+    let text = "canariocomeco ";
+    for (let index = 0; text.length < 5_000_000; index += 1) text += `palavra${index} `;
+    document.querySelector("textarea").value = text;
+    entries.resource = Array.from({ length: 2000 }, (_, index) => resource(`https://loja.test/pasta-${index % 700}/canariocomeco/arquivo.png`));
+    const startedAt = Date.now();
+    const sample = await read();
+    expect(Date.now() - startedAt).toBeLessThan(4000);
+    expect(sample.partialCleanup).toBe(true);
+    expect(JSON.stringify(sample)).not.toContain("canariocomeco");
+  });
+
   it("campo dentro de shadow DOM aberto também conta como valor", async () => {
     setup('<x-campo></x-campo><p id="segredo-shadow">a</p>');
     const root = document.querySelector("x-campo").attachShadow({ mode: "open" });
@@ -274,6 +287,41 @@ describe("ciclo de vida da coleta", () => {
     vi.resetModules();
     await import("../src/scripts/performance-collector.js");
     expect(observers).toHaveLength(count);
+  });
+
+  it("elemento da página com o id da coleta não impede a medição", async () => {
+    setup('<p id="__fakedataPerformance">a</p>');
+    // No Chrome o id vira propriedade herdada de window, inclusive no mundo isolado.
+    Object.defineProperty(Object.prototype, COLLECTOR_KEY, { configurable: true, writable: true, value: document.querySelector("p") });
+    try {
+      expect((await read()).metrics.fcp).toBe(900);
+    } finally {
+      delete Object.prototype[COLLECTOR_KEY];
+    }
+  });
+
+  it("segunda janela lê de novo o que o navegador guardou, sem desligar o INP da primeira", async () => {
+    setup("<p>a</p>");
+    entries["largest-contentful-paint"] = [{ startTime: 1800, element: document.querySelector("p") }];
+    const connect = () => {
+      const port = { name: PERFORMANCE_INP_PORT, posted: [], postMessage(message) { port.posted.push(message); }, onDisconnect: { addListener: (listener) => { port.close = listener; } } };
+      [...connectListeners].forEach((listener) => listener(port));
+      return port;
+    };
+    const first = await read({ watch: true });
+    const a = connect();
+    const second = await read({ watch: true });
+    expect(second.metrics).toEqual(first.metrics);
+    const b = connect();
+    emit("event", [{ entryType: "event", interactionId: 7, duration: 264 }]);
+    expect(a.posted.at(-1)).toEqual(b.posted.at(-1));
+    expect(a.posted.at(-1).inp.value).toBe(264);
+    b.close();
+    emit("event", [{ entryType: "event", interactionId: 8, duration: 400 }]);
+    expect(a.posted.at(-1).inp.value).toBe(400);
+    expect(b.posted.at(-1).inp.value).toBe(264);
+    a.close();
+    expect(observers.some((observer) => observer.active)).toBe(false);
   });
 
   it("sozinha, sem ninguém ler, a coleta desliga depois de alguns minutos", async () => {

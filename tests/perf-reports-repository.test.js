@@ -53,13 +53,25 @@ describe("medições salvas", () => {
   it("medição fora do índice (duas janelas salvando juntas) volta para a lista e pode ser apagada", async () => {
     setup();
     await call(savePerfReport, make("a"));
-    mock.__testUtils.setStorageData({ [perfReportKey("perdida")]: make("perdida"), [perfReportKey("estragada")]: { id: "estragada" } });
+    mock.__testUtils.setStorageData({ [perfReportKey("perdida")]: make("perdida"), [perfReportKey("estragada")]: { id: "outro-id", page: 3 } });
     const { value } = await call(listPerfReports);
-    expect(value.map((entry) => entry.id).sort()).toEqual(["a", "perdida"]);
+    expect(value.map((entry) => entry.id).sort()).toEqual(["a", "estragada", "perdida"]);
+    // Medição que não dá para ler aparece como danificada: não abre, mas pode ser apagada.
+    expect(value.find((entry) => entry.id === "estragada").damaged).toBe(true);
+    expect((await call(loadPerfReport, "estragada")).value).toBeNull();
+    await call(deletePerfReports, ["estragada"]);
+    expect(mock.__testUtils.getStorageData()[perfReportKey("estragada")]).toBeUndefined();
     expect(value.find((entry) => entry.id === "perdida")).toMatchObject({ lcp: 4390, url: "https://loja.test/vitrine" });
     expect((await call(deletePerfReports, ["a"])).value.map((entry) => entry.id)).toEqual(["perdida"]);
     await call(deletePerfReports, ["perdida"]);
     expect(mock.__testUtils.getStorageData()[perfReportKey("perdida")]).toBeUndefined();
+  });
+
+  it("vale o id da chave, não o de dentro da medição", async () => {
+    setup();
+    mock.__testUtils.setStorageData({ [perfReportKey("chave")]: make("dentro") });
+    expect((await call(listPerfReports)).value[0]).toMatchObject({ id: "chave", lcp: 4390 });
+    expect((await call(loadPerfReport, "chave")).value.id).toBe("chave");
   });
 
   it("item do índice sem medição (apagada em outra janela) sai da lista", async () => {

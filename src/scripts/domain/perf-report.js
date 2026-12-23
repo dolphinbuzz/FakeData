@@ -26,6 +26,8 @@ export function exportFilename(report, extension) {
 }
 
 // Como foi medido, em frases. A tela e todos os formatos usam as mesmas.
+const PARTIAL_NOTE = "Havia texto demais nos campos da página: só parte dele foi usada para limpar os endereços e seletores. Confira antes de compartilhar.";
+
 export function conditionNotes(report) {
   const runs = report.runMetrics.length;
   const notes = [
@@ -36,6 +38,7 @@ export function conditionNotes(report) {
   if (runs > 1) notes.push(`O gráfico, o peso e a lista são da ${report.detailRun}ª medição, a de LCP mais perto da mediana.`);
   if (report.spa) notes.push("A página trocou de tela sem recarregar depois disso: os números são da primeira tela.");
   if (report.restored) notes.push("A página voltou do cache de navegação: os números são do carregamento original.");
+  if (report.partialCleanup) notes.push(PARTIAL_NOTE);
   return notes;
 }
 
@@ -103,7 +106,7 @@ export function reportSummaryMarkdown(report) {
     .map((metric) => `${metric.short} ${formatMetric(metric.id, report.metrics[metric.id])} (${ratingOf(report, metric).toLowerCase()})`);
   return [
     `**Performance: ${md(summarize(report).title)}** (${mdHead(report)})`,
-    `${metrics.join(", ")}. Medida em ${formatMeasuredAt(report.measuredAt)}, desta máquina. ${conditionNotes(report)[0]}`,
+    `${metrics.join(", ")}. Medida em ${formatMeasuredAt(report.measuredAt)}, desta máquina. ${conditionNotes(report)[0]}${report.partialCleanup ? ` ${PARTIAL_NOTE}` : ""}`,
     ...report.findings.slice(0, 3).map((item) => `- ${md(item.title)}`)
   ].join("\n");
 }

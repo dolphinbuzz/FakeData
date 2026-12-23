@@ -42,6 +42,12 @@ describe("exportações", () => {
     expect(reportToMarkdown(make(undefined, { mode: "current" }))).toContain("carregamento que já tinha acontecido");
   });
 
+  it("limpeza parcial aparece em todos os formatos", () => {
+    const report = make([performanceSample({ partialCleanup: true })]);
+    Object.values(formats).forEach((format) => expect(format(report)).toMatch(/texto demais|"partialCleanup": true/));
+    expect(reportToMarkdown(make())).not.toContain("texto demais");
+  });
+
   it("texto da página é escapado em cada formato", () => {
     const report = make();
     report.page.url = "https://loja.test/<img src=x>|`a`";

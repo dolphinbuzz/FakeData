@@ -1,6 +1,6 @@
 // Medições de performance salvas em chrome.storage.local, com callbacks e checagem de
 // chrome.runtime.lastError. Um índice com o resumo de cada uma e uma chave por medição.
-import { planSave, removeEntries, repairIndex, sanitizeIndex } from "../domain/perf-report-store.js";
+import { isReadableReport, planSave, removeEntries, repairIndex, sanitizeIndex } from "../domain/perf-report-store.js";
 
 export const PERF_INDEX_KEY = "fakedata-perf-reports";
 
@@ -36,14 +36,14 @@ export function listPerfReports(callback) {
         return;
       }
       const index = sanitizeIndex(result && result[PERF_INDEX_KEY]);
-      const lost = ids.filter((id) => !index.some((entry) => entry.id === id)).map(perfReportKey);
+      const lost = ids.filter((id) => id && !index.some((entry) => entry.id === id));
       if (!lost.length) {
         callback(null, repairIndex(index, ids, []));
         return;
       }
-      chrome.storage.local.get(lost, (reports) => {
+      chrome.storage.local.get(lost.map(perfReportKey), (reports) => {
         const lostError = lastError();
-        callback(lostError, lostError ? [] : repairIndex(index, ids, lost.map((key) => reports[key])));
+        callback(lostError, lostError ? [] : repairIndex(index, ids, lost.map((id) => ({ id, report: reports[perfReportKey(id)] }))));
       });
     });
   });
@@ -73,7 +73,7 @@ export function loadPerfReport(id, callback) {
   chrome.storage.local.get({ [key]: null }, (result) => {
     const error = lastError();
     const report = error ? null : result && result[key];
-    callback(error, report && typeof report === "object" ? report : null);
+    callback(error, isReadableReport(report) ? { ...report, id } : null);
   });
 }
 

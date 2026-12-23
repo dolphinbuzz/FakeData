@@ -56,7 +56,7 @@ function typedInPage(moduleUrl) {
 /* v8 ignore stop */
 
 function stopInPage() {
-  if (globalThis.__fakedataPerformance) globalThis.__fakedataPerformance.stop();
+  if (Object.hasOwn(globalThis, "__fakedataPerformance")) globalThis.__fakedataPerformance.release();
 }
 
 // O Chrome restaura a rolagem ao recarregar: medir a partir do meio da página daria outro LCP
@@ -102,10 +102,15 @@ function unregisterCollector() {
 
 function holdLock() {
   let release = () => {};
+  // A medição pode acabar antes de o navegador conceder a trava: aí ela é solta ao chegar.
+  let released = false;
   if (navigator.locks) {
-    navigator.locks.request(LOCK_NAME, { mode: "shared" }, () => new Promise((resolve) => { release = resolve; })).catch(() => {});
+    navigator.locks.request(LOCK_NAME, { mode: "shared" }, () => (released ? undefined : new Promise((resolve) => { release = resolve; }))).catch(() => {});
   }
-  return () => release();
+  return () => {
+    released = true;
+    release();
+  };
 }
 
 // Ao abrir o painel: tira a coleta registrada e a simulação deixadas por um painel que travou.

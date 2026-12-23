@@ -241,17 +241,23 @@ function currentInp(collector) {
 // Mantém só a leitura do INP, enquanto o painel estiver conectado.
 function watchInp(collector) {
   collector.keepOnlyInteractions();
+  let send = () => {};
+  const listener = () => send();
+  // Já conta como acompanhante antes de conectar: outra janela não desliga a coleta no meio.
+  collector.listeners.add(listener);
   const close = () => {
     chrome.runtime.onConnect.removeListener(onConnect);
-    collector.stop();
+    collector.listeners.delete(listener);
+    collector.release();
   };
   const timer = setTimeout(close, CONNECT_WAIT_MS);
   function onConnect(port) {
     if (port.name !== PERFORMANCE_INP_PORT) return;
     clearTimeout(timer);
-    collector.onInteraction = () => port.postMessage({ inp: currentInp(collector) });
+    chrome.runtime.onConnect.removeListener(onConnect);
+    send = () => port.postMessage({ inp: currentInp(collector) });
     port.onDisconnect.addListener(close);
-    if (collector.data.interactions.length) collector.onInteraction();
+    if (collector.data.interactions.length) send();
   }
   chrome.runtime.onConnect.addListener(onConnect);
 }
@@ -259,7 +265,12 @@ function watchInp(collector) {
 function buildSample({ data }, reloaded) {
   const navigation = navigationEntry();
   const isFieldValue = createFieldValueCheck(fieldValues());
-  const reduce = (url) => reduceUrl(url, isFieldValue);
+  // O mesmo arquivo aparece em várias listas, e páginas grandes repetem endereços.
+  const reducedUrls = new Map();
+  const reduce = (url) => {
+    if (!reducedUrls.has(url)) reducedUrls.set(url, reduceUrl(url, isFieldValue));
+    return reducedUrls.get(url);
+  };
   const offset = navigation ? navigation.activationStart || 0 : 0;
   const since = (value) => (value ? Math.max(0, round(value - offset)) : null);
   const loadEnd = navigation ? navigation.loadEventEnd : 0;
@@ -276,6 +287,7 @@ function buildSample({ data }, reloaded) {
     page: { url: reduce(document.location.href) },
     spa: navigation ? changedRoute(navigation) : false,
     restored: data.restored,
+    partialCleanup: isFieldValue.partial,
     hidden: hiddenAt.some((time) => reloaded || !loadEnd || time < loadEnd || !data.fcp || time < data.fcp),
     viewport: { width: innerWidth, height: innerHeight, ratio: globalThis.devicePixelRatio || 1 },
     metrics: {
@@ -308,7 +320,7 @@ function pick(entry) {
 
 // settle: espera a página recarregada terminar. watch: continua medindo o INP para o painel.
 export async function readPerformanceSample({ settle = false, watch = false } = {}) {
-  const collector = globalThis[COLLECTOR_KEY];
+  const collector = Object.hasOwn(globalThis, COLLECTOR_KEY) ? globalThis[COLLECTOR_KEY] : null;
   if (!collector) return null;
   if (settle && !(await settled(collector))) return null;
   // Dá tempo de as entradas guardadas pelo navegador chegarem aos observadores.
@@ -316,6 +328,6 @@ export async function readPerformanceSample({ settle = false, watch = false } = 
   if (collector.stopped) return null;
   const sample = buildSample(collector, settle);
   if (watch && !sample.hidden) watchInp(collector);
-  else collector.stop();
+  else collector.release();
   return sample;
 }

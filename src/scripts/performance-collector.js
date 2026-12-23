@@ -9,10 +9,15 @@
   const KEY = "__fakedataPerformance";
   const ABANDONED_MS = 3 * 60 * 1000;
   const MAX_ENTRIES = 5000;
-  if (globalThis[KEY]) return;
+  // hasOwn: um elemento com este id na página vira propriedade herdada de window.
+  if (Object.hasOwn(globalThis, KEY)) {
+    globalThis[KEY].reopen();
+    return;
+  }
 
   const data = { lcp: null, shifts: [], longTasks: [], frames: [], interactions: [], resources: [], fcp: null, restored: false, lastActivity: 0 };
   const observers = [];
+  let interactionsOnly = false;
   const INTERACTION_TYPES = ["event", "first-input"];
 
   function clearEntries() {
@@ -38,7 +43,7 @@
   function addInteraction(entry) {
     if (!entry.interactionId && entry.entryType !== "first-input") return;
     push(data.interactions, { interactionId: entry.interactionId || 0, duration: entry.duration, entryType: entry.entryType });
-    if (collector.onInteraction) collector.onInteraction();
+    collector.listeners.forEach((listener) => listener());
   }
 
   function onPageShow(event) {
@@ -47,18 +52,31 @@
 
   const collector = {
     data,
-    onInteraction: null,
+    // Um por janela da extensão que acompanha o INP.
+    listeners: new Set(),
+    // Outra janela vai medir a mesma página: relê o que o navegador guardou.
+    reopen() {
+      if (!interactionsOnly) return;
+      interactionsOnly = false;
+      observe(Object.keys(handlers).filter((type) => !INTERACTION_TYPES.includes(type)));
+    },
     // Depois do resultado só o INP continua: os outros observadores param e as listas esvaziam.
     keepOnlyInteractions() {
       clearTimeout(timer);
+      interactionsOnly = true;
       observers.filter(({ type }) => !INTERACTION_TYPES.includes(type)).forEach(({ observer }) => observer.disconnect());
       clearEntries();
+    },
+    // Fim de uma leitura ou de uma janela: só desliga tudo se nenhuma outra acompanha o INP.
+    release() {
+      if (collector.listeners.size) collector.keepOnlyInteractions();
+      else collector.stop();
     },
     stop() {
       clearTimeout(timer);
       observers.forEach(({ observer }) => observer.disconnect());
       window.removeEventListener("pageshow", onPageShow);
-      collector.onInteraction = null;
+      collector.listeners.clear();
       collector.stopped = true;
       clearEntries();
       data.interactions = [];
@@ -69,17 +87,20 @@
   const timer = setTimeout(() => collector.stop(), ABANDONED_MS);
   globalThis[KEY] = collector;
 
-  Object.keys(handlers).forEach((type) => {
-    try {
-      const observer = new PerformanceObserver((list) => {
-        data.lastActivity = performance.now();
-        list.getEntries().forEach(handlers[type]);
-      });
-      observer.observe(type === "event" ? { type, buffered: true, durationThreshold: 16 } : { type, buffered: true });
-      observers.push({ type, observer });
-    } catch {
-      // Tipo de entrada que este navegador não tem: a medida fica sem valor, nunca zero.
-    }
-  });
+  function observe(types) {
+    types.forEach((type) => {
+      try {
+        const observer = new PerformanceObserver((list) => {
+          data.lastActivity = performance.now();
+          list.getEntries().forEach(handlers[type]);
+        });
+        observer.observe(type === "event" ? { type, buffered: true, durationThreshold: 16 } : { type, buffered: true });
+        observers.push({ type, observer });
+      } catch {
+        // Tipo de entrada que este navegador não tem: a medida fica sem valor, nunca zero.
+      }
+    });
+  }
+  observe(Object.keys(handlers));
   window.addEventListener("pageshow", onPageShow);
 })();
