@@ -200,9 +200,14 @@ describe("buildBrunoFiles", () => {
   it("gera a pasta da collection com bruno.json, ambiente e um .bru por endpoint", () => {
     expect(Object.keys(byPath).sort()).toEqual([
       "FakeData - app.example.test/app.example.test/auth/POST api auth login.bru",
+      "FakeData - app.example.test/app.example.test/auth/folder.bru",
+      "FakeData - app.example.test/app.example.test/folder.bru",
       "FakeData - app.example.test/app.example.test/users/GET api users userId.bru",
+      "FakeData - app.example.test/app.example.test/users/folder.bru",
       "FakeData - app.example.test/bruno.json",
       "FakeData - app.example.test/cdn.outra.test-8443/POST upload.bru",
+      "FakeData - app.example.test/cdn.outra.test-8443/folder.bru",
+      "FakeData - app.example.test/collection.bru",
       "FakeData - app.example.test/environments/app.example.test.bru"
     ]);
     expect(JSON.parse(byPath["FakeData - app.example.test/bruno.json"])).toEqual({
@@ -230,7 +235,9 @@ describe("buildBrunoFiles", () => {
   });
 
   it("escreve o .bru com meta, método, query, path, headers e testes", () => {
-    expect(byPath["FakeData - app.example.test/app.example.test/users/GET api users userId.bru"]).toBe([
+    const file = byPath["FakeData - app.example.test/app.example.test/users/GET api users userId.bru"];
+    // A documentação (bloco docs, sempre o último) é conferida em endpoint-docs.test.js.
+    expect(file.slice(0, file.indexOf("docs {"))).toBe([
       "meta {",
       "  name: GET /api/users/:userId",
       "  type: http",
@@ -267,11 +274,9 @@ describe("buildBrunoFiles", () => {
       "  });",
       "}",
       "",
-      "docs {",
-      "  Capturada 2 vezes pelo FakeData (status 200, 150 ms).",
-      "}",
       ""
     ].join("\n"));
+    expect(file).toMatch(/\ndocs \{\n[\s\S]*Capturada 2 vezes pelo FakeData \(status 200, 150 ms\)\.[\s\S]*\n\}\n$/);
   });
 
   it("login ganha corpo JSON indentado e script que guarda o token no ambiente", () => {

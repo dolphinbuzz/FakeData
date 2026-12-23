@@ -3,19 +3,23 @@
 //
 // O registro bruto vem da página (endpoint-recorder.js, no mundo MAIN), então é tratado
 // como entrada não confiável: tudo é validado e limitado antes de ir para o storage.
+import { isDataName, sanitizeShape } from "./endpoint-shape.js";
 
 // Chaves em chrome.storage.session (some ao fechar o navegador).
 export const ENDPOINT_SESSION_KEY = "fakedata-endpoint-mapping";
 export const ENDPOINT_REQUEST_PREFIX = "fakedata-endpoint-request:";
 // Contador de requisições gravadas na sessão inteira (todas as páginas).
 export const ENDPOINT_COUNT_KEY = "fakedata-endpoint-count";
+// Soma, em bytes, das estruturas de resposta gravadas (teto TOTAL_SHAPE_BYTES_LIMIT).
+export const ENDPOINT_SHAPE_SIZE_KEY = "fakedata-endpoint-shape-size";
 // IDs dos content scripts registrados enquanto o mapeamento está ativo.
 export const ENDPOINT_SCRIPT_IDS = Object.freeze({
   recorder: "fakedata-endpoint-recorder",
   collector: "fakedata-endpoint-collector"
 });
 // Limites: corpo guardado (caracteres), requisições por página carregada e na sessão inteira.
-// 500 x 16 KB fica abaixo da cota de 10 MB do chrome.storage.session.
+// 500 x 16 KB somados ao teto das estruturas de resposta (1 MB, em endpoint-shape.js) ficam
+// abaixo da cota de 10 MB do chrome.storage.session.
 export const BODY_LIMIT = 16 * 1024;
 export const MAX_REQUESTS_PER_PAGE = 200;
 export const MAX_TOTAL_REQUESTS = 500;
@@ -97,8 +101,53 @@ function headerPlaceholder(name, value, keepPlaceholders = false) {
   return null;
 }
 
-function isSensitiveField(name) {
+export function isSensitiveField(name) {
   return SENSITIVE_FIELD_PATTERN.test(String(name));
+}
+
+/** Nome de header que leva credencial. */
+export function isSensitiveHeader(name) {
+  const lower = String(name).toLowerCase();
+  return lower === "authorization" || Boolean(NAMED_HEADER_VARIABLES[lower]) || SENSITIVE_HEADER_PATTERN.test(lower);
+}
+
+// Credenciais reconhecidas pelo próprio formato: JWT e prefixos conhecidos (Stripe, OpenAI,
+// GitHub, GitLab, AWS, Slack, Google).
+export const JWT = /\beyJ[\w-]{5,}\.[\w-]+\.[\w-]*/;
+export const KNOWN_TOKEN = /\b(?:(?:sk|rk|pk)_(?:live|test)_\w{4,}|sk[-_](?=[\w-]*[\dA-Z])[\w-]{12,}|gh[opusr]_\w{10,}|github_pat_\w{10,}|glpat-[\w-]{10,}|(?:AKIA|ASIA)[A-Z\d]{12,}|xox[a-z]-[\w-]{8,}|AIza[\w-]{20,})/;
+// Parte do caminho que anuncia uma credencial de uso único ("/reset/<token>").
+const SECRET_PATH_WORD = /(?:^|[-_])(?:token|jwt|secret|reset|convite|invite|invitation|verify|verification|verificar|confirm|confirmation|confirmar|confirmacao|activate|activation|ativar|ativacao|magic|magic-?link|recover|recovery|recuperar|redefinir|unsubscribe|descadastrar|share|compartilhar)(?:[-_](?:token|password|senha|link))?$/i;
+
+/** Texto sem cara de palavra: maiúsculas, minúsculas e dígitos em pedaços muito curtos. */
+export function isRandomText(text) {
+  const parts = text.match(/[A-Z]?[a-z]+|[A-Z]+|\d+/g) || [];
+  return text.length >= 12 && parts.length >= 5 && parts.join("").length < parts.length * 3;
+}
+
+function isSecretSegment(text, previous) {
+  if (JWT.test(text) || KNOWN_TOKEN.test(text)) return true;
+  if (!SECRET_PATH_WORD.test(previous) || !/^[\w.~+=-]{8,}$/.test(text)) return false;
+  return (/\d/.test(text) && /[a-z]/i.test(text)) || (text.match(/[A-Z]?[a-z]+|[A-Z]+/g) || []).length >= 4;
+}
+
+// Credencial no caminho vira {{resetToken}} já na captura: não vai para o storage, o cURL, o
+// nome da requisição nem os arquivos. A variável fica vazia e secreta no ambiente.
+function maskPath(pathname, sensitive) {
+  let previous = "";
+  return pathname.split("/").map((segment) => {
+    const text = safeDecode(segment);
+    const before = previous;
+    previous = /^[A-Za-z][\w-]*$/.test(text) && !isDataName(text) ? text : "";
+    if (!isSecretSegment(text, before)) return segment;
+    previous = "";
+    const word = toVariableName(before || "path");
+    const base = /token$/i.test(word) ? word : `${word}Token`;
+    let variable = base;
+    const taken = (name) => sensitive.some((item) => item.location === "path" && item.variable === name);
+    for (let index = 2; taken(variable); index += 1) variable = `${base}${index}`;
+    sensitive.push({ location: "path", name: variable, variable });
+    return `{{${variable}}}`;
+  }).join("/");
 }
 
 function safeDecode(value) {
@@ -204,7 +253,7 @@ function sanitizeUrl(value, sensitive, keep = false) {
   if (!/^https?:$/.test(parsed.protocol)) return null;
   const query = parsed.search ? maskPairs(parsed.search.slice(1), "query", sensitive, keep) : "";
   // Na edição, {{variável}} no path volta a ter chaves (o URL as codifica como %7B%7B…%7D%7D).
-  const pathname = keep ? restorePathPlaceholders(parsed.pathname) : parsed.pathname;
+  const pathname = maskPath(keep ? restorePathPlaceholders(parsed.pathname) : parsed.pathname, sensitive);
   // Sem usuário/senha embutidos e sem fragmento (#), que não vai ao servidor.
   return `${parsed.origin}${pathname}${query ? `?${query}` : ""}`;
 }
@@ -287,7 +336,7 @@ export function sanitizeCapturedRequest(rawRequest, { keepPlaceholders = false }
   }
 
   const tokenPaths = Array.isArray(rawRequest.tokenPaths)
-    ? rawRequest.tokenPaths.filter((path) => isString(path) && path.length <= 100 && TOKEN_PATH_PATTERN.test(path)).slice(0, MAX_TOKEN_PATHS)
+    ? rawRequest.tokenPaths.filter((path) => isString(path) && path.length <= 100 && TOKEN_PATH_PATTERN.test(path) && !path.split(".").some(isDataName)).slice(0, MAX_TOKEN_PATHS)
     : [];
 
   return {
@@ -303,6 +352,8 @@ export function sanitizeCapturedRequest(rawRequest, { keepPlaceholders = false }
     durationMs: toNonNegativeInteger(rawRequest.durationMs, 3600000),
     responseContentType: isString(rawRequest.responseContentType) ? rawRequest.responseContentType.slice(0, 200) : "",
     tokenPaths,
+    // Só nomes e tipos dos campos da resposta; nunca valores.
+    responseShape: sanitizeShape(rawRequest.responseShape),
     sensitive
   };
 }
@@ -372,7 +423,8 @@ export function normalizePath(pathname) {
 /**
  * Agrupa por método + origem + path normalizado, evitando duplicatas da mesma chamada.
  * Ordena por host, path e método. Cada grupo guarda uma amostra (a primeira, ou a primeira
- * com token na resposta) e os ids de todas as capturas.
+ * com token na resposta), os ids e as requisições de todas as capturas (a documentação une os
+ * tipos e os status de todas).
  */
 export function groupRequests(requests) {
   const groups = new Map();
@@ -383,12 +435,13 @@ export function groupRequests(requests) {
     } catch (_error) {
       return;
     }
-    const { template, variables } = normalizePath(parsed.pathname);
+    const { template, variables } = normalizePath(restorePathPlaceholders(parsed.pathname));
     const key = `${request.method} ${parsed.origin}${template}`;
     const existing = groups.get(key);
     if (existing) {
       existing.count += 1;
       existing.ids.push(request.id);
+      existing.requests.push(request);
       if (!existing.sample.tokenPaths.length && request.tokenPaths && request.tokenPaths.length) {
         existing.sample = request;
         existing.pathVariables = variables;
@@ -404,6 +457,7 @@ export function groupRequests(requests) {
       pathVariables: variables,
       count: 1,
       ids: [request.id],
+      requests: [request],
       sample: request
     });
   });
