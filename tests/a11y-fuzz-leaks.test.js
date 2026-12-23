@@ -4,6 +4,9 @@
 // a mesma execução sempre gera os mesmos casos; uma falha mostra o caso para reproduzir.
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+// Milhares de casos: com a cobertura instrumentando o código, passam dos 5 s padrão.
+vi.setConfig({ testTimeout: 120000 });
 import { STRUCTURAL_KEYS, createSecretMatcher, secretVariants } from "../src/scripts/domain/a11y-field-values.js";
 
 function prng(seed) {
@@ -148,4 +151,55 @@ describe("gerador aleatório: análise da página inteira (trechos, rótulos, se
     }
     expect(failures.slice(0, 5)).toEqual([]);
   }, 120000);
+});
+
+// Propriedade (6ª auditoria): um valor que aparece no texto EXATAMENTE como foi digitado é
+// sempre mascarado, qualquer que seja o vizinho e o conteúdo do valor. Única exceção declarada:
+// valor de até 3 caracteres colado a letra ou número (dentro de palavra).
+const NEIGHBORS = ["", "%", "100%", "%2", "&", "&#", "&amp", ";", "\\", "\\u00", "7", "x", "<", ">", "\"", "'",
+  "•", "😀", "\u0301", "\u200B", " ", "\u00A0", "%25", "&lt;", "+", "#"];
+const VALUE_ALPHABET = [..."abcdeXYZ0123456789ãéß%&;#<>\"'•.-/@ "];
+
+function propertyValue(random) {
+  const size = 1 + Math.floor(random() * 14);
+  const value = Array.from({ length: size }, () => VALUE_ALPHABET[Math.floor(random() * VALUE_ALPHABET.length)]).join("").trim();
+  return value || "k";
+}
+
+const insideWord = (value, left, right) => [...value].length <= 3 &&
+  (/[\p{L}\p{N}]$/u.test(left) || /^[\p{L}\p{N}]/u.test(right) || /^[\p{M}]/u.test(right));
+
+describe("propriedade: valor idêntico ao digitado sempre sai, com qualquer vizinho", () => {
+  const dom = new JSDOM("<!doctype html><body></body>");
+  const doc = dom.window.document;
+
+  it("12 valores × 26 × 26 vizinhos × (texto e atributo) = 16.224 casos", () => {
+    const random = prng(6);
+    const failures = [];
+    let cases = 0;
+    for (let n = 0; n < 12; n += 1) {
+      const value = n === 0 ? "529.982.247-25" : n === 1 ? "senha100%" : n === 2 ? "amp;segredo9" : propertyValue(random);
+      const matcher = createSecretMatcher(secretVariants([{ type: "text", value }]));
+      for (const left of NEIGHBORS) {
+        for (const right of NEIGHBORS) {
+          for (const place of ["texto", "atributo"]) {
+            cases += 1;
+            if (insideWord(value, left, right)) continue;
+            const span = doc.createElement("span");
+            const shown = `${left}${value}${right}`;
+            if (place === "texto") span.textContent = shown;
+            else span.setAttribute("title", shown);
+            const output = matcher.mask(span.outerHTML);
+            const back = doc.createElement("div");
+            back.innerHTML = output;
+            const node = back.firstElementChild;
+            const decodedText = node ? (place === "texto" ? node.textContent : node.getAttribute("title") || "") : back.textContent;
+            if (decodedText.includes(value) || output.includes(value)) failures.push({ value, left, right, place, output });
+          }
+        }
+      }
+    }
+    expect(cases).toBe(16224);
+    expect(failures.slice(0, 5)).toEqual([]);
+  });
 });

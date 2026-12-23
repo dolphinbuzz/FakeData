@@ -317,3 +317,36 @@ describe("B8: nada é clonado no documento vivo", () => {
     expect(liveClones).toEqual([]);
   });
 });
+
+describe("6ª auditoria: seletores", () => {
+  const PAGE = `<!doctype html><html lang="pt-BR"><head><title>Seletores</title></head><body><main><h1>Seletores</h1>
+    <input id="cpf6" aria-label="CPF"><input id="cvv" aria-label="CVV">
+    <input data-testid="%529.982.247-25%" autocomplete="nao-existe" aria-label="A">
+    <input data-testid="cvv-739" autocomplete="nao-existe" aria-label="B">
+    <input data-testid="item-1" autocomplete="nao-existe" aria-label="C"><input id="qtd" aria-label="Qtd">
+  </main></body></html>`;
+  const fill = (doc) => {
+    doc.getElementById("cpf6").value = "529.982.247-25";
+    doc.getElementById("cvv").value = "739";
+    doc.getElementById("qtd").value = "1";
+  };
+
+  it("B9 e N6: seletor com %valor% e com o CVV recalculado; “item-1” com valor “1” continua", async () => {
+    const { raw } = await analyze({ html: PAGE, fill });
+    const selectors = raw.results.flatMap((result) => result.nodes.map((node) => node.selector));
+    expect(selectors.join(" ")).not.toMatch(/529|739/);
+    expect(selectors).toContain('[data-testid="item-1"]');
+    selectors.forEach((selector) => expect(document.querySelectorAll(selector)).toHaveLength(1));
+  });
+
+  it("seletor do motor que acha mais de um elemento (ou outro elemento) vira o caminho por tags", async () => {
+    // Cada campo num bloco próprio: "input:nth-of-type(1)" acha todos eles.
+    const html = `<!doctype html><html lang="pt-BR"><head><title>Únicos</title></head><body><main><h1>Únicos</h1>
+      ${Array.from({ length: 4 }, (_v, i) => `<div><input autocomplete="nao-existe" aria-label="C${i}"></div>`).join("")}</main></body></html>`;
+    const engine = (real) => ({ ...real, selectorFor: (element, options) => (element.localName === "input" ? { selector: "input:nth-of-type(1)" } : real.selectorFor(element, options)) });
+    const { raw, audit } = await analyze({ html, engine });
+    raw.results.flatMap((result) => result.nodes).forEach((node) => expect(document.querySelectorAll(node.selector)).toHaveLength(1));
+    raw.tabOrder.forEach((item) => expect(document.querySelector(item.selector)).toBe(audit.resolvePath(item.path)));
+    expect(raw.tabOrder.map((item) => item.selector)).toContain("body > main > div:nth-of-type(2) > input");
+  });
+});

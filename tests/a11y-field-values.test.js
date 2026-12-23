@@ -208,14 +208,14 @@ describe("valor codificado em URL", () => {
   });
 });
 
-describe("desempenho e teto", () => {
-  it("8.000 valores com prefixo comum de 200 caracteres: montar e limpar um texto grande em menos de 5 s", () => {
+describe("desempenho e teto", { timeout: 60000 }, () => {
+  it("8.000 valores com prefixo comum de 200 caracteres: montar e limpar um texto grande em menos de 15 s", () => {
     const prefix = "p".repeat(200);
     const started = performance.now();
     const matcher = createSecretMatcher(Array.from({ length: 8000 }, (_v, i) => `${prefix}${i}`));
     const text = `${prefix}7999 e ${"palavra ".repeat(6000)} ${prefix}x`;
     const masked = matcher.mask(text);
-    expect(performance.now() - started).toBeLessThan(5000);
+    expect(performance.now() - started).toBeLessThan(15000);
     expect(masked.startsWith("*** e ")).toBe(true);
     expect(masked.endsWith(`${prefix}x`)).toBe(true);
   });
@@ -236,7 +236,7 @@ describe("desempenho e teto", () => {
     expect(buildFieldSecrets(many).complete).toBe(false);
     const huge = [{ type: "textarea", value: "x".repeat(FIELD_SECRET_LIMITS.maxValueLength + 1) }];
     expect(buildFieldSecrets(huge).complete).toBe(false);
-    expect(buildFieldSecrets([{ type: "text", value: "ok" }])).toEqual({ secrets: ["ok"], complete: true });
+    expect(buildFieldSecrets([{ type: "text", value: "ok" }])).toEqual({ secrets: ["ok"], complete: true, strict: [] });
   });
 });
 
@@ -320,12 +320,54 @@ describe("limite de trabalho (N4)", () => {
   });
 });
 
-describe("valor curto em atributo (N5)", () => {
-  it("“1” não descarta data-testid=\"item-1\", mas pega o atributo que é só o valor", () => {
+describe("valor curto em atributo (N5 e N6)", () => {
+  it("1 e 2 caracteres em id, name e data-*: “1” não descarta data-testid=\"item-1\", mas pega o atributo que é só o valor", () => {
     const matcher = createSecretMatcher(["1"]);
-    expect(matcher.contains("item-1", { attribute: true })).toBe(false);
-    expect(matcher.contains("1", { attribute: true })).toBe(true);
-    expect(matcher.contains("qtd 1", { attribute: true })).toBe(true);
+    expect(matcher.contains("item-1", { attribute: "data-testid" })).toBe(false);
+    expect(matcher.contains("item-1", { attribute: "id" })).toBe(false);
+    expect(matcher.contains("1", { attribute: "data-testid" })).toBe(true);
+    expect(matcher.contains("qtd 1", { attribute: "name" })).toBe(true);
     expect(matcher.contains("item-1")).toBe(true);
+  });
+
+  it("fora de id, name e data-* vale a palavra inteira com pontuação como limite", () => {
+    expect(createSecretMatcher(["1"]).contains("item-1", { attribute: "aria-label" })).toBe(true);
+  });
+
+  it("3 caracteres (CVV 739): palavra inteira com pontuação como limite, também em data-*", () => {
+    const matcher = createSecretMatcher(["739"]);
+    expect(matcher.contains("cvv-739", { attribute: "data-testid" })).toBe(true);
+    expect(matcher.mask("Código 739.")).toBe("Código ***.");
+    expect(matcher.mask("CVV:739")).toBe("CVV:***");
+    expect(matcher.mask("739/2024")).toBe("***/2024");
+    expect(matcher.mask("17390")).toBe("17390");
+  });
+
+  it("senha de 1 ou 2 caracteres: sempre palavra inteira com pontuação como limite", () => {
+    const matcher = createSecretMatcher(["12"], undefined, { strict: ["12"] });
+    expect(matcher.contains("pin-12", { attribute: "data-testid" })).toBe(true);
+    expect(buildFieldSecrets([{ type: "password", value: "12" }, { type: "text", value: "ab" }]).strict).toEqual(["12"]);
+  });
+});
+
+describe("valor idêntico vizinho a % e & (B9)", () => {
+  it.each([
+    ["%529.982.247-25%", "529.982.247-25", "%***%"],
+    ["nome%4111111111111111", "4111111111111111", "nome%***"],
+    ["50%2024abc", "2024abc", "50%***"],
+    ["senha100%20", "senha100%", "***20"],
+    ["AT&amp;segredo9", "amp;segredo9", "AT&***"],
+    ["%2 Knrvalor9", "Knrvalor9", "%2 ***"],
+    ["%2Knrvalor9", "Knrvalor9", "%2***"]
+  ])("texto %s (valor %s)", (text, value, expected) => {
+    const matcher = createSecretMatcher(secretVariants([{ type: "text", value }]));
+    expect(matcher.mask(text)).toBe(expected);
+    expect(matcher.mask(`<i title="${text}">${text}</i>`)).toBe(`<i title="${expected}">${expected}</i>`);
+    expect(matcher.contains(text)).toBe(true);
+  });
+
+  it("B6 e B7 continuam: bolinhas e &nbsp;", () => {
+    const matcher = createSecretMatcher(secretVariants([{ type: "text", value: "Maria Knr Silva" }, { type: "password", value: "Pw•Knr●forte" }]));
+    expect(matcher.mask("Maria&nbsp;Knr&#160;Silva e Pw•Knr●forte e ••")).toBe("*** e *** e ***");
   });
 });

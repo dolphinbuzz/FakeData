@@ -334,7 +334,7 @@ function contextOf(engineOrContext, matcher) {
 function valueAttributes(element, matcher) {
   const names = new Set();
   dom.attributes(element).forEach((attribute) => {
-    if (matcher.contains(attribute.value, { attribute: true })) names.add(attribute.name.toLowerCase());
+    if (matcher.contains(attribute.value, { attribute: attribute.name })) names.add(attribute.name.toLowerCase());
   });
   return names;
 }
@@ -383,9 +383,20 @@ function selectorOf(ctx, element) {
   } catch (_error) {
     selector = null;
   }
-  if (!selector || usesAttributes(selector, unsafe)) selector = tagPath(element);
+  if (!selector || usesAttributes(selector, unsafe) || !findsOnly(selector, element)) selector = tagPath(element);
   // Conferido de novo no acabamento, com a lista final de valores (lida também no fim).
   return selector;
+}
+
+// Regra do projeto: todo seletor acha exatamente o elemento (o fallback do selector-engine pode
+// devolver um caminho que acha mais de um).
+function findsOnly(selector, element) {
+  try {
+    const found = dom.all(document, selector);
+    return found.length === 1 && found[0] === element;
+  } catch (_error) {
+    return false;
+  }
 }
 
 // Registra um objeto que vai para o relatório e tem campos a acabar no fim da análise.
@@ -398,7 +409,7 @@ function finish(ctx, matcher) {
   ctx.pending.forEach(({ item, element }) => {
     if (typeof item.html === "string") item.html = truncate(matcher.mask(item.html), MAX_HTML);
     if (typeof item.label === "string") item.label = matcher.mask(item.label).trim().slice(0, MAX_LABEL);
-    if (typeof item.selector === "string" && element && usesAttributes(item.selector, valueAttributes(element, matcher))) {
+    if (typeof item.selector === "string" && element && (usesAttributes(item.selector, valueAttributes(element, matcher)) || !findsOnly(item.selector, element))) {
       item.selector = tagPath(element);
     }
   });
@@ -815,7 +826,8 @@ export async function runPageAudit({ axe, selectorEngine, readerPaths = [], limi
   if (!axe || typeof axe.run !== "function") throw new Error("O axe-core não foi carregado na página.");
   const started = performance.now();
   const startEntries = collectFieldEntries();
-  const ctx = auditContext(selectorEngine, createSecretMatcher(buildFieldSecrets(startEntries, limits).secrets));
+  const start = buildFieldSecrets(startEntries, limits);
+  const ctx = auditContext(selectorEngine, createSecretMatcher(start.secrets, undefined, { strict: start.strict }));
   // Sem mensagens para outros frames: o axe roda só no documento principal (iframes: false) e
   // não deve conversar com nenhum script de iframe da página.
   if (typeof axe.frameMessenger === "function") axe.frameMessenger({ open: () => () => {}, post: () => false });
@@ -841,7 +853,7 @@ export async function runPageAudit({ axe, selectorEngine, readerPaths = [], limi
   // juntam numa lista só, e com ela os trechos e rótulos são limpos e cortados, e os seletores
   // conferidos de novo (o que ainda levar um valor vira o caminho por tags).
   const final = buildFieldSecrets(uniqueEntries([...startEntries, ...collectFieldEntries()]), limits);
-  const finalMatcher = createSecretMatcher(final.secrets);
+  const finalMatcher = createSecretMatcher(final.secrets, undefined, { strict: final.strict });
   finish(ctx, finalMatcher);
   Object.keys(selectorsByPath).forEach((path) => { selectorsByPath[path] = selectorsByPath[path].selector; });
   const html = dom.documentElement();
