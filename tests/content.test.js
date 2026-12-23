@@ -183,7 +183,7 @@ describe("content script", () => {
     });
 
     expect(response).toEqual({ updated: true, count: 1 });
-    const button = document.querySelector(".fakedata-page-fill");
+    const button = document.querySelector(".qatools-page-fill");
     expect(button).not.toBeNull();
     expect(button.getAttribute("aria-label")).toBe("Preencher E-mail");
   });
@@ -285,10 +285,10 @@ describe("content script", () => {
       action: ACTIONS.UPDATE_PAGE_FIELD_CONTROLS,
       fields: [{ key: "email-field", selector: "#email", label: "E-mail" }]
     });
-    expect(document.querySelectorAll(".fakedata-page-fill")).toHaveLength(1);
+    expect(document.querySelectorAll(".qatools-page-fill")).toHaveLength(1);
     expect(await sendContentMessage({ action: ACTIONS.UPDATE_PAGE_FIELD_CONTROLS, fields: [] }))
       .toEqual({ updated: true, count: 0 });
-    expect(document.querySelectorAll(".fakedata-page-fill")).toHaveLength(0);
+    expect(document.querySelectorAll(".qatools-page-fill")).toHaveLength(0);
   });
 
   it("oculta e reexibe controles flutuantes sem alterar o preenchimento", async () => {
@@ -296,13 +296,13 @@ describe("content script", () => {
       action: ACTIONS.UPDATE_PAGE_FIELD_CONTROLS,
       fields: [{ key: "email-field", selector: "#email", label: "E-mail" }]
     });
-    expect(document.querySelectorAll(".fakedata-page-fill")).toHaveLength(1);
+    expect(document.querySelectorAll(".qatools-page-fill")).toHaveLength(1);
 
     expect(await sendContentMessage({
       action: ACTIONS.SET_PAGE_FIELD_CONTROLS_VISIBILITY,
       visible: false
     })).toEqual({ updated: true, count: 0 });
-    expect(document.querySelectorAll(".fakedata-page-fill")).toHaveLength(0);
+    expect(document.querySelectorAll(".qatools-page-fill")).toHaveLength(0);
 
     expect(await sendContentMessage({
       action: ACTIONS.UPDATE_PAGE_FIELD_CONTROLS,
@@ -941,19 +941,19 @@ describe("content script", () => {
       fields: [{ key: "missing", selector: "#email", label: "E-mail" }]
     });
     chrome.runtime.lastError = { message: "Receiver unavailable" };
-    document.querySelector(".fakedata-page-fill").click();
+    document.querySelector(".qatools-page-fill").click();
     await new Promise((resolveTick) => setTimeout(resolveTick, 0));
     chrome.runtime.lastError = null;
-    expect(document.querySelector(".fakedata-page-fill").title).toBe("Não foi possível preencher este campo");
+    expect(document.querySelector(".qatools-page-fill").title).toBe("Não foi possível preencher este campo");
   });
 
   it("não duplica listeners nem estilo quando o script é injetado duas vezes na mesma página", async () => {
     // O beforeEach já executou content.js uma vez nesta página.
-    expect(document.querySelectorAll("#fakedata-page-control-style")).toHaveLength(1);
+    expect(document.querySelectorAll("#qatools-page-control-style")).toHaveLength(1);
 
     await loadContentScript();
 
-    expect(document.querySelectorAll("#fakedata-page-control-style")).toHaveLength(1);
+    expect(document.querySelectorAll("#qatools-page-control-style")).toHaveLength(1);
     // A instância original continua ativa e respondendo normalmente.
     const response = await sendContentMessage({ action: ACTIONS.SCAN_FIELDS });
     expect(response.fields.map((field) => field.selector)).toEqual(["#email", "#cpf", "#uf"]);
@@ -976,7 +976,7 @@ describe("content script", () => {
 
     expect(chrome.runtime.onMessage.addListener).toHaveBeenCalledTimes(2);
     expect(chrome.runtime.onMessage.removeListener).toHaveBeenCalledTimes(1);
-    expect(document.querySelectorAll("#fakedata-page-control-style")).toHaveLength(1);
+    expect(document.querySelectorAll("#qatools-page-control-style")).toHaveLength(1);
     expect(history.pushState).not.toBe(originalPushState);
     expect(previousInstall()).toBe(false);
     // A nova instalação responde normalmente (reparo efetivo da página).
@@ -1085,10 +1085,10 @@ describe("content script", () => {
       fields: [{ key: "email-field", selector: "#email", label: "E-mail" }]
     });
 
-    document.querySelector(".fakedata-page-fill").click();
+    document.querySelector(".qatools-page-fill").click();
     await new Promise((resolveTick) => setTimeout(resolveTick, 0));
 
-    expect(document.querySelector(".fakedata-page-fill").title).toBe("Preencher E-mail");
+    expect(document.querySelector(".qatools-page-fill").title).toBe("Preencher E-mail");
   });
 
   it("reexibe controles pela ação de visibilidade e os remove no UPDATE com visible falso", async () => {
@@ -1099,11 +1099,11 @@ describe("content script", () => {
 
     expect(await sendContentMessage({ action: ACTIONS.SET_PAGE_FIELD_CONTROLS_VISIBILITY, visible: true }))
       .toEqual({ updated: true, count: 1 });
-    expect(document.querySelectorAll(".fakedata-page-fill")).toHaveLength(1);
+    expect(document.querySelectorAll(".qatools-page-fill")).toHaveLength(1);
 
     expect(await sendContentMessage({ action: ACTIONS.UPDATE_PAGE_FIELD_CONTROLS, visible: false, fields: [] }))
       .toEqual({ updated: true, count: 0 });
-    expect(document.querySelectorAll(".fakedata-page-fill")).toHaveLength(0);
+    expect(document.querySelectorAll(".qatools-page-fill")).toHaveLength(0);
   });
 
   it("limpa input, textarea, checkbox, radio e contenteditable", async () => {
@@ -1255,7 +1255,7 @@ describe("content script", () => {
       .toEqual({ cleared: 1, total: 1, failed: [] });
 
     expect(document.querySelector("#email").style.outline).toBe("");
-    expect(document.querySelectorAll(".fakedata-page-fill")).toHaveLength(1);
+    expect(document.querySelectorAll(".qatools-page-fill")).toHaveLength(1);
   });
 
   it("coleta falhas individuais no preenchimento em lote", async () => {

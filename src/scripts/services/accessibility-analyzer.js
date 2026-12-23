@@ -2,7 +2,7 @@
 // 1. Leitor (opcional): chrome.debugger conecta na aba só durante a leitura da árvore de
 //    acessibilidade (Accessibility.getFullAXTree) e do DOM (DOM.getDocument) e desconecta
 //    logo em seguida, inclusive em erro ou ao parar. Enquanto está conectado o Chrome mostra a
-//    faixa "FakeData começou a depurar este navegador"; Cancelar nela dispara onDetach e a
+//    faixa "QATools começou a depurar este navegador"; Cancelar nela dispara onDetach e a
 //    análise vira "interrompida".
 // 2. Regras: o axe-core é injetado no mundo isolado da extensão e o content
 //    script roda a análise (ACCESSIBILITY_ANALYZE). Não precisa do depurador.

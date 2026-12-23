@@ -106,7 +106,7 @@ function savedPages() {
 }
 
 function indicator() {
-  return document.getElementById("fakedata-auto-map-indicator");
+  return document.getElementById("qatools-auto-map-indicator");
 }
 
 function indicatorPart(selector) {
@@ -150,7 +150,7 @@ describe("mapeamento automático no content script", () => {
     expect(json).not.toContain("senha-digitada");
     expect(json).not.toContain("Maria digitou");
     expect(indicator()).not.toBeNull();
-    expect(indicator().dataset.fakedataControl).toBe("true");
+    expect(indicator().dataset.qatoolsControl).toBe("true");
     expect(indicatorPart("[data-auto-map-text]").textContent).toMatch(/estado 1 · 3 elementos/);
   });
 
@@ -188,7 +188,7 @@ describe("mapeamento automático no content script", () => {
     await advance();
     const writes = chrome.storage.local.set.mock.calls.length;
 
-    document.body.insertAdjacentHTML("beforeend", '<div data-fakedata-control="true"><button id="extensao">x</button></div>');
+    document.body.insertAdjacentHTML("beforeend", '<div data-qatools-control="true"><button id="extensao">x</button></div>');
     await advance();
     expect(chrome.storage.local.set.mock.calls.length).toBe(writes);
   });
@@ -270,7 +270,7 @@ describe("mapeamento automático no content script", () => {
     await loadContentScript();
     await advance();
     expect(storageData[MAPPINGS_KEY][SITE]).toEqual([{ selector: "#antigo" }]);
-    expect(indicatorPart("[data-auto-map-text]").textContent).toMatch(/abra o fakedata/i);
+    expect(indicatorPart("[data-auto-map-text]").textContent).toMatch(/abra o qatools/i);
   });
 
   it("mostra aviso quando o storage recusa a gravação e tenta de novo na próxima mudança", async () => {

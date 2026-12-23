@@ -146,7 +146,7 @@ function elementRow(node, depth, pathIndex, names) {
   };
 }
 
-// excludePaths: caminhos dos controles do próprio FakeData na página (botões flutuantes, aviso
+// excludePaths: caminhos dos controles do próprio QATools na página (botões flutuantes, aviso
 // de atalho), que não fazem parte do site testado e ficam fora da leitura, com os filhos.
 // names: nomes refeitos pela página, por caminho (namesByPath).
 export function buildReadingRows(axNodes, pathIndex, { limit = DEFAULT_LIMIT, excludePaths = [], names = {} } = {}) {

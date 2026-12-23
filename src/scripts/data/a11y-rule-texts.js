@@ -1,7 +1,7 @@
 // Textos da aba Acessibilidade para as regras mais comuns, escritos para quem testa:
 // título curto, o que o leitor de tela faz hoje, por que importa e como corrigir.
 // Regras do axe-core fora desta lista usam a tradução pt-BR do próprio axe (help/description).
-// As regras com prefixo "fakedata-" são as checagens próprias (accessibility-page-audit.js).
+// As regras com prefixo "qatools-" são as checagens próprias (accessibility-page-audit.js).
 export const RULE_TEXTS = Object.freeze({
   "button-name": {
     title: "Botão sem nome",
@@ -312,40 +312,40 @@ export const RULE_TEXTS = Object.freeze({
     why: "Quem não distingue cores não acha o link.",
     fix: "Sublinhe o link ou garanta 3:1 de contraste com o texto ao redor."
   },
-  "fakedata-placeholder-label": {
+  "qatools-placeholder-label": {
     title: "Rótulo só no placeholder",
     summary: "Ao digitar, o placeholder some e o campo fica sem nome visível.",
     why: "O placeholder desaparece com o texto digitado e nem todo leitor de tela o anuncia como nome.",
     fix: "Use um <label> visível ligado ao campo. O placeholder fica só como exemplo.",
     example: "<label for=\"cpf\">CPF</label>\n<input id=\"cpf\" placeholder=\"000.000.000-00\">"
   },
-  "fakedata-error-unlinked": {
+  "qatools-error-unlinked": {
     title: "Mensagem de erro solta do campo",
     summary: "O erro aparece na tela, mas não é lido no campo.",
     why: "Quem usa leitor de tela volta ao campo e não ouve o que está errado.",
     fix: "Ligue a mensagem ao campo com aria-describedby (ou aria-errormessage) e marque o campo com aria-invalid=\"true\".",
     example: "<input id=\"email\" aria-invalid=\"true\" aria-describedby=\"email-erro\">\n<p id=\"email-erro\">Digite um e-mail válido</p>"
   },
-  "fakedata-invalid-without-message": {
+  "qatools-invalid-without-message": {
     title: "Campo inválido sem explicação",
     summary: "O leitor diz “inválido”, mas não diz o porquê.",
     why: "Quem usa leitor de tela sabe que errou, mas não o que corrigir.",
     fix: "Ligue o texto do erro ao campo com aria-describedby ou aria-errormessage."
   },
-  "fakedata-click-no-keyboard": {
+  "qatools-click-no-keyboard": {
     title: "Clicável que o teclado não alcança",
     summary: "Só funciona com o mouse: o Tab não para nele.",
     why: "Quem usa teclado, leitor de tela ou acionador não consegue usar o controle.",
     fix: "Use <button> ou <a href>. Se não der, ponha tabindex=\"0\" e trate Enter e Espaço.",
     example: "<button type=\"button\">Continuar</button>"
   },
-  "fakedata-pointer-no-keyboard": {
+  "qatools-pointer-no-keyboard": {
     title: "Pode ser clicável fora do teclado",
     summary: "O cursor vira mãozinha, mas o elemento não recebe foco.",
     why: "Se ele responde ao clique, quem usa teclado não consegue acioná-lo.",
     fix: "Confira se ele faz alguma coisa ao clicar. Se fizer, troque por <button> ou <a href>."
   },
-  "fakedata-focus-invisible": {
+  "qatools-focus-invisible": {
     title: "Foco pode estar invisível",
     summary: "O CSS tira o contorno de foco sem pôr outro no lugar.",
     why: "Quem usa teclado não vê onde está.",

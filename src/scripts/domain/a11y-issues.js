@@ -48,12 +48,12 @@ function toNode(node) {
 function toIssue(result) {
   const tags = Array.isArray(result.tags) ? result.tags : [];
   const texts = RULE_TEXTS[result.ruleId] || {};
-  const axeTexts = result.source === "FakeData" ? {} : AXE_RULE_TEXTS_PT[result.ruleId] || {};
+  const axeTexts = result.source === "QATools" ? {} : AXE_RULE_TEXTS_PT[result.ruleId] || {};
   const severity = severityOf(result);
   return {
     key: `${result.source}:${result.ruleId}:${result.outcome}`,
     ruleId: String(result.ruleId),
-    source: result.source === "FakeData" ? "FakeData" : "axe-core",
+    source: result.source === "QATools" ? "QATools" : "axe-core",
     outcome: result.outcome,
     severity,
     kind: isBestPractice(tags) ? "best-practice" : "wcag",

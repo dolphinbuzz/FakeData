@@ -22,7 +22,7 @@ export function createProfilesTransfer({ state, readProfiles, updateSavedProfile
         return;
       }
       const carimbo = new Date().toISOString().replace(/[:.]/g, "-");
-      downloadFile(serializeProfiles(profiles), `fakedata-perfis-${carimbo}.json`, "application/json;charset=utf-8");
+      downloadFile(serializeProfiles(profiles), `qatools-perfis-${carimbo}.json`, "application/json;charset=utf-8");
       setStatus(`${profiles.length} perfil(is) exportado(s).`);
     });
   }

@@ -17,7 +17,7 @@ export const ACTIONS = Object.freeze({
   CLEAR_PAGE_FIELDS: "CLEAR_PAGE_FIELDS",
   UNDO_FILL: "UNDO_FILL",
   PAGE_FIELD_FILL_REQUEST: "PAGE_FIELD_FILL_REQUEST",
-  // Content script → extensão: atalho do FakeData pressionado com o foco na página testada.
+  // Content script → extensão: atalho do QATools pressionado com o foco na página testada.
   PAGE_SHORTCUT_PRESSED: "PAGE_SHORTCUT_PRESSED",
   // Extensão → content script: relê a sessão do mapeamento automático e devolve o estado na página.
   AUTO_MAP_SYNC: "AUTO_MAP_SYNC",
@@ -28,4 +28,4 @@ export const ACTIONS = Object.freeze({
 
 // Porta (chrome.tabs.connect) entre o painel e a página medida, só para acompanhar o INP
 // enquanto o resultado está na tela. Desconectar encerra a coleta na página (ADR 022).
-export const PERFORMANCE_INP_PORT = "fakedata-performance-inp";
+export const PERFORMANCE_INP_PORT = "qatools-performance-inp";

@@ -275,7 +275,7 @@ describe("buildPageObjectExport (ZIP)", () => {
 
   it("um arquivo por mapeamento em pages/ e um fixture.json", () => {
     const exported = buildPageObjectExport(options);
-    expect(exported.fileName).toBe("fakedata-playwright-app.test-2026-12-21.zip");
+    expect(exported.fileName).toBe("qatools-playwright-app.test-2026-12-21.zip");
     expect(exported.pageCount).toBe(2);
     expect(exported.files.map((file) => file.path)).toEqual([
       "pages/CadastroDeClientePage.ts",

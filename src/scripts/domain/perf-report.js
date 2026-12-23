@@ -82,7 +82,7 @@ export function reportToMarkdown(report) {
   return [
     `## Performance: ${mdHead(report)}`,
     "",
-    `Medida em ${formatMeasuredAt(report.measuredAt)} pelo FakeData, desta máquina. ${conditionNotes(report).join(" ")}`,
+    `Medida em ${formatMeasuredAt(report.measuredAt)} pelo QATools, desta máquina. ${conditionNotes(report).join(" ")}`,
     "",
     `**${md(summary.title)}.** ${md(summary.detail)}`,
     "",
@@ -137,7 +137,7 @@ export function reportToCsv(report) {
 
 export function reportToJson(report) {
   return JSON.stringify({
-    tool: "FakeData",
+    tool: "QATools",
     type: "page-performance",
     ...report,
     ratings: Object.fromEntries(METRICS.map((metric) => [metric.id, rateMetric(metric.id, report.metrics[metric.id])])),
@@ -178,7 +178,7 @@ export function reportToHtml(report) {
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<title>Performance: ${h(report.page.url)}</title><style>${HTML_STYLE}</style></head><body>`,
     `<h1>${h(summary.title)}</h1><p class="meta">${h(report.page.url)}</p>`,
-    `<p class="meta">Medida em ${h(formatMeasuredAt(report.measuredAt))} pelo FakeData, desta máquina. ${h(conditionNotes(report).join(" "))}</p>`,
+    `<p class="meta">Medida em ${h(formatMeasuredAt(report.measuredAt))} pelo QATools, desta máquina. ${h(conditionNotes(report).join(" "))}</p>`,
     `<p>${h(summary.detail)}</p>`,
     "<h2>Medidas</h2>",
     htmlTable([["Medida"], ["O que é"], ["Valor", true], ["Faixa"], ["Bom até", true]], METRICS.map((metric) => [metric.short, metric.description, formatMetric(metric.id, report.metrics[metric.id]), ratingOf(report, metric), metric.limits[0]])),

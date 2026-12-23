@@ -53,8 +53,8 @@ describe("endpoint-mapping-service", () => {
       origin: "http://localhost:8080"
     });
     expect(chromeMock.__testUtils.getRegisteredScripts()).toEqual([
-      { id: "fakedata-endpoint-recorder", js: ["src/scripts/endpoint-recorder.js"], matches: ["http://localhost/*"], runAt: "document_start", world: "MAIN", persistAcrossSessions: false },
-      { id: "fakedata-endpoint-collector", js: ["src/scripts/endpoint-collector.js"], matches: ["http://localhost/*"], runAt: "document_start", persistAcrossSessions: false }
+      { id: "qatools-endpoint-recorder", js: ["src/scripts/endpoint-recorder.js"], matches: ["http://localhost/*"], runAt: "document_start", world: "MAIN", persistAcrossSessions: false },
+      { id: "qatools-endpoint-collector", js: ["src/scripts/endpoint-collector.js"], matches: ["http://localhost/*"], runAt: "document_start", persistAcrossSessions: false }
     ]);
     expect(chromeMock.scripting.executeScript.mock.calls.map(([details]) => details)).toEqual([
       { target: { tabId: 10 }, files: ["src/scripts/endpoint-collector.js"] },

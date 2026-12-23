@@ -79,7 +79,7 @@ describe("exportação de perfis", () => {
 
     expect(downloadFile).toHaveBeenCalledTimes(1);
     const [conteudo, nome, tipo] = downloadFile.mock.calls[0];
-    expect(nome).toMatch(/^fakedata-perfis-\d{4}-\d{2}-\d{2}T[\d-]+Z\.json$/);
+    expect(nome).toMatch(/^qatools-perfis-\d{4}-\d{2}-\d{2}T[\d-]+Z\.json$/);
     expect(nome).not.toMatch(/[:.](?!json$)/);
     expect(tipo).toBe("application/json;charset=utf-8");
     const json = JSON.parse(conteudo);

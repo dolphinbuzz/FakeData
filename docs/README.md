@@ -1,6 +1,6 @@
-# Documentação Técnica - FakeData
+# Documentação Técnica - QATools
 
-Este diretório contém a documentação técnica detalhada de cada funcionalidade da extensão FakeData.
+Este diretório contém a documentação técnica detalhada de cada funcionalidade da extensão QATools.
 
 ## Índice de Especificações
 
@@ -23,7 +23,7 @@ Este diretório contém a documentação técnica detalhada de cada funcionalida
 ## Visão Geral da Arquitetura
 
 ```
-FakeData/
+QATools/
 ├── src/
 │   ├── popup.html              # Interface principal (Popup/Side Panel/Tab)
 │   ├── privacy.html            # Página de privacidade

@@ -16,11 +16,11 @@ const NO_SIMULATION = Object.freeze({ network: "off", cpu: 1 });
 const ERRORS = Object.freeze({
   "no-page": { title: "Nenhuma página para medir", messages: ["Abra o site que você está testando numa aba e escolha a página acima."], retry: "Tentar de novo" },
   page: { title: "Esta página não pode ser medida", messages: ["O Chrome não deixa extensões lerem páginas internas, a Chrome Web Store nem outras extensões.", "Abra o site que você está testando."], retry: "Tentar de novo" },
-  outdated: { title: "Recarregue a extensão", messages: ["O FakeData foi atualizado, mas o Chrome ainda usa as permissões da versão anterior.", "Abra chrome://extensions, clique em Recarregar no cartão do FakeData, recarregue a página testada e meça de novo."], retry: "Tentar de novo" },
+  outdated: { title: "Recarregue a extensão", messages: ["O QATools foi atualizado, mas o Chrome ainda usa as permissões da versão anterior.", "Abra chrome://extensions, clique em Recarregar no cartão do QATools, recarregue a página testada e meça de novo."], retry: "Tentar de novo" },
   hidden: { title: "A medição não valeu", messages: ["A página ficou em segundo plano durante o carregamento, e o Chrome atrasou o desenho da tela.", "Deixe a aba visível e meça de novo."], retry: "Medir de novo", reload: true },
   timeout: { title: "A página não terminou de carregar", messages: ["Esperei 2 minutos. A página pode estar presa num arquivo que não responde ou esperando você confirmar a recarga.", "A medição foi descartada."], retry: "Medir de novo" },
   closed: { title: "A aba foi fechada", messages: ["A medição parou antes do fim e nenhum resultado parcial foi guardado."], retry: "Medir de novo" },
-  attach: { title: "Não deu para ligar a simulação", messages: ["O Chrome não deixou o FakeData depurar esta aba. Isso acontece quando o DevTools ou outra extensão já está depurando a página.", "Feche o DevTools e tente de novo, ou meça sem simulação."], retry: "Tentar de novo", plain: true },
+  attach: { title: "Não deu para ligar a simulação", messages: ["O Chrome não deixou o QATools depurar esta aba. Isso acontece quando o DevTools ou outra extensão já está depurando a página.", "Feche o DevTools e tente de novo, ou meça sem simulação."], retry: "Tentar de novo", plain: true },
   interrupted: { title: "Medição interrompida", messages: ["Alguém clicou em Cancelar na faixa do Chrome. A rede e o processador voltaram ao normal e nenhum resultado parcial foi guardado."], retry: "Medir de novo", plain: true }
 });
 

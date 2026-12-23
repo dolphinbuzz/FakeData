@@ -57,7 +57,7 @@ export const playwrightTsAdapter = Object.freeze({
     const { className, dataTypeName } = model;
     const dataFields = model.fields.filter((field) => field.valueType);
     const lines = [
-      comment(`Page Object gerado pelo FakeData a partir do mapeamento "${model.mapping}".`),
+      comment(`Page Object gerado pelo QATools a partir do mapeamento "${model.mapping}".`),
       comment(`formato: ${header.format} | formatVersion: ${header.formatVersion} | framework: ${header.framework}`),
       comment(`extensionVersion: ${header.extensionVersion || "desconhecida"}`),
       comment(`exportadoEm: ${header.exportedAt}`),

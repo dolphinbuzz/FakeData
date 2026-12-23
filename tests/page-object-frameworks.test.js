@@ -95,7 +95,7 @@ describe("Cypress TS", () => {
   it("gera TypeScript válido com getters, preencher e o cabeçalho do formato", async () => {
     const source = renderPageObject("cypress-ts", cadastro, OPTIONS);
     await compileTypeScript(source);
-    expect(source).toContain("// formato: fakedata-page-object | formatVersion: 1 | framework: cypress-ts");
+    expect(source).toContain("// formato: qatools-page-object | formatVersion: 1 | framework: cypress-ts");
     expect(source).toContain("// extensionVersion: 1.0.1");
     expect(source).toContain('/// <reference types="cypress" />');
     expect(source).toContain("export class CadastroDeClientePage {");
@@ -127,12 +127,12 @@ describe("Cypress TS", () => {
 
   it("XPath sai num helper sem plugin (document.evaluate dentro de should, com retry)", () => {
     const source = renderPageObject("cypress-ts", cadastro, OPTIONS);
-    expect(source).toContain("function fakedataXPath(expression: string): Cypress.Chainable<JQuery<HTMLElement>> {");
+    expect(source).toContain("function qatoolsXPath(expression: string): Cypress.Chainable<JQuery<HTMLElement>> {");
     expect(source).toContain("XPathResult.FIRST_ORDERED_NODE_TYPE");
-    expect(source).toContain(`return fakedataXPath(${JSON.stringify("//input[@name='cartao']")});`);
+    expect(source).toContain(`return qatoolsXPath(${JSON.stringify("//input[@name='cartao']")});`);
     // Sem XPath no mapeamento, o helper não entra.
     const css = renderPageObject("cypress-ts", { ...cadastro, fields: cadastro.fields.slice(0, 1) }, OPTIONS);
-    expect(css).not.toContain("fakedataXPath");
+    expect(css).not.toContain("qatoolsXPath");
   });
 
   it("seletor hostil gera arquivo válido e inerte", async () => {
@@ -154,7 +154,7 @@ describe("Cypress TS", () => {
 
   it("ZIP com a estrutura do Cypress e o mesmo fixture", () => {
     const exported = buildPageObjectExport({ format: "cypress-ts", baseUrl: "https://app.test", profiles: [cadastro], exportedAt: EXPORTED_AT, extensionVersion: "1.0.1", seed: "qa-2026" });
-    expect(exported.fileName).toBe("fakedata-cypress-app.test-2026-12-22.zip");
+    expect(exported.fileName).toBe("qatools-cypress-app.test-2026-12-22.zip");
     expect(exported.files.map((file) => file.path)).toEqual(["cypress/support/pages/CadastroDeClientePage.ts", "cypress/fixtures/fixture.json"]);
     const playwright = buildPageObjectExport({ format: "playwright-ts", baseUrl: "https://app.test", profiles: [cadastro], exportedAt: EXPORTED_AT, extensionVersion: "1.0.1", seed: "qa-2026" });
     expect(exported.files[1].content).toBe(playwright.files[1].content);
@@ -165,7 +165,7 @@ describe("Cypress TS", () => {
 describe("Selenium Java", () => {
   it("classe pública com By, WebDriver no construtor e preencher(Map)", () => {
     const source = renderPageObject("selenium-java", cadastro, OPTIONS);
-    expect(source).toContain("// formato: fakedata-page-object | formatVersion: 1 | framework: selenium-java");
+    expect(source).toContain("// formato: qatools-page-object | formatVersion: 1 | framework: selenium-java");
     expect(source).toContain("package pages;");
     expect(source).toContain("public class CadastroDeClientePage {");
     expect(source).toContain("  public CadastroDeClientePage(WebDriver driver) {");
@@ -215,7 +215,7 @@ describe("Selenium Java", () => {
 
   it("ZIP com src/test/java/pages, nome do arquivo igual à classe e fixture em resources", () => {
     const exported = buildPageObjectExport({ format: "selenium-java", baseUrl: "https://app.test", profiles: [cadastro, hostile], exportedAt: EXPORTED_AT, extensionVersion: "1.0.1", seed: "qa-2026" });
-    expect(exported.fileName).toBe("fakedata-selenium-app.test-2026-12-22.zip");
+    expect(exported.fileName).toBe("qatools-selenium-app.test-2026-12-22.zip");
     expect(exported.files.map((file) => file.path)).toEqual([
       "src/test/java/pages/CadastroDeClientePage.java",
       "src/test/java/pages/HostilGlobalThisPwned1Page.java",

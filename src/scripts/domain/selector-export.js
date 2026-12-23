@@ -4,7 +4,7 @@
 import { automationFields, automationSelectors } from "./mapping-audit.js";
 import { sanitizeProfiles } from "./profile-credentials.js";
 
-export const SELECTOR_EXPORT_FORMAT = "fakedata-selectors";
+export const SELECTOR_EXPORT_FORMAT = "qatools-selectors";
 const FORMAT_VERSION = 1;
 // Cada parte do nome do arquivo (caminho e nome do mapeamento) tem no máximo 50 caracteres:
 // o nome final fica abaixo de ~110, longe do limite de 255 dos sistemas de arquivo.
@@ -61,7 +61,7 @@ export function siteSlug(baseUrl) {
 }
 
 export function selectorExportZipName(baseUrl, date) {
-  return `fakedata-seletores-${siteSlug(baseUrl)}-${formatLocalDate(date)}.zip`;
+  return `qatools-seletores-${siteSlug(baseUrl)}-${formatLocalDate(date)}.zip`;
 }
 
 /**

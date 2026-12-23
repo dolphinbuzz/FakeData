@@ -25,7 +25,7 @@ npm run validate-manifest  # script Node + ajv 8 + chrome-manifest-schema.json
 4. `CHANGELOG.md` atualizado
 5. Zip package:
 ```bash
-zip -r fakedata-v{X.Y.Z}.zip . \
+zip -r qatools-v{X.Y.Z}.zip . \
   -x "node_modules/*" "tests/*" "coverage/*" \
       ".git/*" ".githooks/*" ".claude/*" "docs/*" "scripts/*" "*.md" \
       "vitest.config.js" "eslint.config.js" "stryker.config.json" \
@@ -124,8 +124,9 @@ grep '"version"' package.json | sed 's/.*"version": "\(.*\)".*/\1/'
 ## Chrome Web Store - Store Listing
 
 ### Necessário
-- Nome: FakeData
-- Descrição curta: Gere dados falsos para testes de QA de forma rápida
+- Nome: QATools
+- Nome curto (`short_name`): QAT
+- Descrição curta: Kit de QA: gere dados de teste, preencha formulários, analise acessibilidade e desempenho e exporte APIs.
 - Descrição detalhada: README.md adaptado
 - Capturas de tela: Popup, Side Panel, Mapear campos (subaba Campos), Testar seletor, Gerar Dados
 - Categoria: Developer Tools / Productivity

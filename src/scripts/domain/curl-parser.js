@@ -1,4 +1,4 @@
-// Interpreta um comando cURL (o que o próprio FakeData gera e o formato comum copiado do
+// Interpreta um comando cURL (o que o próprio QATools gera e o formato comum copiado do
 // DevTools/terminal) e devolve a requisição: método, URL, headers, corpo ou formulário.
 // Lógica pura, sem acesso a chrome.* nem ao DOM. Não executa nada: só lê o texto como o
 // shell (bash) leria e recusa o que mudaria a semântica sem dar para representar

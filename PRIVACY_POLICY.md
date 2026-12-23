@@ -1,10 +1,10 @@
-# Política de Privacidade — FakeData
+# Política de Privacidade — QATools
 
 **Última atualização:** 23 de dezembro de 2026
 
 ## Resumo
 
-O FakeData é uma extensão para Google Chrome e Microsoft Edge que gera dados fictícios para testes de QA. A extensão funciona localmente no navegador. A única comunicação externa é a consulta de endereços na BrasilAPI, descrita abaixo; nenhum dado pessoal, dado de formulário ou dado de navegação é enviado. O que o usuário escolhe salvar (mapeamentos, valores fixados, relatórios de acessibilidade e medições de performance) fica só neste navegador e pode conter dados pessoais.
+O QATools é uma extensão para Google Chrome e Microsoft Edge que gera dados fictícios para testes de QA. A extensão funciona localmente no navegador. A única comunicação externa é a consulta de endereços na BrasilAPI, descrita abaixo; nenhum dado pessoal, dado de formulário ou dado de navegação é enviado. O que o usuário escolhe salvar (mapeamentos, valores fixados, relatórios de acessibilidade e medições de performance) fica só neste navegador e pode conter dados pessoais.
 
 ## Dados processados
 
@@ -78,4 +78,4 @@ A extensão não utiliza analytics, anúncios, rastreadores ou outros serviços 
 
 ## Alterações e contato
 
-Esta política pode ser atualizada para refletir mudanças na extensão ou na legislação aplicável. Dúvidas podem ser encaminhadas pelo [repositório do projeto no GitHub](https://github.com/dolphinbuzz/FakeData).
+Esta política pode ser atualizada para refletir mudanças na extensão ou na legislação aplicável. Dúvidas podem ser encaminhadas pelo [repositório do projeto no GitHub](https://github.com/dolphinbuzz/QATools).

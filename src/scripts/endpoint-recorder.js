@@ -13,12 +13,12 @@
 (() => {
   "use strict";
 
-  const INSTALLED = Symbol.for("fakedata.endpointRecorder");
+  const INSTALLED = Symbol.for("qatools.endpointRecorder");
   if (window[INSTALLED]) return;
   Object.defineProperty(window, INSTALLED, { value: true });
 
   // Mesmo identificador conferido pelo coletor (endpoint-collector.js).
-  const SOURCE = "fakedata-endpoint-recorder";
+  const SOURCE = "qatools-endpoint-recorder";
   // Mesmo limite de BODY_LIMIT em domain/endpoint-capture.js (16 KB).
   const BODY_LIMIT = 16 * 1024;
   const MAX_JSON_RESPONSE = 1024 * 1024;

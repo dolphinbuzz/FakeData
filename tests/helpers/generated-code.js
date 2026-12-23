@@ -25,7 +25,7 @@ export async function importGenerated(jsCode) {
   // Dentro do projeto (node_modules/.cache): o vite do vitest não importa arquivos fora da raiz.
   const cache = join(process.cwd(), "node_modules", ".cache");
   mkdirSync(cache, { recursive: true });
-  const dir = mkdtempSync(join(cache, "fakedata-po-"));
+  const dir = mkdtempSync(join(cache, "qatools-po-"));
   const file = join(dir, "page.mjs");
   writeFileSync(file, jsCode, "utf8");
   try {

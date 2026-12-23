@@ -38,6 +38,20 @@ export function compactReport(report) {
   };
 }
 
+// Relatórios salvos quando a extensão se chamava FakeData trazem o nome antigo na origem e no
+// id das checagens próprias; a tela e as exportações esperam o atual (ADR 023).
+export function upgradeSavedReport(report) {
+  if (!Array.isArray(report.issues)) return report;
+  return {
+    ...report,
+    issues: report.issues.map((issue) => {
+      if (!issue || issue.source !== "FakeData") return issue;
+      const ruleId = String(issue.ruleId).replace(/^fakedata-/, "qatools-");
+      return { ...issue, source: "QATools", ruleId, key: `QATools:${ruleId}:${issue.outcome}` };
+    })
+  };
+}
+
 // Item da lista "Relatórios salvos": o que a pessoa vê sem abrir o relatório.
 export function indexEntry(report, view, savedAt, bytes = 0) {
   const level = findLevel(view && view.levelId);

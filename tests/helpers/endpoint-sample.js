@@ -4,7 +4,7 @@ import { groupRequests, sanitizeCapturedRequest } from "../../src/scripts/domain
 import { describeValue } from "../../src/scripts/domain/endpoint-shape.js";
 
 export const CANARIES = /canario|529\.?982|77123|real-token|Y2FuYXJpbw/i;
-export const options = { name: "FakeData - app.exemplo.test", baseOrigin: "https://app.exemplo.test", fileBase: "arquivo" };
+export const options = { name: "QATools - app.exemplo.test", baseOrigin: "https://app.exemplo.test", fileBase: "arquivo" };
 
 let next = 0;
 export function call(request, response) {

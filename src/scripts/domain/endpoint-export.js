@@ -158,7 +158,7 @@ function requestName(group) {
 
 function tokenScriptLines(token, setter) {
   return [
-    "// Sugestão do FakeData: guarda o token da resposta para as próximas requisições.",
+    "// Sugestão do QATools: guarda o token da resposta para as próximas requisições.",
     `const token = ${JSON.stringify(token.path.split("."))}.reduce((value, key) => (value == null ? undefined : value[key]), body);`,
     "if (token) {",
     `  ${setter}`,

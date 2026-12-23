@@ -68,7 +68,7 @@ describe("Markdown da documentação", () => {
     const order = plain.find((group) => group.pathTemplate === "/api/pedidos/:pedidoId");
     const text = endpointMarkdown(describeEndpoint(order, { examples }));
     expect(text).toContain("**GET** `/api/pedidos/{pedidoId}`");
-    expect(text).toContain("Capturada 3 vezes pelo FakeData");
+    expect(text).toContain("Capturada 3 vezes pelo QATools");
     expect(text).toContain("Bearer em Authorization (header), variável authToken do ambiente; nem toda chamada usou.");
     expect(text).toMatch(/\| pedidoId \| integer \| sim \| \d+ \|/);
     expect(text).toMatch(/\| pagina \| integer \| não \| 1 \|/);

@@ -1,5 +1,5 @@
 // Nomes dos critérios de sucesso da WCAG em português (tradução autorizada do W3C para a
-// WCAG 2.2). Só os critérios que as regras do axe-core e as checagens próprias do FakeData
+// WCAG 2.2). Só os critérios que as regras do axe-core e as checagens próprias do QATools
 // citam; um critério fora da lista aparece só pelo número.
 export const WCAG_CRITERIA = Object.freeze({
   "1.1.1": "Conteúdo não textual",
