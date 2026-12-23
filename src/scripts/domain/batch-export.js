@@ -18,7 +18,7 @@ function assertRecords(records) {
   }
 }
 
-function quoteCsvCell(value) {
+export function quoteCsvCell(value) {
   const text = String(value);
   const safeText = /^[\t\r\n ]*[=+\-@]/.test(text) ? `'${text}` : text;
   return `"${safeText.replace(/"/g, '""')}"`;

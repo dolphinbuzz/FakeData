@@ -24,6 +24,7 @@ import { initAppearanceMenu } from "./ui/appearance-menu.js";
 import { initCustomThemeEditor } from "./ui/custom-theme-editor.js";
 import { initThemeTransfer } from "./ui/theme-transfer.js";
 import { initAutoMapControls } from "./ui/auto-map-controls.js";
+import { initAccessibilityPanel, OPEN_TAB_SESSION_KEY } from "./ui/accessibility-panel.js";
 
 import { state } from "./state/app-store.js";
 
@@ -243,8 +244,17 @@ const endpointMappingPanel = initEndpointMappingPanel({
   copyText
 });
 
+// Aba Acessibilidade: análise com axe-core e o leitor (chrome.debugger), relatórios salvos.
+const accessibilityPanel = initAccessibilityPanel({
+  root: document.querySelector("#accessibility-panel"),
+  confirmDialog,
+  downloadFile
+});
+
 const navigationControls = initNavigationControls({
   onSelectorEditionOpen: selectorEditor.refresh,
+  onAccessibilityOpen: () => accessibilityPanel.onOpen(),
+  onPopupMode: () => accessibilityPanel.setPopupMode(true),
   onEndpointsOpen: () => endpointMappingPanel.refresh(),
   getShortcuts: shortcutsModal.getShortcuts,
   refs: {
@@ -254,6 +264,8 @@ const navigationControls = initNavigationControls({
     mappingTab: document.querySelector("#mapping-tab"),
     generatorPanel: document.querySelector("#generator-panel"),
     mappingPanel: document.querySelector("#mapping-panel"),
+    accessibilityTab: document.querySelector("#accessibility-tab"),
+    accessibilityPanel: document.querySelector("#accessibility-panel"),
     automaticMappingTab: document.querySelector("#automatic-mapping-tab"),
     playgroundMappingTab: document.querySelector("#playground-mapping-tab"),
     automaticMappingPanel: document.querySelector("#automatic-mapping-panel"),
@@ -413,10 +425,12 @@ vehicleCatalogPanel.load();
 shortcutsModal.load();
 endpointMappingPanel.load();
 autoMapControls.load();
+accessibilityPanel.load();
 migrateLegacyProfiles(() => {
   loadFloatingControlsPreference(() => {
     navigationControls.detectPopupMode((isPopup) => {
       navigationControls.applyPopupMode(isPopup);
+      if (!isPopup) openRequestedTab();
       refreshMonitoredTabOptions(() => {
         if (pageFieldsElement) pageFieldsPanel.scanPageFields();
       });
@@ -431,6 +445,7 @@ if (chrome.tabs && chrome.tabs.onActivated) {
 }
 if (chrome.tabs && chrome.tabs.onUpdated) {
   chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+    accessibilityPanel.handleTabUpdated(tabId, changeInfo);
     if (!changeInfo || (!changeInfo.url && changeInfo.status !== "complete")) return;
     // Página recarregada ou navegada: os campos voltam vazios, então as etiquetas "Preenchido" saem.
     if (changeInfo.status === "complete") forgetFilledFields(tabId);
@@ -444,6 +459,7 @@ if (chrome.tabs && chrome.tabs.onRemoved) {
   chrome.tabs.onRemoved.addListener((tabId) => {
     forgetFilledFields(tabId);
     endpointMappingPanel.handleTabRemoved(tabId);
+    accessibilityPanel.handleTabRemoved(tabId);
     const selectedTabRemoved = state.selectedTabId === tabId;
     if (selectedTabRemoved) {
       state.selectedTabId = null;
@@ -506,6 +522,8 @@ if (chrome.runtime && chrome.runtime.onMessage) {
       return true;
     }
     if (!message || message.action !== ACTIONS.PAGE_CONTENT_CHANGED) return;
+    // A aba Acessibilidade acompanha a página que analisou, mesmo que não seja a monitorada.
+    accessibilityPanel.handlePageChanged(sender && sender.tab ? sender.tab.id : null);
     if (!shouldHandlePageContentChange(sender)) return;
     const changedUrl = normalizePageUrl(message.url || "") !== state.activePageUrl;
     if (changedUrl || message.changeType === "route") {
@@ -514,6 +532,22 @@ if (chrome.runtime && chrome.runtime.onMessage) {
       return;
     }
     pageFieldsPanel.scanPageFields(false, true);
+  });
+}
+
+// Pedido para abrir direto na aba Acessibilidade: ?tab=accessibility (aba do navegador) ou
+// o aviso deixado em storage.session pelo cartão do popup antes de abrir o painel lateral.
+function openRequestedTab() {
+  if (new URLSearchParams(window.location.search).get("tab") === "accessibility") {
+    navigationControls.activateTab("accessibility");
+    return;
+  }
+  const session = chrome.storage && chrome.storage.session;
+  if (!session || typeof session.get !== "function") return;
+  session.get({ [OPEN_TAB_SESSION_KEY]: null }, (result) => {
+    if (chrome.runtime.lastError || !result || result[OPEN_TAB_SESSION_KEY] !== "accessibility") return;
+    session.remove(OPEN_TAB_SESSION_KEY, () => void chrome.runtime.lastError);
+    navigationControls.activateTab("accessibility");
   });
 }
 

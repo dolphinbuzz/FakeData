@@ -1,7 +1,7 @@
 import { DEFAULT_SHORTCUTS, matchShortcut } from "../domain/keyboard-shortcuts.js";
 
 // getShortcuts devolve os atalhos configurados (ação → "Alt+Shift+S"); sem ele valem os padrões.
-export function initNavigationControls({ refs, onSelectorEditionOpen, onEndpointsOpen, getShortcuts = () => DEFAULT_SHORTCUTS }) {
+export function initNavigationControls({ refs, onSelectorEditionOpen, onEndpointsOpen, onAccessibilityOpen, onPopupMode, getShortcuts = () => DEFAULT_SHORTCUTS }) {
   const {
     openSidepanelButton,
     maximizeButton,
@@ -9,6 +9,8 @@ export function initNavigationControls({ refs, onSelectorEditionOpen, onEndpoint
     mappingTab,
     generatorPanel,
     mappingPanel,
+    accessibilityTab,
+    accessibilityPanel,
     automaticMappingTab,
     playgroundMappingTab,
     automaticMappingPanel,
@@ -21,17 +23,39 @@ export function initNavigationControls({ refs, onSelectorEditionOpen, onEndpoint
     shortcuts
   } = refs;
 
+  // Abas principais: Mapear campos, Gerar dados e Acessibilidade.
+  const mainTabs = () => [
+    ["mapping", mappingTab, mappingPanel],
+    ["generator", generatorTab, generatorPanel],
+    ["accessibility", accessibilityTab, accessibilityPanel]
+  ].filter(([, tab, panel]) => tab && panel);
+
   function activateTab(tabName) {
-    const isGenerator = tabName === "generator";
-    if (!generatorTab || !mappingTab || !generatorPanel || !mappingPanel) return;
-    generatorTab.classList.toggle("active", isGenerator);
-    mappingTab.classList.toggle("active", !isGenerator);
-    generatorTab.setAttribute("aria-selected", String(isGenerator));
-    mappingTab.setAttribute("aria-selected", String(!isGenerator));
-    generatorTab.tabIndex = isGenerator ? 0 : -1;
-    mappingTab.tabIndex = isGenerator ? -1 : 0;
-    generatorPanel.hidden = !isGenerator;
-    mappingPanel.hidden = isGenerator;
+    const tabs = mainTabs();
+    if (!tabs.some(([name]) => name === tabName)) return;
+    tabs.forEach(([name, tab, panel]) => {
+      const active = name === tabName;
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+      panel.hidden = !active;
+    });
+    if (tabName === "accessibility" && onAccessibilityOpen) onAccessibilityOpen();
+  }
+
+  // Setas, Home e End entre as abas principais visíveis (padrão de abas do WAI-ARIA).
+  function onMainTabKeydown(event) {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    const visible = mainTabs().filter(([, tab]) => !tab.hidden);
+    const index = visible.findIndex(([, tab]) => tab === event.currentTarget);
+    if (index < 0) return;
+    event.preventDefault();
+    let next = index;
+    if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = visible.length - 1;
+    else next = (index + (event.key === "ArrowRight" ? 1 : -1) + visible.length) % visible.length;
+    activateTab(visible[next][0]);
+    visible[next][1].focus();
   }
 
   // Subabas do mapeamento: Campos, Testar seletor, Editar seletores e Endpoints.
@@ -62,6 +86,7 @@ export function initNavigationControls({ refs, onSelectorEditionOpen, onEndpoint
     popupHiddenElements.forEach((element) => {
       if (element) element.hidden = true;
     });
+    if (onPopupMode) onPopupMode();
   }
 
   function detectPopupMode(callback) {
@@ -145,6 +170,8 @@ export function initNavigationControls({ refs, onSelectorEditionOpen, onEndpoint
   // O tema saiu daqui: menu Aparência (ui/appearance-menu.js).
   if (generatorTab) generatorTab.addEventListener("click", () => activateTab("generator"));
   if (mappingTab) mappingTab.addEventListener("click", () => activateTab("mapping"));
+  if (accessibilityTab) accessibilityTab.addEventListener("click", () => activateTab("accessibility"));
+  mainTabs().forEach(([, tab]) => tab.addEventListener("keydown", onMainTabKeydown));
   if (automaticMappingTab) automaticMappingTab.addEventListener("click", () => activateMappingSubtab("automatic"));
   if (playgroundMappingTab) playgroundMappingTab.addEventListener("click", () => activateMappingSubtab("playground"));
   if (selectorEditionMappingTab) selectorEditionMappingTab.addEventListener("click", () => activateMappingSubtab("selector-edition"));

@@ -1319,6 +1319,13 @@
     }
   }
 
+  // Auditoria de acessibilidade: carregada só quando a aba Acessibilidade pede uma análise.
+  let accessibilityAudit = null;
+  function loadAccessibilityAudit() {
+    accessibilityAudit = accessibilityAudit || import(chrome.runtime.getURL("src/scripts/accessibility-page-audit.js"));
+    return accessibilityAudit;
+  }
+
   function handleMessage(message, sender, sendResponse) {
     if (!message || !message.action) return;
     if (message.action === actions.SCAN_FIELDS) {
@@ -1472,6 +1479,16 @@
         if (autoMapModule) applyAutoMapSession(session);
         sendResponse(autoMapStatus());
       }));
+      return true;
+    }
+    if (message.action === actions.ACCESSIBILITY_ANALYZE) {
+      // O axe-core foi injetado neste mesmo mundo isolado pela extensão logo antes da mensagem.
+      // Espera o selector-engine (modulesReady) de forma explícita, como os outros handlers.
+      modulesReady
+        .then(() => loadAccessibilityAudit())
+        .then((audit) => audit.runPageAudit({ axe: window.axe, selectorEngine, readerPaths: message.readerPaths }))
+        .then((result) => sendResponse({ result }))
+        .catch((error) => sendResponse({ error: String(error && error.message || error) }));
       return true;
     }
     if (message.action === actions.CAPTURE_NEXT_CLICK) {

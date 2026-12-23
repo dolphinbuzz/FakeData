@@ -141,6 +141,12 @@ Detalhes e motivos no ADR 011 (`docs/11-registro-decisoes.md`).
 ```
 Pausar, retomar e finalizar não usam mensagem: a visão e o indicador da página gravam a sessão em `chrome.storage.local` e todos os contextos reagem por `chrome.storage.onChanged`. A captura grava direto em `fakedata-field-mappings` pelo content script (a visão pode estar fechada). Detalhes no ADR 016.
 
+### ACCESSIBILITY_ANALYZE
+
+Extensão → content script, depois de injetar o axe-core no mundo isolado (`chrome.scripting.executeScript` só com `src/vendor/axe-core/axe.min.js`; a tradução do axe não é aplicada, ver ADR 019). Mensagem: `{ action, readerPaths }`, os caminhos (índices de filhos-elemento a partir do `<html>`) dos elementos da árvore de acessibilidade que precisam de seletor. Resposta: `{ result: { page, axeVersion, durationMs, rules, results, selectorsByPath, namesByPath, ownControlPaths, tabOrder, secrets, cleaningComplete, axeFailed } }` (cada elemento traz as checagens do axe que falharam, `checks.any`/`checks.all` com id e variante, para a extensão montar o "como corrigir" em português) ou `{ error }` (ex.: axe não carregado). `selectorsByPath` e `namesByPath` cobrem os caminhos pedidos e os da ordem do Tab; `namesByPath` só tem os nomes refeitos sem o conteúdo de campos. **`secrets`** é a lista das formas em que os valores atuais dos campos da página podem aparecer: é a única mensagem da extensão que carrega valores de campos, existe só para `buildReport` limpar o relatório inteiro (`domain/a11y-field-values.js`) e é descartada logo depois; nunca vai para o relatório, o storage nem para log (ADR 019). `cleaningComplete: false` diz que a página passou do teto de campos ou de tamanho, ou que algum texto estourou o limite de trabalho do casador, e a limpeza ficou incompleta; `axeFailed: true`, que o axe-core quebrou na página e só as checagens do FakeData rodaram (as duas viram aviso na tela e nos arquivos). O handler carrega `accessibility-page-audit.js` sob demanda e devolve `true` (resposta assíncrona).
+
+A árvore em si não passa pelo content script: a extensão lê com `chrome.debugger` (`Accessibility.getFullAXTree` e `DOM.getDocument`, protocolo 1.3) em `services/accessibility-analyzer.js`, desconecta e junta tudo em `domain/a11y-analysis.js` (ADR 019).
+
 ### PAGE_CONTENT_CHANGED
 ```typescript
 { url: string, changeType: "route" | "dom" }
