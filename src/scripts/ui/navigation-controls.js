@@ -1,7 +1,7 @@
 import { DEFAULT_SHORTCUTS, matchShortcut } from "../domain/keyboard-shortcuts.js";
 
 // getShortcuts devolve os atalhos configurados (ação → "Alt+Shift+S"); sem ele valem os padrões.
-export function initNavigationControls({ refs, onSelectorEditionOpen, onEndpointsOpen, onAccessibilityOpen, onPopupMode, getShortcuts = () => DEFAULT_SHORTCUTS }) {
+export function initNavigationControls({ refs, onSelectorEditionOpen, onEndpointsOpen, onAccessibilityOpen, onPerformanceOpen, onPopupMode, getShortcuts = () => DEFAULT_SHORTCUTS }) {
   const {
     openSidepanelButton,
     maximizeButton,
@@ -11,6 +11,8 @@ export function initNavigationControls({ refs, onSelectorEditionOpen, onEndpoint
     mappingPanel,
     accessibilityTab,
     accessibilityPanel,
+    performanceTab,
+    performancePanel,
     automaticMappingTab,
     playgroundMappingTab,
     automaticMappingPanel,
@@ -23,11 +25,12 @@ export function initNavigationControls({ refs, onSelectorEditionOpen, onEndpoint
     shortcuts
   } = refs;
 
-  // Abas principais: Mapear campos, Gerar dados e Acessibilidade.
+  // Abas principais: Mapear campos, Gerar dados, Acessibilidade e Performance.
   const mainTabs = () => [
     ["mapping", mappingTab, mappingPanel],
     ["generator", generatorTab, generatorPanel],
-    ["accessibility", accessibilityTab, accessibilityPanel]
+    ["accessibility", accessibilityTab, accessibilityPanel],
+    ["performance", performanceTab, performancePanel]
   ].filter(([, tab, panel]) => tab && panel);
 
   function activateTab(tabName) {
@@ -41,6 +44,7 @@ export function initNavigationControls({ refs, onSelectorEditionOpen, onEndpoint
       panel.hidden = !active;
     });
     if (tabName === "accessibility" && onAccessibilityOpen) onAccessibilityOpen();
+    if (tabName === "performance" && onPerformanceOpen) onPerformanceOpen();
   }
 
   // Setas, Home e End entre as abas principais visíveis (padrão de abas do WAI-ARIA).
@@ -171,6 +175,7 @@ export function initNavigationControls({ refs, onSelectorEditionOpen, onEndpoint
   if (generatorTab) generatorTab.addEventListener("click", () => activateTab("generator"));
   if (mappingTab) mappingTab.addEventListener("click", () => activateTab("mapping"));
   if (accessibilityTab) accessibilityTab.addEventListener("click", () => activateTab("accessibility"));
+  if (performanceTab) performanceTab.addEventListener("click", () => activateTab("performance"));
   mainTabs().forEach(([, tab]) => tab.addEventListener("keydown", onMainTabKeydown));
   if (automaticMappingTab) automaticMappingTab.addEventListener("click", () => activateMappingSubtab("automatic"));
   if (playgroundMappingTab) playgroundMappingTab.addEventListener("click", () => activateMappingSubtab("playground"));

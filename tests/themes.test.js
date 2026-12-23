@@ -160,8 +160,8 @@ describe("themes - CSS", () => {
     expect(colors).toEqual(getTheme("dark").tokens);
   });
 
-  it("popup.css e privacy.css não têm cores fixas: só tokens de themes.css", () => {
-    ["src/styles/popup.css", "src/styles/privacy.css"].forEach((file) => {
+  it("popup.css, performance.css e privacy.css não têm cores fixas: só tokens de themes.css", () => {
+    ["src/styles/popup.css", "src/styles/performance.css", "src/styles/privacy.css"].forEach((file) => {
       // Só os corpos das regras (declarações): seletores como #add-selector-button não contam.
       const bodies = [...readCss(file).replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/\{([^{}]*)\}/g)].map(([, body]) => body).join("\n");
       expect(bodies.match(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/g), file).toBeNull();

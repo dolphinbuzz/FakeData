@@ -8,6 +8,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
     <link rel="stylesheet" href="styles/themes.css">
     <link rel="stylesheet" href="styles/popup.css">
+    <link rel="stylesheet" href="styles/performance.css">
     <script src="scripts/view-mode.js"></script>
     <script src="scripts/theme-boot.js"></script>
   </head>
@@ -97,6 +98,9 @@
         </button>
         <button id="accessibility-tab" qa-selector="app-tab-accessibility" class="app-tab" type="button" role="tab" aria-selected="false" aria-controls="accessibility-panel" tabindex="-1">
           Acessibilidade
+        </button>
+        <button id="performance-tab" qa-selector="app-tab-performance" class="app-tab" type="button" role="tab" aria-selected="false" aria-controls="performance-panel" tabindex="-1">
+          Performance
         </button>
       </nav>
 
@@ -613,6 +617,136 @@
             <h3 id="a11y-saved-title" class="a11y-heading" tabindex="-1">Relatórios salvos</h3>
             <p id="a11y-saved-note" qa-selector="accessibility-text-saved-note" class="page-fields-status"></p>
             <ul id="a11y-saved-list" qa-selector="accessibility-list-saved" class="a11y-saved-list"></ul>
+          </div>
+        </div>
+      </section>
+      </div>
+
+      <div id="performance-panel" qa-selector="app-panel-performance" class="tab-panel perf-panel" role="tabpanel" aria-labelledby="performance-tab" hidden>
+      <section aria-labelledby="perf-title">
+        <h2 id="perf-title" class="visually-hidden">Performance da página</h2>
+
+        <div id="perf-popup-card" qa-selector="performance-panel-popup" class="perf-empty" hidden>
+          <svg class="perf-big-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M15 4v16M18 9v6"></path></svg>
+          <h3 class="perf-heading">A medição abre no painel lateral</h3>
+          <p>O popup fecha quando você clica na página, e fechar interrompe o teste. No painel lateral ele continua aberto enquanto mede.</p>
+          <div class="perf-buttons">
+            <button id="perf-open-sidepanel" qa-selector="performance-button-open-sidepanel" class="perf-cta" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M15 4v16M18 9v6"></path></svg>Medir no painel lateral</button>
+            <button id="perf-open-tab" qa-selector="performance-button-open-tab" class="perf-second" type="button">Abrir em uma aba</button>
+          </div>
+        </div>
+
+        <div id="perf-main">
+          <div id="perf-context" class="mapping-context">
+            <label class="mapping-context-label" for="perf-page-select">Página</label>
+            <select id="perf-page-select" qa-selector="performance-select-page">
+              <option value="">Nenhuma página aberta</option>
+            </select>
+          </div>
+          <div id="perf-nav" class="perf-nav">
+            <button id="perf-results-back" qa-selector="performance-button-results-back" class="perf-link" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>Voltar</button>
+            <button id="perf-saved-button" qa-selector="performance-button-saved" class="perf-link" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM9 12h6M9 16h6"></path></svg>
+              <span>Medições salvas</span> <span id="perf-saved-count" class="perf-count-pill">0</span>
+            </button>
+          </div>
+
+          <p id="perf-live" qa-selector="performance-text-live" class="visually-hidden" role="status" aria-live="polite"></p>
+
+          <div id="perf-empty" qa-selector="performance-panel-empty-state">
+            <div class="perf-empty">
+              <svg class="perf-big-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8.5 8.5 0 1 1 16 0"></path><path d="M12 14l4-5"></path><circle cx="12" cy="14.5" r="1.2"></circle></svg>
+              <h3 class="perf-heading">Descubra o que deixa a página lenta</h3>
+              <p>Veja em quanto tempo a página aparece e responde, e o que mais pesa nela.</p>
+              <div class="perf-buttons">
+                <button id="perf-measure" qa-selector="performance-button-measure" class="perf-cta" type="button" aria-describedby="perf-reload-note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"></path></svg>Recarregar e medir</button>
+                <button id="perf-analyze" qa-selector="performance-button-analyze" class="perf-second" type="button">Analisar sem recarregar</button>
+              </div>
+              <div class="perf-runs">
+                <label for="perf-runs">Quantas vezes medir</label>
+                <select id="perf-runs" qa-selector="performance-select-runs">
+                  <option value="1">1</option>
+                  <option value="3" selected>3</option>
+                  <option value="5">5</option>
+                  <option value="10">10</option>
+                </select>
+              </div>
+            </div>
+            <details class="perf-fold">
+              <summary qa-selector="performance-summary-simulation">Simular rede ou celular lento</summary>
+              <div class="perf-fold-body">
+                <div class="perf-fields">
+                  <div class="perf-field"><label for="perf-network">Rede</label><select id="perf-network" qa-selector="performance-select-network"></select></div>
+                  <div class="perf-field"><label for="perf-cpu">Processador</label><select id="perf-cpu" qa-selector="performance-select-cpu"></select></div>
+                </div>
+                <p class="perf-muted">Vale só para “Recarregar e medir”. Enquanto mede, o Chrome mostra a faixa “começou a depurar este navegador”. Ela some no fim, e a rede volta ao normal.</p>
+              </div>
+            </details>
+            <p id="perf-reload-note" class="perf-note">Recarregar apaga o que você digitou na página. Com mais de uma medição, o resultado é a mediana: um carregamento fora do comum não muda a nota.</p>
+          </div>
+
+          <div id="perf-progress" qa-selector="performance-panel-progress" hidden>
+            <div class="perf-card">
+              <h3 id="perf-progress-title" class="perf-heading" tabindex="-1">Medindo a página</h3>
+              <div id="perf-meter" class="perf-meter" role="progressbar" aria-label="Medições concluídas" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0"><i id="perf-meter-bar"></i></div>
+              <ol id="perf-steps" qa-selector="performance-list-steps" class="perf-steps" aria-label="Medições"></ol>
+              <button id="perf-stop" qa-selector="performance-button-stop" class="toolbar-button perf-tool" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg><span>Parar</span></button>
+            </div>
+            <p class="perf-note">Deixe a aba da página visível. Em segundo plano o Chrome atrasa o desenho da tela e a medida não vale.</p>
+            <p id="perf-progress-banner" class="perf-note" hidden>A faixa “começou a depurar este navegador” é o Chrome avisando da simulação. Cancelar nela interrompe a medição.</p>
+          </div>
+
+          <div id="perf-error" qa-selector="performance-panel-error" class="perf-empty" role="alert" hidden>
+            <svg class="perf-big-icon is-error" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 8l8 8M16 8l-8 8"></path></svg>
+            <h3 id="perf-error-title" qa-selector="performance-text-error-title" class="perf-heading" tabindex="-1"></h3>
+            <div id="perf-error-message" qa-selector="performance-text-error-message"></div>
+            <div class="perf-buttons">
+              <button id="perf-error-retry" qa-selector="performance-button-retry" class="perf-cta" type="button">Tentar de novo</button>
+              <button id="perf-error-plain" qa-selector="performance-button-without-simulation" class="perf-second" type="button" hidden>Medir sem simulação</button>
+            </div>
+          </div>
+
+          <div id="perf-results" qa-selector="performance-panel-results" hidden>
+            <div class="perf-toolbar">
+              <span id="perf-count" qa-selector="performance-text-count" class="perf-muted"></span>
+              <div class="perf-tools">
+                <button id="perf-again" qa-selector="performance-button-again" class="toolbar-button perf-tool" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"></path></svg><span>Medir de novo</span></button>
+                <button id="perf-save" qa-selector="performance-button-save" class="toolbar-button perf-tool" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"></path><path d="M8 4v5h7V4M8 20v-6h8v6"></path></svg><span id="perf-save-label">Salvar</span></button>
+                <div class="menu-anchor">
+                  <button id="perf-export-button" qa-selector="performance-button-export" class="icon-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="perf-export-menu" aria-label="Exportar" title="Exportar">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg>
+                  </button>
+                  <div id="perf-export-menu" qa-selector="performance-menu-export" class="action-menu" role="menu" aria-label="Exportar" hidden>
+                    <button id="perf-copy-summary" qa-selector="performance-menuitem-copy-summary" class="action-menu-item" type="button" role="menuitem"><span>Copiar resumo</span><kbd>para o bug</kbd></button>
+                    <button qa-selector="performance-menuitem-export-markdown" class="action-menu-item" type="button" role="menuitem" data-perf-export="markdown"><span>Exportar Markdown</span><kbd>.md</kbd></button>
+                    <button qa-selector="performance-menuitem-export-csv" class="action-menu-item" type="button" role="menuitem" data-perf-export="csv"><span>Exportar CSV</span><kbd>.csv</kbd></button>
+                    <button qa-selector="performance-menuitem-export-json" class="action-menu-item" type="button" role="menuitem" data-perf-export="json"><span>Exportar JSON</span><kbd>.json</kbd></button>
+                    <button qa-selector="performance-menuitem-export-html" class="action-menu-item" type="button" role="menuitem" data-perf-export="html"><span>Exportar HTML</span><kbd>.html</kbd></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p id="perf-save-status" qa-selector="performance-text-save-status" class="perf-save-status" hidden></p>
+            <div id="perf-summary" class="perf-card"></div>
+            <div id="perf-result-body" class="perf-columns"></div>
+          </div>
+
+          <div id="perf-saved" qa-selector="performance-panel-saved" hidden>
+            <button id="perf-saved-back" qa-selector="performance-button-saved-back" class="perf-link" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>Voltar</button>
+            <h3 id="perf-saved-title" class="perf-heading" tabindex="-1">Medições salvas</h3>
+            <p class="perf-muted">Marque duas para comparar. Ficam só neste navegador, até 20.</p>
+            <ul id="perf-saved-list" qa-selector="performance-list-saved" class="perf-saved-list"></ul>
+            <p id="perf-saved-error" qa-selector="performance-text-saved-error" class="perf-error-line" role="alert"></p>
+            <div id="perf-saved-actions" class="perf-buttons" hidden>
+              <button id="perf-compare-button" qa-selector="performance-button-compare" class="perf-cta" type="button">Comparar as duas</button>
+              <button id="perf-delete-button" qa-selector="performance-button-delete-picked" class="perf-second" type="button">Apagar marcadas</button>
+            </div>
+          </div>
+
+          <div id="perf-compare" qa-selector="performance-panel-compare" hidden>
+            <button id="perf-compare-back" qa-selector="performance-button-compare-back" class="perf-link" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>Medições salvas</button>
+            <h3 id="perf-compare-title" class="perf-heading" tabindex="-1">Antes e depois</h3>
+            <div id="perf-comparison"></div>
           </div>
         </div>
       </section>

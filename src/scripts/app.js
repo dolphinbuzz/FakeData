@@ -25,6 +25,7 @@ import { initCustomThemeEditor } from "./ui/custom-theme-editor.js";
 import { initThemeTransfer } from "./ui/theme-transfer.js";
 import { initAutoMapControls } from "./ui/auto-map-controls.js";
 import { initAccessibilityPanel, OPEN_TAB_SESSION_KEY } from "./ui/accessibility-panel.js";
+import { initPerformancePanel } from "./ui/performance-panel.js";
 
 import { state } from "./state/app-store.js";
 
@@ -249,10 +250,23 @@ const accessibilityPanel = initAccessibilityPanel({
   downloadFile
 });
 
+// Aba Performance: mede a página escolhida. Durante a medição o app não escaneia campos nem
+// injeta controles nela (isMeasuring), para não entrar na conta; no fim, escaneia de novo.
+const performancePanel = initPerformancePanel({
+  root: document.querySelector("#performance-panel"),
+  confirmDialog,
+  downloadFile,
+  onMeasured: () => refreshMonitoredTabOptions(() => pageFieldsPanel.scanPageFields())
+});
+
 const navigationControls = initNavigationControls({
   onSelectorEditionOpen: selectorEditor.refresh,
   onAccessibilityOpen: () => accessibilityPanel.onOpen(),
-  onPopupMode: () => accessibilityPanel.setPopupMode(true),
+  onPerformanceOpen: () => performancePanel.onOpen(),
+  onPopupMode: () => {
+    accessibilityPanel.setPopupMode(true);
+    performancePanel.setPopupMode(true);
+  },
   onEndpointsOpen: () => endpointMappingPanel.refresh(),
   getShortcuts: shortcutsModal.getShortcuts,
   refs: {
@@ -264,6 +278,8 @@ const navigationControls = initNavigationControls({
     mappingPanel: document.querySelector("#mapping-panel"),
     accessibilityTab: document.querySelector("#accessibility-tab"),
     accessibilityPanel: document.querySelector("#accessibility-panel"),
+    performanceTab: document.querySelector("#performance-tab"),
+    performancePanel: document.querySelector("#performance-panel"),
     automaticMappingTab: document.querySelector("#automatic-mapping-tab"),
     playgroundMappingTab: document.querySelector("#playground-mapping-tab"),
     automaticMappingPanel: document.querySelector("#automatic-mapping-panel"),
@@ -424,6 +440,7 @@ shortcutsModal.load();
 endpointMappingPanel.load();
 autoMapControls.load();
 accessibilityPanel.load();
+performancePanel.load();
 migrateLegacyProfiles(() => {
   loadFloatingControlsPreference(() => {
     navigationControls.detectPopupMode((isPopup) => {
@@ -437,7 +454,9 @@ migrateLegacyProfiles(() => {
 });
 if (chrome.tabs && chrome.tabs.onActivated) {
   chrome.tabs.onActivated.addListener(() => {
+    performancePanel.handleTabsChanged();
     resetActivePage();
+    if (performancePanel.isMeasuring()) return;
     refreshMonitoredTabOptions(() => pageFieldsPanel.scanPageFields());
   });
 }
@@ -447,6 +466,8 @@ if (chrome.tabs && chrome.tabs.onUpdated) {
     if (!changeInfo || (!changeInfo.url && changeInfo.status !== "complete")) return;
     // Página recarregada ou navegada: os campos voltam vazios, então as etiquetas "Preenchido" saem.
     if (changeInfo.status === "complete") forgetFilledFields(tabId);
+    performancePanel.handleTabsChanged();
+    if (performancePanel.isMeasuring(tabId)) return;
     const shouldScan = changeInfo.status === "complete" && state.selectedTabId === tabId;
     refreshMonitoredTabOptions(() => {
       if (shouldScan) pageFieldsPanel.scanPageFields();
@@ -458,6 +479,7 @@ if (chrome.tabs && chrome.tabs.onRemoved) {
     forgetFilledFields(tabId);
     endpointMappingPanel.handleTabRemoved(tabId);
     accessibilityPanel.handleTabRemoved(tabId);
+    performancePanel.handleTabsChanged();
     const selectedTabRemoved = state.selectedTabId === tabId;
     if (selectedTabRemoved) {
       state.selectedTabId = null;
@@ -533,19 +555,22 @@ if (chrome.runtime && chrome.runtime.onMessage) {
   });
 }
 
-// Pedido para abrir direto na aba Acessibilidade: ?tab=accessibility (aba do navegador) ou
-// o aviso deixado em storage.session pelo cartão do popup antes de abrir o painel lateral.
+// Pedido para abrir direto numa aba: ?tab=accessibility ou ?tab=performance (aba do navegador),
+// ou o aviso deixado em storage.session pelo cartão do popup antes de abrir o painel lateral.
 function openRequestedTab() {
-  if (new URLSearchParams(window.location.search).get("tab") === "accessibility") {
-    navigationControls.activateTab("accessibility");
+  const requestable = ["accessibility", "performance"];
+  const requested = new URLSearchParams(window.location.search).get("tab");
+  if (requestable.includes(requested)) {
+    navigationControls.activateTab(requested);
     return;
   }
   const session = chrome.storage && chrome.storage.session;
   if (!session || typeof session.get !== "function") return;
   session.get({ [OPEN_TAB_SESSION_KEY]: null }, (result) => {
-    if (chrome.runtime.lastError || !result || result[OPEN_TAB_SESSION_KEY] !== "accessibility") return;
+    const pending = !chrome.runtime.lastError && result ? result[OPEN_TAB_SESSION_KEY] : null;
+    if (!requestable.includes(pending)) return;
     session.remove(OPEN_TAB_SESSION_KEY, () => void chrome.runtime.lastError);
-    navigationControls.activateTab("accessibility");
+    navigationControls.activateTab(pending);
   });
 }
 
