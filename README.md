@@ -19,7 +19,7 @@ Extensão para Chrome e Microsoft Edge que gera dados fictícios para testes de 
 5. Selecione a pasta raiz deste projeto, a que contém `manifest.json`.
 6. Clique no ícone do FakeData para abrir o popup.
 
-A extensão solicita `activeTab`, `scripting`, `storage`, `sidePanel` e `debugger`. Essas permissões permitem ler a aba escolhida, injetar o content script quando necessário, salvar perfis localmente, abrir o painel lateral e, na aba Acessibilidade, ler a árvore de acessibilidade do Chrome (o aviso de instalação diz "Acessar o back-end do depurador de páginas"). Nenhum dado é enviado para um servidor.
+A extensão solicita `activeTab`, `scripting`, `storage`, `sidePanel` e `debugger`. Essas permissões permitem ler a aba escolhida, injetar o content script quando necessário, salvar perfis localmente, abrir o painel lateral e, na aba Acessibilidade, ler a árvore de acessibilidade do Chrome (o aviso de instalação diz "Acessar o back-end do depurador de páginas"); na aba Performance, `debugger` só simula rede ou processador lento, quando escolhido. Nenhum dado é enviado para um servidor.
 
 ## Modos de abertura
 
@@ -209,6 +209,17 @@ A aba **Acessibilidade** confere a página aberta com o [axe-core](https://githu
 - Antes de mostrar, salvar, exportar ou copiar, o relatório inteiro é limpo com os valores atuais dos campos da página: cada ocorrência vira `***`. O texto que a página mostra entra, mesmo quando repete o que foi digitado; confira o relatório antes de compartilhar (detalhes em `PRIVACY_POLICY.md`).
 - No popup a aba leva ao painel lateral, porque o popup fecha ao clicar na página.
 
+## Performance
+
+A aba **Performance** mede a página aberta com o que o próprio navegador registra, sem biblioteca nem requisição extra.
+
+- **Recarregar e medir** (1, 3, 5 ou 10 vezes, com mediana) recarrega sem usar o cache. **Analisar sem recarregar** usa o carregamento que já aconteceu. Se há algo digitado, a extensão pergunta antes de recarregar.
+- Mostra LCP, CLS, INP, FCP e TTFB com as faixas do web.dev, carregamento, tarefas longas, elementos e peso. O INP só aparece depois que você interage com a página.
+- **O que mais pesa e o que fazer**: imagem maior que o espaço, CSS e scripts que seguram a tela, scripts pesados ou que travam, saltos de layout, servidor lento e excesso de elementos, com **Localizar na página** e **Copiar seletor**.
+- **Simular rede ou celular lento** é opcional e usa o depurador do Chrome só durante a medição. **Parar** devolve a página ao normal a qualquer momento.
+- Exporte em Markdown, CSV, JSON ou HTML, copie o resumo, salve até 20 medições e compare duas. Diferença menor que 10% aparece como "quase igual".
+- Os números são desta máquina e desta rede. Medição com a página em segundo plano é descartada, e arquivo de outra origem que não informa o tamanho fica fora da soma.
+
 ## Armazenamento e privacidade
 
 Perfis, valores fixos, valores usados, catálogo de veículos, preferência de UF e aparência são salvos apenas no armazenamento local do navegador. Documentos colados em **Conferir documento** não são guardados nem enviados. O mapeamento de endpoints fica só em memória (`chrome.storage.session`), com credenciais já mascaradas, e é apagado ao exportar, descartar ou fechar o navegador. A extensão não possui backend nem envia os dados para a internet. Consulte `PRIVACY_POLICY.md` ou o link **Privacidade** no rodapé para detalhes.
@@ -217,7 +228,7 @@ Perfis, valores fixos, valores usados, catálogo de veículos, preferência de U
 
 - **Zero rede**: a única requisição externa é a consulta de CEP/municípios na BrasilAPI. O mapeamento de endpoints só observa as requisições que a própria página faz e nunca envia nada; a collection sai apenas como arquivo baixado ou cURL copiado.
 - **CSP restrita**: `script-src 'self'; object-src 'self'` — sem `unsafe-eval`, sem `unsafe-inline`.
-- **Permissões mínimas**: apenas `storage`, `activeTab`, `scripting`, `sidePanel` e `debugger` (este só conecta durante a análise de acessibilidade e desconecta ao terminar).
+- **Permissões mínimas**: apenas `storage`, `activeTab`, `scripting`, `sidePanel` e `debugger` (este só conecta durante a análise de acessibilidade ou a simulação de rede e celular lento da aba Performance, e desconecta ao terminar).
 - **Sanitização de saída**: todo conteúdo do usuário é escapado via `escapeHtml()` antes de ser injetado no DOM (previne XSS).
 - **Sem dependências de runtime**: a extensão usa código vanilla JavaScript; todas as dependências npm são apenas de desenvolvimento (vitest, jsdom, ajv, Stryker).
 - **Sem segredos hardcoded**: não há chaves, tokens ou credenciais no código-fonte.

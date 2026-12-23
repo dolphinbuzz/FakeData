@@ -1,0 +1,926 @@
+/* Aba Performance (ADR 022, proposta aprovada). Só tokens de themes.css: nenhuma cor fixa
+   (tests/themes.test.js confere). Nota sempre com forma e palavra, além da cor. */
+.perf-panel {
+  --perf-mark: color-mix(in oklab, var(--accent) 60%, var(--accent-light));
+}
+
+/* Quatro abas: cada uma ocupa a largura do próprio nome; as de duas palavras quebram a linha. */
+.app-tabs {
+  gap: 0 12px;
+}
+
+.app-tab {
+  flex: 1 1 auto;
+  min-width: min-content;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+}
+
+@media (max-width: 339px) {
+  .app-tabs {
+    gap: 0 9px;
+  }
+
+  .app-tab {
+    font-size: calc(12px * var(--font-scale));
+  }
+}
+
+/* Texto maior que não cabe numa linha: duas linhas de duas abas, sem cortar nenhum nome. */
+@media (max-width: 359px) {
+  :root[data-text-size="large"]:not([data-view="popup"]) .app-tabs {
+    display: grid;
+    grid-auto-flow: row;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 419px) {
+  :root[data-text-size="larger"]:not([data-view="popup"]) .app-tabs {
+    display: grid;
+    grid-auto-flow: row;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.perf-panel svg {
+  flex: none;
+}
+
+.perf-panel :is(.perf-link, .perf-cta, .perf-second, .perf-tool, .perf-mini, .perf-step) svg,
+.perf-findings summary svg,
+.perf-big-icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.perf-panel p {
+  margin: 0;
+}
+
+.perf-heading {
+  margin: 0;
+  color: var(--text);
+  font-size: calc(14px * var(--font-scale));
+  font-weight: 700;
+}
+
+.perf-subheading {
+  margin: 0 0 8px;
+  color: var(--text);
+  font-size: calc(13px * var(--font-scale));
+  font-weight: 700;
+}
+
+.perf-heading:focus {
+  outline: none;
+}
+
+.perf-muted {
+  color: var(--muted);
+  font-size: calc(12px * var(--font-scale));
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.perf-panel .perf-note {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: calc(11.5px * var(--font-scale));
+  line-height: 1.5;
+}
+
+.perf-address {
+  overflow-wrap: anywhere;
+}
+
+/* ---------- botões e campos ---------- */
+
+.perf-nav {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
+.perf-nav #perf-results-back {
+  margin-right: auto;
+}
+
+.perf-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--accent-light);
+  font-size: calc(12px * var(--font-scale));
+  font-weight: 700;
+}
+
+.perf-link:first-child {
+  margin-left: -6px;
+}
+
+.perf-link[hidden] {
+  display: none;
+}
+
+.perf-link:hover {
+  background: var(--surface-soft);
+}
+
+.perf-count-pill {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font-size: calc(11px * var(--font-scale));
+}
+
+.perf-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  margin-top: 14px;
+}
+
+.perf-buttons[hidden] {
+  display: none;
+}
+
+.perf-cta,
+.perf-second {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: calc(12px * var(--font-scale));
+  font-weight: 700;
+}
+
+.perf-cta {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.perf-cta:hover {
+  background: color-mix(in srgb, var(--accent) 86%, var(--background));
+}
+
+.perf-second {
+  border-color: var(--control-border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.perf-second:hover,
+.perf-mini:hover {
+  border-color: var(--accent);
+}
+
+.perf-second[hidden] {
+  display: none;
+}
+
+.perf-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font-size: calc(11px * var(--font-scale));
+  font-weight: 600;
+}
+
+.perf-panel select {
+  width: 100%;
+  min-width: 0;
+}
+
+.perf-runs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: calc(12px * var(--font-scale));
+}
+
+.perf-runs select,
+.perf-field select {
+  min-height: 32px;
+  padding: 5px 8px;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font-size: calc(12px * var(--font-scale));
+}
+
+.perf-runs select {
+  width: auto;
+}
+
+.perf-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.perf-field {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  font-size: calc(12px * var(--font-scale));
+  font-weight: 700;
+}
+
+/* ---------- blocos ---------- */
+
+.perf-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 10px;
+  padding: 24px 16px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  text-align: center;
+}
+
+.perf-empty[hidden] {
+  display: none;
+}
+
+.perf-empty p {
+  max-width: 38ch;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: calc(12px * var(--font-scale));
+  line-height: 1.5;
+}
+
+.perf-panel .perf-big-icon {
+  width: 36px;
+  height: 36px;
+  margin-bottom: 10px;
+  stroke: var(--muted);
+  stroke-width: 1.6;
+}
+
+.perf-panel .perf-big-icon.is-error {
+  stroke: var(--danger);
+}
+
+.perf-card {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.perf-fold {
+  margin-top: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: calc(12px * var(--font-scale));
+}
+
+.perf-fold > summary {
+  padding: 9px 10px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.perf-fold[open] > summary {
+  color: var(--text);
+}
+
+.perf-fold-body {
+  display: grid;
+  gap: 10px;
+  padding: 2px 10px 12px;
+}
+
+.perf-scroll {
+  overflow-x: auto;
+}
+
+/* ---------- progresso ---------- */
+
+.perf-meter {
+  height: 8px;
+  margin-top: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-soft);
+}
+
+.perf-meter i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--accent);
+  transition: width .25s ease;
+}
+
+.perf-steps {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.perf-step {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 8px;
+  color: var(--muted);
+  font-size: calc(12px * var(--font-scale));
+}
+
+.perf-panel .perf-step svg {
+  width: 18px;
+  height: 18px;
+  stroke: var(--control-border);
+}
+
+.perf-step:is(.is-done, .is-now) {
+  color: var(--text);
+}
+
+.perf-step.is-now {
+  font-weight: 700;
+}
+
+.perf-panel .perf-step.is-done svg {
+  stroke: var(--success);
+}
+
+.perf-panel .perf-step.is-now svg {
+  stroke: var(--accent-light);
+  animation: perf-spin 1s linear infinite;
+}
+
+@keyframes perf-spin {
+  to { transform: rotate(360deg); }
+}
+
+:root[data-motion="reduce"] .perf-panel :is(.perf-step svg, .perf-meter i) {
+  animation: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .perf-panel :is(.perf-step svg, .perf-meter i) {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* ---------- resultado ---------- */
+
+.perf-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.perf-toolbar > .perf-muted {
+  flex: 1 1 150px;
+}
+
+.perf-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.perf-panel .perf-save-status {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-soft);
+  font-size: calc(11.5px * var(--font-scale));
+  line-height: 1.45;
+}
+
+.perf-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.perf-rating-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.perf-summary .perf-rating-icon {
+  margin-top: 2px;
+}
+
+.perf-rating-icon.is-good,
+.perf-band.is-good { color: var(--success); }
+
+.perf-rating-icon.is-needs,
+.perf-band.is-needs { color: var(--mark-edge); }
+
+.perf-rating-icon.is-poor,
+.perf-band.is-poor { color: var(--danger); }
+
+.perf-rating-icon.is-none { color: var(--muted); }
+
+.perf-shape-fill { fill: currentColor; }
+
+.perf-shape-mark,
+.perf-shape-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.perf-shape-mark { stroke: var(--surface); }
+.perf-shape-dashed { stroke-dasharray: 2.4 1.8; }
+
+.perf-metrics,
+.perf-weight,
+.perf-findings,
+.perf-saved-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.perf-metric {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.perf-metric:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.perf-metric-name {
+  font-size: calc(12px * var(--font-scale));
+  font-weight: 700;
+}
+
+.perf-metric-name small {
+  display: block;
+  color: var(--muted);
+  font-size: calc(11px * var(--font-scale));
+  font-weight: 400;
+}
+
+.perf-metric-value {
+  font-size: calc(18px * var(--font-scale));
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: right;
+}
+
+.perf-metric-value small {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  font-size: calc(11px * var(--font-scale));
+}
+
+.perf-metric-value .perf-rating-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.perf-metric-missing {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: calc(11px * var(--font-scale));
+}
+
+.perf-band {
+  position: relative;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  margin-top: 9px;
+}
+
+.perf-band i {
+  height: 5px;
+  background: var(--border);
+}
+
+.perf-band i:first-child { border-radius: 4px 0 0 4px; }
+.perf-band i:nth-child(3) { border-radius: 0 4px 4px 0; }
+.perf-band i.is-on { background: currentColor; }
+
+.perf-band b {
+  position: absolute;
+  top: -4px;
+  width: 9px;
+  height: 13px;
+  margin-left: -4.5px;
+  border: 2px solid var(--surface);
+  border-radius: 4px;
+  background: var(--text);
+}
+
+.perf-band-limits {
+  position: relative;
+  grid-column: 1 / -1;
+  height: calc(14px * var(--font-scale));
+  color: var(--muted);
+  font-size: calc(10.5px * var(--font-scale));
+}
+
+.perf-band-limits span {
+  position: absolute;
+  left: 33.3%;
+  transform: translateX(-50%);
+}
+
+.perf-band-limits span + span { left: 66.6%; }
+
+.perf-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(62px * var(--font-scale)), 1fr));
+  gap: 10px 8px;
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.perf-facts div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+
+.perf-facts dt {
+  color: var(--muted);
+  font-size: calc(11px * var(--font-scale));
+}
+
+.perf-facts dd {
+  margin: 0;
+  font-size: calc(14px * var(--font-scale));
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.perf-findings { gap: 6px; }
+
+.perf-findings details {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.perf-findings summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  font-size: calc(12px * var(--font-scale));
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  list-style: none;
+  cursor: pointer;
+}
+
+.perf-findings summary::-webkit-details-marker { display: none; }
+
+.perf-findings summary small {
+  display: block;
+  color: var(--muted);
+  font-size: calc(11.5px * var(--font-scale));
+  font-weight: 400;
+}
+
+.perf-findings summary svg { color: var(--muted); }
+.perf-findings details[open] summary svg { transform: rotate(90deg); }
+
+.perf-finding-body {
+  display: grid;
+  gap: 8px;
+  padding: 0 10px 10px;
+  font-size: calc(12px * var(--font-scale));
+}
+
+.perf-selector {
+  overflow-wrap: anywhere;
+  font: calc(11px * var(--font-scale))/1.5 var(--font-code);
+}
+
+.perf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ---------- gráficos ---------- */
+
+.perf-plot {
+  --perf-label: calc(92px * var(--font-scale));
+  position: relative;
+  border-radius: 4px;
+}
+
+.perf-marks {
+  position: relative;
+  height: calc(46px * var(--font-scale));
+  margin-left: calc(var(--perf-label) + 8px);
+  color: var(--muted);
+  font-size: calc(10.5px * var(--font-scale));
+}
+
+.perf-marks span,
+.perf-axis span {
+  position: absolute;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* Uma linha para cada marco: não se sobrepõem quando os tempos são próximos. */
+.perf-marks span:nth-child(2) { top: calc(14px * var(--font-scale)); }
+.perf-marks span:nth-child(3) { top: calc(28px * var(--font-scale)); }
+.perf-marks .is-start { transform: none; }
+.perf-marks .is-end,
+.perf-axis span:last-child { transform: translateX(-100%); }
+
+.perf-tracks {
+  position: relative;
+  display: grid;
+  gap: 7px;
+}
+
+.perf-track {
+  display: grid;
+  grid-template-columns: var(--perf-label) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  font-size: calc(11px * var(--font-scale));
+}
+
+.perf-track-line {
+  position: relative;
+  height: 14px;
+}
+
+.perf-bar {
+  position: absolute;
+  top: 0;
+  min-width: 3px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--perf-mark);
+}
+
+.perf-bar.is-long {
+  border: 1px solid var(--text);
+  background: repeating-linear-gradient(135deg, var(--text) 0 3px, var(--surface) 3px 5px);
+}
+
+.perf-bar.is-on {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+.perf-grid {
+  position: absolute;
+  inset: 0 0 0 calc(var(--perf-label) + 8px);
+  pointer-events: none;
+}
+
+.perf-grid i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--border);
+}
+
+.perf-grid i.is-mark { border-left: 1.5px dashed var(--muted); }
+
+.perf-axis {
+  position: relative;
+  height: calc(14px * var(--font-scale));
+  margin: 4px 0 0 calc(var(--perf-label) + 8px);
+  color: var(--muted);
+  font-size: calc(10.5px * var(--font-scale));
+  font-variant-numeric: tabular-nums;
+}
+
+/* Painel estreito com texto maior: só as marcas que cabem sem se encostar. */
+@media (max-width: 419px) {
+  :root:is([data-text-size="large"], [data-text-size="larger"]) .perf-axis span:is(:nth-child(even), :nth-last-child(2)):not(:last-child) {
+    display: none;
+  }
+}
+
+.perf-panel .perf-reading {
+  min-height: calc(32px * var(--font-scale));
+  margin-top: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: calc(11.5px * var(--font-scale));
+}
+
+.perf-reading b { color: var(--text); }
+
+.perf-weight {
+  gap: 7px;
+  font-size: calc(11.5px * var(--font-scale));
+}
+
+.perf-weight li {
+  display: grid;
+  grid-template-columns: calc(88px * var(--font-scale)) minmax(0, 1fr) calc(56px * var(--font-scale));
+  align-items: center;
+  gap: 8px;
+}
+
+.perf-weight i {
+  display: block;
+  height: 12px;
+  border-radius: 0 4px 4px 0;
+  background: var(--perf-mark);
+}
+
+.perf-weight b {
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  text-align: right;
+}
+
+/* ---------- tabelas, salvas e comparação ---------- */
+
+.perf-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: calc(12px * var(--font-scale));
+}
+
+.perf-table :is(th, td) {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.perf-table tr:last-child :is(th, td) { border-bottom: 0; }
+
+.perf-table thead th {
+  color: var(--muted);
+  font-size: calc(11.5px * var(--font-scale));
+}
+
+.perf-table tbody th { font-weight: 400; }
+
+.perf-table .is-number {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.perf-table .is-change { font-weight: 700; }
+
+.perf-table .is-change small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.perf-saved-list {
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.perf-saved-list li:not(.perf-saved-empty) {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: calc(12px * var(--font-scale));
+}
+
+.perf-saved-list input {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 1px 0 0;
+  accent-color: var(--accent);
+}
+
+.perf-saved-list label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.perf-saved-list small {
+  display: block;
+  color: var(--muted);
+  font-size: calc(11.5px * var(--font-scale));
+}
+
+.perf-saved-empty {
+  color: var(--muted);
+  font-size: calc(12px * var(--font-scale));
+}
+
+.perf-panel .perf-error-line {
+  color: var(--danger);
+  font-size: calc(12px * var(--font-scale));
+  font-weight: 700;
+}
+
+.perf-panel .perf-error-line:not(:empty) { margin-top: 8px; }
+
+.perf-panel .perf-warning {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+  padding: 9px 10px;
+  border: 1px solid var(--mark-edge);
+  border-radius: 8px;
+  background: var(--mark-soft);
+  font-size: calc(12px * var(--font-scale));
+  line-height: 1.45;
+}
+
+/* Aba do navegador: duas colunas, medidas à esquerda e gráficos à direita. */
+@media (min-width: 700px) {
+  :root[data-view="tab"] .perf-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 0 16px;
+  }
+
+  :root[data-view="tab"] .perf-buttons {
+    max-width: 560px;
+  }
+
+  :root[data-view="tab"] .perf-facts dd {
+    font-size: calc(18px * var(--font-scale));
+  }
+}
+
+@media (forced-colors: active) {
+  .perf-bar,
+  .perf-weight i,
+  .perf-meter i,
+  .perf-band i.is-on,
+  .perf-band b {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .perf-shape-mark { stroke: Canvas; }
+}

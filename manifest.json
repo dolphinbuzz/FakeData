@@ -49,7 +49,11 @@
         "src/scripts/domain/url-utils.js",
         "src/scripts/domain/mapping-audit.js",
         "src/scripts/accessibility-page-audit.js",
-        "src/scripts/domain/a11y-field-values.js"
+        "src/scripts/domain/a11y-field-values.js",
+        "src/scripts/performance-page-audit.js",
+        "src/scripts/performance-dom.js",
+        "src/scripts/domain/perf-privacy.js",
+        "src/scripts/domain/perf-metrics.js"
       ],
       "matches": [
         "<all_urls>"

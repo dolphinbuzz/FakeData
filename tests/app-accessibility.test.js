@@ -108,7 +108,7 @@ describe("aba Acessibilidade: navegação", () => {
   it("é a terceira aba principal e abre o painel com página e nível", async () => {
     await setup();
     const tabs = [...document.querySelectorAll(".app-tabs .app-tab")].map((tab) => tab.textContent.trim());
-    expect(tabs).toEqual(["Mapear campos", "Gerar dados", "Acessibilidade"]);
+    expect(tabs).toEqual(["Mapear campos", "Gerar dados", "Acessibilidade", "Performance"]);
     await openTab();
     expect(qa("app-panel-accessibility").hidden).toBe(false);
     expect(qa("app-panel-mapping").hidden).toBe(true);
@@ -125,12 +125,15 @@ describe("aba Acessibilidade: navegação", () => {
     const mapping = qa("app-tab-mapping");
     mapping.focus();
     mapping.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    expect(document.activeElement).toBe(qa("app-tab-performance"));
+    expect(qa("app-panel-performance").hidden).toBe(false);
+    document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
     expect(document.activeElement).toBe(qa("app-tab-accessibility"));
     expect(qa("app-panel-accessibility").hidden).toBe(false);
     document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
     expect(document.activeElement).toBe(mapping);
     mapping.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
-    expect(document.activeElement).toBe(qa("app-tab-accessibility"));
+    expect(document.activeElement).toBe(qa("app-tab-performance"));
     document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     expect(document.activeElement).toBe(mapping);
     mapping.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true }));

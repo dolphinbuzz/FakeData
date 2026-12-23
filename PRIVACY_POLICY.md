@@ -39,9 +39,29 @@ Somente quando o usuário clica em analisar na aba Acessibilidade, a extensão i
 
 O resultado fica só na tela até o usuário exportar ou **salvar o relatório**; ao salvar, a extensão avisa na tela o que o relatório guarda. Um relatório salvo fica em `chrome.storage.local`, só neste navegador. São no máximo 20 relatórios (até 4 MB somados), que o usuário pode excluir a qualquer momento. Nada disso é enviado para servidores; as exportações (Markdown, CSV, JSON, HTML) saem apenas como arquivo baixado ou texto copiado pelo usuário, e podem conter textos da página analisada.
 
+### Medição de performance
+
+Somente quando o usuário clica em **Recarregar e medir** ou em **Analisar sem recarregar** na aba Performance, a extensão lê, na página escolhida, os tempos que o próprio navegador registra: quando o conteúdo apareceu, quanto a tela pulou, a demora para reagir a cliques, tarefas longas e a lista de arquivos carregados. A coleta roda separada dos scripts da página e é retirada no fim, em erro, ao parar e ao fechar o painel; enquanto o resultado da medição está na tela, continua só a leitura da duração dos cliques e teclas (nunca qual tecla nem em que campo), que termina ao sair do resultado. Ao recarregar e medir, a extensão traz a aba para a frente, volta ao topo da página e a recarrega; não muda mais nada nela. Antes de recarregar, ela confere dentro da página se há texto em campos ou editores, recebe só sim ou não, e pergunta ao usuário se houver ou se não der para conferir. Texto digitado em iframe de outra origem, em shadow DOM fechado ou em editor desenhado em `canvas` não é visto nessa conferência. Nenhuma requisição é feita além da recarga da própria página.
+
+**O que entra na medição**, exatamente:
+
+- números: tempos, tamanhos, quantidades, tamanho da janela e dimensões das imagens;
+- o endereço da página e dos arquivos, sem query string, fragmento, usuário e senha; `data:` e `blob:` ficam só com o tipo;
+- o tipo (tag) e o seletor do maior conteúdo, da imagem, do elemento que se moveu e do bloco com mais elementos.
+
+**O que não entra**: título, textos e trechos de HTML da página, nem o que foi digitado.
+
+**O que é trocado nos endereços**: pedaços do caminho e subdomínios que parecem dado (e-mail, CPF, CNPJ, telefone, números, UUID, id longo, placa, token) e o que vem depois de pastas como `clientes`, `token`, `verificar`, `reuniao` ou `reserva` viram `:id` ou `*`. A extensão também lê, só na memória da página, o valor atual dos campos, para trocar trechos do endereço e descartar seletores que repitam esses valores; esses valores não saem da página. Valores em iframe de outra origem e em shadow DOM fechado não podem ser lidos e, por isso, não entram nessa limpeza. Um seletor só usa `id` ou atributo de teste com cara de nome escrito pela equipe; na dúvida, usa o caminho por tags.
+
+**Limites**: um nome de pessoa escrito no endereço, num nome de arquivo ou num `id`, fora desses padrões e que não esteja em nenhum campo, não é reconhecido e continua. O reconhecimento de códigos é por aparência: códigos curtos ou só com letras (token, convite, reserva, placa, número de pedido) podem não ser reconhecidos e continuar no endereço ou num `id` usado como seletor. Curtos são os de até 15 caracteres e os divididos em pedaços curtos, por hífen, ponto, barra ou outro sinal, como `abc-def-ghi`. Se os campos da página tiverem texto demais (mais de 1 milhão de caracteres), só parte dele é usada nessa limpeza, e a medição avisa. **Confira antes de compartilhar.**
+
+A **simulação de rede ou processador lento** só liga quando o usuário a escolhe. Ela usa o depurador do Chrome (permissão `debugger`) só nessa aba e só durante a medição; o Chrome mostra a faixa de aviso, e a simulação é desfeita no fim, em erro, ao parar, ao fechar o painel e quando o usuário clica em Cancelar na faixa.
+
+O resultado fica só na tela até o usuário exportar ou **salvar**. Uma medição salva fica em `chrome.storage.local`, só neste navegador, no máximo 20 (até 1 MB somado), que o usuário pode apagar a qualquer momento. Nada é enviado para servidores: as exportações (Markdown, CSV, JSON, HTML) saem como arquivo baixado, e o resumo como texto copiado.
+
 ## Permissões
 
-A permissão `sidePanel` é utilizada para exibir o gerador no painel lateral. As permissões de armazenamento e acesso à página ativa permitem salvar os mapeamentos escolhidos e ler metadados de campos para preenchê-los sob comando do usuário. A permissão `scripting` também injeta, só durante o mapeamento de endpoints, o script que observa as requisições da página, e, só na análise de acessibilidade, o axe-core. A permissão `debugger` lê a árvore de acessibilidade da aba escolhida durante a análise com o leitor e é desconectada logo em seguida; enquanto está conectada, o Chrome mostra uma faixa de aviso no topo da página. A extensão não acessa histórico de navegação, cookies do navegador ou arquivos; cabeçalhos de autenticação vistos no mapeamento de endpoints são mascarados antes de qualquer gravação.
+A permissão `sidePanel` é utilizada para exibir o gerador no painel lateral. As permissões de armazenamento e acesso à página ativa permitem salvar os mapeamentos escolhidos e ler metadados de campos para preenchê-los sob comando do usuário. A permissão `scripting` também injeta, só durante o mapeamento de endpoints, o script que observa as requisições da página, e, só na análise de acessibilidade, o axe-core, e, só durante a medição de performance, a coleta dos tempos. A permissão `debugger` lê a árvore de acessibilidade da aba escolhida durante a análise com o leitor e é desconectada logo em seguida; na aba Performance, só simula rede ou processador lento, quando o usuário escolhe; enquanto está conectada, o Chrome mostra uma faixa de aviso no topo da página. A extensão não acessa histórico de navegação, cookies do navegador ou arquivos; cabeçalhos de autenticação vistos no mapeamento de endpoints são mascarados antes de qualquer gravação.
 
 ## Serviços de terceiros
 
