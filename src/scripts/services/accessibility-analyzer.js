@@ -8,6 +8,7 @@
 //    script roda a análise (ACCESSIBILITY_ANALYZE). Não precisa do depurador.
 // Nada sai do navegador.
 import { ACTIONS } from "../messages.js";
+import { isManifestOutdated } from "./manifest-check.js";
 import { sendMessageToTab } from "./tabs-service.js";
 
 // Só o axe.min.js: aplicar a tradução do axe (locale no configure) compilaria templates com
@@ -16,7 +17,8 @@ export const AXE_FILES = Object.freeze(["src/vendor/axe-core/axe.min.js"]);
 const PROTOCOL_VERSION = "1.3";
 
 // kind: "attach" (não conectou), "interrupted" (Cancelar na faixa ou aba fechada),
-// "cancelled" (Parar análise), "command" (o depurador recusou um comando), "page" (regras).
+// "cancelled" (Parar análise), "command" (o depurador recusou um comando), "page" (regras),
+// "outdated" (o Chrome ainda usa um manifest antigo da extensão).
 export class AnalysisError extends Error {
   constructor(kind, message) {
     super(message);
@@ -161,6 +163,7 @@ export function startAccessibilityAnalysis({ tabId, withReader, onStep = () => {
     if (cancelled) throw new AnalysisError("cancelled", "Análise parada.");
   };
   const promise = (async () => {
+    if (isManifestOutdated()) throw new AnalysisError("outdated", "");
     let tree = null;
     if (withReader) {
       // A faixa do depurador aparece na aba analisada: ela vem para a frente antes de conectar.

@@ -30,6 +30,11 @@ const ERRORS = Object.freeze({
     message: "Abra o site que você está testando numa aba e escolha a página acima.",
     rules: false
   },
+  outdated: {
+    title: "Recarregue a extensão",
+    message: "O FakeData foi atualizado, mas o Chrome ainda usa as permissões da versão anterior. Abra chrome://extensions, clique em Recarregar no cartão do FakeData, recarregue a página testada e analise de novo.",
+    rules: false
+  },
   attach: {
     title: "Não deu para conectar ao depurador",
     message: "O Chrome não deixou o FakeData depurar esta aba. Isso acontece quando o DevTools ou outra extensão já está depurando a página. Feche o DevTools e analise de novo, ou continue só com as regras WCAG.",

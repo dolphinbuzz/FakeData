@@ -207,6 +207,15 @@ describe("simulação de rede e celular", () => {
     expectPageBackToNormal();
   });
 
+  it.each([["com", SLOW], ["sem", OFF]])("sem chrome.debugger (manifest antigo em uso), %s simulação: erro próprio, sem recarregar a página", async (_label, simulation) => {
+    setup();
+    delete mock.debugger;
+    expect(await kindOf(measure({ simulation }))).toBe("outdated");
+    expect(mock.tabs.reload).not.toHaveBeenCalled();
+    expect(mock.__testUtils.getRegisteredScripts()).toEqual([]);
+    expect(mock.__testUtils.getTabListenerCount()).toBe(0);
+  });
+
   it("erro na leitura também desliga a simulação", async () => {
     setup({ scriptingExecuteScript: false });
     expect(await kindOf(measure({ simulation: SLOW }))).toBe("page");
