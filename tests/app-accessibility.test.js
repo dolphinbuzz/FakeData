@@ -699,7 +699,8 @@ describe("aba Acessibilidade: limpeza incompleta e axe que não rodou", () => {
     expect(warning.textContent).toContain("limpeza dos valores ficou incompleta");
     qa("accessibility-menuitem-export-markdown").click();
     await settle();
-    expect(qa("accessibility-text-live").textContent).toContain("limpeza dos valores ficou incompleta");
+    // O aviso entra na região viva 30 ms depois do clique (announce); settle() não garante esse tempo.
+    await vi.waitFor(() => expect(qa("accessibility-text-live").textContent).toContain("limpeza dos valores ficou incompleta"));
     expect(await downloads[0].blob.text()).toContain("limpeza dos valores ficou incompleta");
     qa("accessibility-menuitem-copy-summary").click();
     await settle();
