@@ -6,6 +6,7 @@ import { PERFORMANCE_INP_PORT } from "../src/scripts/messages.js";
 
 const COLLECTOR_KEY = "__fakedataPerformance";
 const observers = [];
+const boxes = new WeakMap();
 let entries;
 let navigation;
 let connectListeners;
@@ -33,11 +34,12 @@ const emit = (type, list) => observers.filter((observer) => observer.options.typ
 const resource = (name, extra = {}) => ({ name, initiatorType: "img", startTime: 100, responseEnd: 400, duration: 300, encodedBodySize: 1000, transferSize: 1300, decodedBodySize: 2000, renderBlockingStatus: "non-blocking", ...extra });
 
 function setRect(element, width, height) {
-  element.getBoundingClientRect = () => ({ width, height, top: 0, left: 0, right: width, bottom: height });
+  boxes.set(element, { width, height, top: 0, left: 0, right: width, bottom: height });
 }
 
 function setup(html, { url = "https://loja.test/vitrine", visibility = [{ name: "visible", startTime: 0 }] } = {}) {
   createContentPageDOM({ html: `<!doctype html><body>${html}</body>`, url });
+  window.Element.prototype.getBoundingClientRect = function box() { return boxes.get(this) || { width: 0, height: 0 }; };
   entries = { paint: [{ name: "first-contentful-paint", startTime: 900 }], "largest-contentful-paint": [], resource: [] };
   navigation = { name: url, responseStart: 120, activationStart: 0, loadEventEnd: 2000, domContentLoadedEventEnd: 900, startTime: 0, responseEnd: 150, encodedBodySize: 500, transferSize: 800, decodedBodySize: 900, requestStart: 10 };
   const fakePerformance = {
@@ -300,6 +302,16 @@ describe("ciclo de vida da coleta", () => {
     expect(connectListeners).toHaveLength(0);
   });
 
+  it("depois do resultado só os observadores de clique e tecla continuam, com as listas vazias", async () => {
+    setup("<p>a</p>");
+    entries.resource = [resource("https://loja.test/a.png")];
+    entries["layout-shift"] = [{ value: 0.2, startTime: 5, sources: [{ node: document.body }] }];
+    await read({ watch: true });
+    expect(observers.filter((observer) => observer.active).map((observer) => observer.options.type).sort()).toEqual(["event", "first-input"]);
+    const { data } = globalThis[COLLECTOR_KEY];
+    expect([data.lcp, data.resources, data.shifts, data.longTasks, data.frames]).toEqual([null, [], [], [], []]);
+  });
+
   it("se o painel não conectar, a coleta desliga sozinha", async () => {
     vi.useFakeTimers();
     setup("<p>a</p>");
@@ -323,17 +335,55 @@ describe("ciclo de vida da coleta", () => {
 
 describe("hasTypedContent", () => {
   it("diz só sim ou não, comparando com o valor original", async () => {
-    setup('<input value="original"><textarea>a</textarea><input type="checkbox"><select><option>1</option><option>2</option></select><div contenteditable="true"></div>');
+    setup('<input value=""><textarea></textarea><input type="checkbox"><select><option>1</option><option>2</option></select><div contenteditable="true"></div>');
     vi.resetModules();
     const { hasTypedContent } = await import("../src/scripts/performance-page-audit.js");
     expect(hasTypedContent()).toBe(false);
     document.querySelector("input").value = "digitado";
     expect(hasTypedContent()).toBe(true);
-    document.querySelector("input").value = "original";
+    document.querySelector("input").value = "";
     document.querySelector("[type=checkbox]").checked = true;
     expect(hasTypedContent()).toBe(true);
     document.querySelector("[type=checkbox]").checked = false;
     document.querySelector("select").selectedIndex = 1;
     expect(hasTypedContent()).toBe(true);
+  });
+
+  it.each([
+    ["editor com texto (contenteditable)", '<div contenteditable="true">rascunho</div>'],
+    ["campo que espelha o valor no atributo, como o React", '<input value="digitado">'],
+    ["textarea com texto", "<textarea>a</textarea>"]
+  ])("na dúvida responde sim: %s", async (_name, html) => {
+    setup(html);
+    vi.resetModules();
+    const { hasTypedContent } = await import("../src/scripts/performance-page-audit.js");
+    expect(hasTypedContent()).toBe(true);
+  });
+
+  it("controles sem texto e botões não contam", async () => {
+    setup('<input type="range" value="30"><input type="color"><input type="submit" value="Enviar"><input type="hidden" value="x"><input type="checkbox" checked><div contenteditable="true"> </div>');
+    vi.resetModules();
+    const { hasTypedContent } = await import("../src/scripts/performance-page-audit.js");
+    expect(hasTypedContent()).toBe(false);
+  });
+});
+
+describe("página que troca membros do DOM (DOM clobbering)", () => {
+  it("campo com nome de propriedade não derruba a leitura nem a conferência", async () => {
+    const names = ["children", "images", "parentElement", "localName", "getAttribute", "isConnected", "getRootNode", "getBoundingClientRect", "shadowRoot", "nodeType", "textContent", "querySelectorAll", "contentDocument"];
+    setup(`<form id="cadastro">${names.map((name) => `<input name="${name}">`).join("")}<p id="alvo">a</p></form>
+      ${["images", "querySelectorAll", "body", "visibilityState", "documentElement"].map((name) => `<img name="${name}">`).join("")}`);
+    // jsdom não troca as propriedades como o Chrome: imita aqui (o navegador real é conferido no e2e).
+    const form = document.forms[0];
+    names.forEach((name) => Object.defineProperty(form, name, { value: form.elements[name] }));
+    ["images", "querySelectorAll", "body", "visibilityState", "documentElement"].forEach((name) => Object.defineProperty(document, name, { configurable: true, value: document.createElement("img") }));
+    entries["largest-contentful-paint"] = [{ startTime: 10, element: form }];
+    const sample = await read();
+    expect(sample.lcpElement).toMatchObject({ tag: "form", selector: "#cadastro" });
+    expect(sample.dom.count).toBeGreaterThan(20);
+    expect(form.children).toBe(form.elements.children);
+    vi.resetModules();
+    const { hasTypedContent } = await import("../src/scripts/performance-page-audit.js");
+    expect(hasTypedContent()).toBe(false);
   });
 });

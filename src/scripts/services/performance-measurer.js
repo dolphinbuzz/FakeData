@@ -5,11 +5,13 @@
 import { PERFORMANCE_INP_PORT } from "../messages.js";
 import { originMatchPattern } from "./endpoint-mapping-service.js";
 import { isSimulated } from "../domain/perf-analysis.js";
-import { startSimulation } from "./network-simulation.js";
+import { releaseOrphanSimulation, startSimulation } from "./network-simulation.js";
 
 export const COLLECTOR_SCRIPT_ID = "fakedata-performance-collector";
 const COLLECTOR_FILE = "src/scripts/performance-collector.js";
 const AUDIT_FILE = "src/scripts/performance-page-audit.js";
+// Presa enquanto alguma janela da extensão mede; o navegador solta se o processo morrer.
+const LOCK_NAME = "fakedata-performance";
 const LOAD_TIMEOUT_MS = 120000;
 const READ_ATTEMPTS = 4;
 const RETRY_MS = 500;
@@ -49,7 +51,7 @@ function readInPage(moduleUrl, options) {
 }
 
 function typedInPage(moduleUrl) {
-  return import(moduleUrl).then((audit) => ({ typed: audit.hasTypedContent() }), () => ({ typed: false }));
+  return import(moduleUrl).then((audit) => ({ typed: audit.hasTypedContent() }), () => null);
 }
 /* v8 ignore stop */
 
@@ -70,13 +72,14 @@ async function runInPage(tabId, func, args = []) {
   return results && results[0] ? results[0].result : null;
 }
 
-// Só diz se há algo digitado, para avisar antes de recarregar. O conteúdo não sai da página.
+// Há algo digitado? "yes", "no" ou "unknown" (não deu para conferir). O conteúdo não sai da página.
 export async function checkTypedContent(tabId) {
   try {
     const result = await runInPage(tabId, typedInPage);
-    return Boolean(result && result.typed);
+    if (!result || typeof result.typed !== "boolean") return "unknown";
+    return result.typed ? "yes" : "no";
   } catch {
-    return false;
+    return "unknown";
   }
 }
 
@@ -97,6 +100,31 @@ function unregisterCollector() {
   return call(chrome.scripting, "unregisterContentScripts", { ids: [COLLECTOR_SCRIPT_ID] }).catch(() => {});
 }
 
+function holdLock() {
+  let release = () => {};
+  if (navigator.locks) {
+    navigator.locks.request(LOCK_NAME, { mode: "shared" }, () => new Promise((resolve) => { release = resolve; })).catch(() => {});
+  }
+  return () => release();
+}
+
+// Ao abrir o painel: tira a coleta registrada e a simulação deixadas por um painel que travou.
+// Com medição em curso em outra janela (trava presa), não mexe em nada.
+export async function recoverFromCrash() {
+  const recover = async (lock) => {
+    if (!lock) return;
+    await unregisterCollector();
+    const contexts = chrome.runtime.getContexts ? await chrome.runtime.getContexts({}).catch(() => null) : [];
+    await releaseOrphanSimulation({ alone: Boolean(contexts) && contexts.length <= 1 });
+  };
+  try {
+    if (navigator.locks) await navigator.locks.request(LOCK_NAME, { ifAvailable: true }, recover);
+    else await recover(true);
+  } catch {
+    // Contexto encerrado no meio: a próxima abertura tenta de novo.
+  }
+}
+
 // Mostra uma aba: a medida só vale com a página visível.
 export function showTab(tabId) {
   return call(chrome.tabs, "update", tabId, { active: true }).catch(() => {});
@@ -108,6 +136,7 @@ export function startMeasurement({ tabId, url, mode, runs, simulation, onStep = 
   let simulator = null;
   let abort;
   let onLoaded = () => {};
+  const releaseLock = holdLock();
   const aborted = new Promise((_resolve, reject) => { abort = reject; });
   aborted.catch(() => {});
   // Qualquer espera perde para o cancelamento.
@@ -124,6 +153,7 @@ export function startMeasurement({ tabId, url, mode, runs, simulation, onStep = 
   function restorePage(stopCollector) {
     if (ended) return;
     ended = true;
+    releaseLock();
     chrome.tabs.onUpdated.removeListener(onUpdated);
     chrome.tabs.onRemoved.removeListener(onRemoved);
     if (simulator) simulator.stop();
@@ -171,7 +201,10 @@ export function startMeasurement({ tabId, url, mode, runs, simulation, onStep = 
   }
 
   const promise = (async () => {
-    if (!/^https?:/i.test(url || "")) throw new MeasurementError("page");
+    if (!/^https?:/i.test(url || "")) {
+      restorePage(false);
+      throw new MeasurementError("page");
+    }
     chrome.tabs.onUpdated.addListener(onUpdated);
     chrome.tabs.onRemoved.addListener(onRemoved);
     const samples = [];

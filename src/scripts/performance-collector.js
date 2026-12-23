@@ -13,6 +13,11 @@
 
   const data = { lcp: null, shifts: [], longTasks: [], frames: [], interactions: [], resources: [], fcp: null, restored: false, lastActivity: 0 };
   const observers = [];
+  const INTERACTION_TYPES = ["event", "first-input"];
+
+  function clearEntries() {
+    Object.assign(data, { lcp: null, shifts: [], longTasks: [], frames: [], resources: [] });
+  }
 
   function push(list, entry) {
     if (list.length < MAX_ENTRIES) list.push(entry);
@@ -43,16 +48,20 @@
   const collector = {
     data,
     onInteraction: null,
-    keepAlive() {
+    // Depois do resultado só o INP continua: os outros observadores param e as listas esvaziam.
+    keepOnlyInteractions() {
       clearTimeout(timer);
+      observers.filter(({ type }) => !INTERACTION_TYPES.includes(type)).forEach(({ observer }) => observer.disconnect());
+      clearEntries();
     },
     stop() {
       clearTimeout(timer);
-      observers.forEach((observer) => observer.disconnect());
+      observers.forEach(({ observer }) => observer.disconnect());
       window.removeEventListener("pageshow", onPageShow);
       collector.onInteraction = null;
       collector.stopped = true;
-      Object.assign(data, { lcp: null, shifts: [], longTasks: [], frames: [], interactions: [], resources: [] });
+      clearEntries();
+      data.interactions = [];
       if (globalThis[KEY] === collector) delete globalThis[KEY];
     },
     stopped: false
@@ -67,7 +76,7 @@
         list.getEntries().forEach(handlers[type]);
       });
       observer.observe(type === "event" ? { type, buffered: true, durationThreshold: 16 } : { type, buffered: true });
-      observers.push(observer);
+      observers.push({ type, observer });
     } catch {
       // Tipo de entrada que este navegador não tem: a medida fica sem valor, nunca zero.
     }

@@ -51,6 +51,7 @@
         "src/scripts/accessibility-page-audit.js",
         "src/scripts/domain/a11y-field-values.js",
         "src/scripts/performance-page-audit.js",
+        "src/scripts/performance-dom.js",
         "src/scripts/domain/perf-privacy.js",
         "src/scripts/domain/perf-metrics.js"
       ],

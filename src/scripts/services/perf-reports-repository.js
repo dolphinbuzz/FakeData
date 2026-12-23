@@ -1,11 +1,13 @@
 // Medições de performance salvas em chrome.storage.local, com callbacks e checagem de
 // chrome.runtime.lastError. Um índice com o resumo de cada uma e uma chave por medição.
-import { planSave, removeEntries, sanitizeIndex } from "../domain/perf-report-store.js";
+import { planSave, removeEntries, repairIndex, sanitizeIndex } from "../domain/perf-report-store.js";
 
 export const PERF_INDEX_KEY = "fakedata-perf-reports";
 
+const REPORT_PREFIX = "fakedata-perf-report-";
+
 export function perfReportKey(id) {
-  return `fakedata-perf-report-${id}`;
+  return `${REPORT_PREFIX}${id}`;
 }
 
 function lastError() {
@@ -13,10 +15,37 @@ function lastError() {
   return error ? new Error(error.message || String(error)) : null;
 }
 
+// Chaves do storage sem ler os valores, quando o navegador tem getKeys (Chrome 130+).
+function readKeys(callback) {
+  const { local } = chrome.storage;
+  if (typeof local.getKeys === "function") local.getKeys((keys) => callback(lastError(), keys || []));
+  else local.get(null, (all) => callback(lastError(), Object.keys(all || {})));
+}
+
 export function listPerfReports(callback) {
-  chrome.storage.local.get({ [PERF_INDEX_KEY]: [] }, (result) => {
-    const error = lastError();
-    callback(error, error ? [] : sanitizeIndex(result && result[PERF_INDEX_KEY]));
+  readKeys((keysError, keys) => {
+    if (keysError) {
+      callback(keysError, []);
+      return;
+    }
+    const ids = keys.filter((key) => key.startsWith(REPORT_PREFIX)).map((key) => key.slice(REPORT_PREFIX.length));
+    chrome.storage.local.get({ [PERF_INDEX_KEY]: [] }, (result) => {
+      const error = lastError();
+      if (error) {
+        callback(error, []);
+        return;
+      }
+      const index = sanitizeIndex(result && result[PERF_INDEX_KEY]);
+      const lost = ids.filter((id) => !index.some((entry) => entry.id === id)).map(perfReportKey);
+      if (!lost.length) {
+        callback(null, repairIndex(index, ids, []));
+        return;
+      }
+      chrome.storage.local.get(lost, (reports) => {
+        const lostError = lastError();
+        callback(lostError, lostError ? [] : repairIndex(index, ids, lost.map((key) => reports[key])));
+      });
+    });
   });
 }
 

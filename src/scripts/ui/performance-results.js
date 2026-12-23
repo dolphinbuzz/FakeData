@@ -32,7 +32,7 @@ export function initPerformanceResults({ root, ctx, downloadFile }) {
   // Só o que o INP muda: não mexe no que está aberto nem no foco.
   function renderScores(report) {
     els.summary.innerHTML = renderSummary(report);
-    root.querySelector("#perf-metrics").innerHTML = renderMetrics(report, { live: isLive() });
+    root.querySelector("#perf-metrics").innerHTML = renderMetrics(report, { live: ctx.watching });
   }
 
   function render() {

@@ -4,7 +4,7 @@
 import { escapeHtml } from "../domain/html-utils.js";
 import { CPU_RATES, NETWORKS, buildReport, isSimulated, summarize, withInteraction } from "../domain/perf-analysis.js";
 import { formatMetric, rateMetric } from "../domain/perf-metrics.js";
-import { checkTypedContent, showTab, startMeasurement, watchInteractions } from "../services/performance-measurer.js";
+import { checkTypedContent, recoverFromCrash, showTab, startMeasurement, watchInteractions } from "../services/performance-measurer.js";
 import { OPEN_TAB_SESSION_KEY } from "./accessibility-panel.js";
 import { renderSteps } from "./performance-render.js";
 import { initPerformanceResults } from "./performance-results.js";
@@ -46,7 +46,7 @@ export function initPerformancePanel({ root, confirmDialog, downloadFile, onMeas
   };
 
   // Estado compartilhado com o resultado e com as medições salvas.
-  const ctx = { report: null, reportSource: "live", announce, showView, showSaved, leaveSaved, openSavedReport, locateTabId };
+  const ctx = { report: null, reportSource: "live", watching: false, announce, showView, showSaved, leaveSaved, openSavedReport, locateTabId };
   let currentView = "empty";
   let viewBeforeSaved = "empty";
   let tabs = [];
@@ -54,7 +54,7 @@ export function initPerformancePanel({ root, confirmDialog, downloadFile, onMeas
   let liveReport = null;
   let measuredTabId = null;
   let running = null;
-  let stopWatching = () => {};
+  let closePort = () => {};
   let lastRequest = { mode: "reload", simulation: NO_SIMULATION };
 
   const results = initPerformanceResults({ root, ctx, downloadFile });
@@ -66,7 +66,15 @@ export function initPerformancePanel({ root, confirmDialog, downloadFile, onMeas
     setTimeout(() => { els.live.textContent = message; }, 30);
   }
 
+  // O INP só é acompanhado com o resultado da medição na tela.
+  function stopWatching() {
+    closePort();
+    closePort = () => {};
+    ctx.watching = false;
+  }
+
   function showView(name) {
+    if (name !== "results") stopWatching();
     currentView = name;
     VIEWS.forEach((view) => { els.views[view].hidden = view !== name; });
     els.context.hidden = name === "saved" || name === "compare";
@@ -134,10 +142,13 @@ export function initPerformancePanel({ root, confirmDialog, downloadFile, onMeas
       return;
     }
     if (running) return;
-    if (mode === "reload" && isWeb(tab) && await checkTypedContent(tab.id)) {
+    const typed = mode === "reload" && isWeb(tab) ? await checkTypedContent(tab.id) : "no";
+    if (typed !== "no") {
       const confirmed = await confirmDialog({
         title: "Recarregar a página?",
-        message: "Há algo digitado nela. Recarregar apaga o que você digitou.",
+        message: typed === "yes"
+          ? "Há campos ou textos preenchidos nela. Recarregar apaga o que você digitou."
+          : "Não deu para conferir se há algo digitado nela. Recarregar apaga o que você digitou.",
         confirmLabel: "Recarregar e medir",
         returnFocusTo: $("perf-measure")
       });
@@ -150,8 +161,6 @@ export function initPerformancePanel({ root, confirmDialog, downloadFile, onMeas
   function run(tab, mode, simulation) {
     const total = mode === "reload" ? Number(els.runs.value) : 1;
     const steps = Array.from({ length: total }, () => ({ state: "next", text: "" }));
-    stopWatching();
-    stopWatching = () => {};
     const previousView = currentView === "results" ? "results" : "empty";
     const onStep = ({ state, run: number, sample }) => {
       const loading = state === "loading";
@@ -197,11 +206,12 @@ export function initPerformancePanel({ root, confirmDialog, downloadFile, onMeas
     ctx.report = report;
     ctx.reportSource = "live";
     saved.resetSaveState();
+    closePort = watchInteractions(tabId, handleInteraction);
+    ctx.watching = true;
     showView("results");
     results.render();
     focusView();
     announce(`Medição concluída. ${summarize(report).title}. LCP ${formatMetric("lcp", report.metrics.lcp)}.`);
-    stopWatching = watchInteractions(tabId, handleInteraction);
   }
 
   function handleInteraction(inp) {
@@ -320,6 +330,7 @@ export function initPerformancePanel({ root, confirmDialog, downloadFile, onMeas
 
   return {
     load() {
+      recoverFromCrash();
       refreshTabs();
       saved.refresh();
     },

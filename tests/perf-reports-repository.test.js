@@ -50,9 +50,28 @@ describe("medições salvas", () => {
     expect(log).not.toHaveBeenCalled();
   });
 
+  it("medição fora do índice (duas janelas salvando juntas) volta para a lista e pode ser apagada", async () => {
+    setup();
+    await call(savePerfReport, make("a"));
+    mock.__testUtils.setStorageData({ [perfReportKey("perdida")]: make("perdida"), [perfReportKey("estragada")]: { id: "estragada" } });
+    const { value } = await call(listPerfReports);
+    expect(value.map((entry) => entry.id).sort()).toEqual(["a", "perdida"]);
+    expect(value.find((entry) => entry.id === "perdida")).toMatchObject({ lcp: 4390, url: "https://loja.test/vitrine" });
+    expect((await call(deletePerfReports, ["a"])).value.map((entry) => entry.id)).toEqual(["perdida"]);
+    await call(deletePerfReports, ["perdida"]);
+    expect(mock.__testUtils.getStorageData()[perfReportKey("perdida")]).toBeUndefined();
+  });
+
+  it("item do índice sem medição (apagada em outra janela) sai da lista", async () => {
+    setup();
+    mock.__testUtils.setStorageData({ [PERF_INDEX_KEY]: [{ id: "sumiu" }] });
+    expect((await call(listPerfReports)).value).toEqual([]);
+  });
+
   it("limite atingido devolve o motivo", async () => {
     setup();
-    mock.__testUtils.setStorageData({ [PERF_INDEX_KEY]: Array.from({ length: 20 }, (_, index) => ({ id: `x${index}` })) });
+    const reports = Object.fromEntries(Array.from({ length: 20 }, (_, index) => [perfReportKey(`x${index}`), make(`x${index}`)]));
+    mock.__testUtils.setStorageData({ ...reports, [PERF_INDEX_KEY]: Array.from({ length: 20 }, (_, index) => ({ id: `x${index}` })) });
     expect((await call(savePerfReport, make("a"))).value).toMatchObject({ saved: false, reason: "limit" });
   });
 });

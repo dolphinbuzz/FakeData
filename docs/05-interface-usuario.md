@@ -171,10 +171,10 @@ Terceira aba principal (`#accessibility-tab`, `ui/accessibility-panel.js`, `acce
 Quarta aba principal (`#performance-tab`). Nesta etapa só a parte Página; a dos endpoints entra depois, sem controle desabilitado até lá. Módulos: `ui/performance-panel.js` (escolha da página, medição, erros, INP ao vivo, popup), `performance-results.js`, `performance-saved.js`, `performance-render.js`, `performance-charts.js`, `performance-icons.js`. Estilos em `styles/performance.css`, só com tokens.
 
 - **Quatro abas**: cada uma ocupa a largura do próprio nome e "Mapear campos"/"Gerar dados" quebram em duas linhas. Abaixo de 340 px a letra passa de 13 para 12 px. Com texto Grande (até 359 px) ou Maior (até 419 px), viram duas linhas de duas.
-- **Início**: Recarregar e medir, Analisar sem recarregar, quantas vezes (padrão 3), simulação recolhida e o aviso de que recarregar apaga o digitado. Se há algo digitado, o modal de confirmação pergunta antes.
+- **Início**: Recarregar e medir, Analisar sem recarregar, quantas vezes (padrão 3), simulação recolhida e o aviso de que recarregar apaga o digitado. Se há texto em campos ou editores, ou se não dá para conferir, o modal de confirmação pergunta antes.
 - **Medindo**: uma linha por medição e **Parar**, que volta à tela anterior.
 - **Resultado**: conclusão, cinco medidas (valor, palavra, forma e posição na faixa), condições da medição, o que mais pesa, linha do tempo e peso. A linha do tempo é focável: setas, Home e End leem cada barra, e "Ver em tabela" tem os mesmos valores. Em `data-view="tab"` com 700 px ou mais, duas colunas.
-- **INP**: "Falta interagir" até a pessoa clicar ou digitar na página; depois atualiza sem refazer o resto da tela.
+- **INP**: "Falta interagir" até a pessoa clicar ou digitar na página; depois atualiza sem refazer o resto da tela. Sair do resultado encerra o acompanhamento.
 - **Erros**: página que não pode ser medida, segundo plano, página que não termina (2 min), aba fechada, depurador ocupado e Cancelar na faixa (os dois últimos oferecem medir sem simulação).
 - **Salvas e comparação**: marcar duas e comparar; mudança com sinal e palavra ("melhorou", "piorou", "quase igual" abaixo de 10%) e aviso quando página, simulação, recarga ou número de medições são diferentes.
 - **Abrir direto**: `?tab=performance` ou `fakedata-open-tab` = `performance`.

@@ -3,7 +3,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createChromeMock } from "./fixtures/chrome-mock.js";
 import { performanceSample } from "./fixtures/performance-sample.js";
-import { COLLECTOR_SCRIPT_ID, checkTypedContent, startMeasurement, watchInteractions } from "../src/scripts/services/performance-measurer.js";
+import { COLLECTOR_SCRIPT_ID, checkTypedContent, recoverFromCrash, startMeasurement, watchInteractions } from "../src/scripts/services/performance-measurer.js";
+import { SIMULATION_KEY } from "../src/scripts/services/network-simulation.js";
 import { PERFORMANCE_INP_PORT } from "../src/scripts/messages.js";
 
 const TAB = 10;
@@ -227,11 +228,87 @@ describe("aba fechada", () => {
 });
 
 describe("checkTypedContent", () => {
-  it("devolve só verdadeiro ou falso, e falso quando não dá para ler", async () => {
+  it("diz sim, não ou que não deu para conferir", async () => {
     setup({ executeScriptResult: () => ({ typed: true }) });
-    expect(await checkTypedContent(TAB)).toBe(true);
+    expect(await checkTypedContent(TAB)).toBe("yes");
+    setup({ executeScriptResult: () => ({ typed: false }) });
+    expect(await checkTypedContent(TAB)).toBe("no");
     setup({ scriptingExecuteScript: false });
-    expect(await checkTypedContent(TAB)).toBe(false);
+    expect(await checkTypedContent(TAB)).toBe("unknown");
+    setup({ executeScriptResult: () => undefined });
+    expect(await checkTypedContent(TAB)).toBe("unknown");
+  });
+});
+
+describe("sobras de um painel que travou", () => {
+  const orphan = () => {
+    mock.__testUtils.registerScript({ id: COLLECTOR_SCRIPT_ID });
+    mock.__testUtils.setSessionData({ [SIMULATION_KEY]: { tabId: TAB } });
+    mock.debugger.attach({ tabId: TAB }, "1.3", () => {});
+  };
+  afterEach(() => { delete navigator.locks; });
+
+  it("tira o registro e solta a simulação que esta extensão deixou", async () => {
+    setup();
+    orphan();
+    await recoverFromCrash();
+    await flush();
+    expect(mock.__testUtils.getRegisteredScripts()).toEqual([]);
+    expect(mock.__testUtils.isDebuggerAttached(TAB)).toBe(false);
+    expect(mock.__testUtils.getSessionData()[SIMULATION_KEY]).toBeUndefined();
+  });
+
+  it("com outra janela da extensão aberta, só desfaz a lentidão: pode haver uma análise de acessibilidade", async () => {
+    setup();
+    orphan();
+    mock.runtime.getContexts = vi.fn(() => Promise.resolve([{}, {}]));
+    await recoverFromCrash();
+    await flush();
+    expect(mock.__testUtils.isDebuggerAttached(TAB)).toBe(true);
+    expect(mock.__testUtils.getDebuggerCalls().filter((call) => call.type === "command").map((call) => call.params)).toContainEqual({ rate: 1 });
+    expect(mock.__testUtils.getSessionData()[SIMULATION_KEY]).toEqual({ tabId: TAB });
+  });
+
+  it("não mexe em nada com uma medição em curso em outra janela", async () => {
+    setup();
+    orphan();
+    Object.defineProperty(navigator, "locks", { configurable: true, value: { request: vi.fn((_name, _options, callback) => Promise.resolve(callback(null))) } });
+    await recoverFromCrash();
+    expect(mock.__testUtils.getRegisteredScripts()).toHaveLength(1);
+    expect(mock.__testUtils.isDebuggerAttached(TAB)).toBe(true);
+  });
+
+  it("sem marca de simulação, nunca chama o depurador", async () => {
+    setup();
+    await recoverFromCrash();
+    expect(mock.debugger.detach).not.toHaveBeenCalled();
+    expect(mock.debugger.sendCommand).not.toHaveBeenCalled();
+  });
+
+  it("a marca existe só enquanto a simulação está ligada, e a trava só durante a medição", async () => {
+    setup({ completeReload: false });
+    let held = false;
+    Object.defineProperty(navigator, "locks", { configurable: true, value: { request: async (_name, _options, callback) => { held = true; await callback({}); held = false; } } });
+    const measurement = measure({ simulation: SLOW });
+    measurement.promise.catch(() => {});
+    await flush();
+    expect(held).toBe(true);
+    expect(mock.__testUtils.getSessionData()[SIMULATION_KEY]).toEqual({ tabId: TAB });
+    measurement.cancel();
+    await flush();
+    expect(held).toBe(false);
+    expect(mock.__testUtils.getSessionData()[SIMULATION_KEY]).toBeUndefined();
+  });
+
+  it("parar antes de conectar não pede detach (poderia derrubar outra análise)", async () => {
+    setup();
+    mock.debugger.attach.mockImplementationOnce(() => {});
+    const measurement = measure({ simulation: SLOW });
+    measurement.promise.catch(() => {});
+    await flush();
+    expect(mock.debugger.attach).toHaveBeenCalled();
+    measurement.cancel();
+    expect(mock.debugger.detach).not.toHaveBeenCalled();
   });
 });
 

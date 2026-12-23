@@ -19,14 +19,8 @@ export function removeEntries(index, ids) {
   return sanitizeIndex(index).filter((entry) => !ids.includes(entry.id));
 }
 
-export function planSave(index, report, savedAt) {
-  const current = sanitizeIndex(index);
-  const others = current.filter((entry) => entry.id !== report.id);
-  if (others.length >= MAX_SAVED_REPORTS) return { ok: false, reason: "limit" };
-  const bytes = new TextEncoder().encode(JSON.stringify(report)).length;
-  if (bytes > MAX_REPORT_BYTES) return { ok: false, reason: "too-large" };
-  if (totalSavedBytes(others) + bytes > MAX_TOTAL_REPORT_BYTES) return { ok: false, reason: "total" };
-  const entry = {
+function entryOf(report, savedAt, bytes) {
+  return {
     id: report.id,
     savedAt,
     measuredAt: report.measuredAt,
@@ -37,5 +31,26 @@ export function planSave(index, report, savedAt) {
     simulated: isSimulated(report.simulation),
     bytes
   };
+}
+
+const sizeOf = (report) => new TextEncoder().encode(JSON.stringify(report)).length;
+
+// Junta o índice com as medições guardadas. Duas janelas salvando ao mesmo tempo deixam uma
+// medição fora do índice: ela volta. Item cuja medição foi apagada em outra janela sai.
+export function repairIndex(index, storedIds, orphans) {
+  const kept = sanitizeIndex(index).filter((entry) => storedIds.includes(entry.id));
+  const lost = orphans.filter((report) => report && report.id && report.page && typeof report.page.url === "string" && report.metrics && Array.isArray(report.runMetrics))
+    .map((report) => entryOf(report, report.measuredAt, sizeOf(report)));
+  return [...kept, ...lost];
+}
+
+export function planSave(index, report, savedAt) {
+  const current = sanitizeIndex(index);
+  const others = current.filter((entry) => entry.id !== report.id);
+  if (others.length >= MAX_SAVED_REPORTS) return { ok: false, reason: "limit" };
+  const bytes = sizeOf(report);
+  if (bytes > MAX_REPORT_BYTES) return { ok: false, reason: "too-large" };
+  if (totalSavedBytes(others) + bytes > MAX_TOTAL_REPORT_BYTES) return { ok: false, reason: "total" };
+  const entry = entryOf(report, savedAt, bytes);
   return { ok: true, entry, index: [entry, ...others] };
 }

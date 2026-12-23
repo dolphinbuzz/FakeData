@@ -160,7 +160,7 @@ A medição não usa `sendMessage` (ADR 022). `services/performance-measurer.js`
 
 1. Registra `performance-collector.js` (`document_start`, mundo isolado, só a página principal, `persistAcrossSessions: false`) na origem medida, recarrega com `bypassCache` e tira o registro no fim.
 2. Lê com `executeScript`, que importa `performance-page-audit.js` e devolve o resultado já reduzido (sem texto, HTML nem valor de campo).
-3. Para o INP ao vivo, o painel abre uma porta com `chrome.tabs.connect` e o nome `PERFORMANCE_INP_PORT` (`messages.js`); a página manda só `{ inp: { value, interactions } }`. Desconectar (painel fechado, medição nova, navegação) encerra a coleta.
+3. Para o INP ao vivo, o painel abre uma porta com `chrome.tabs.connect` e o nome `PERFORMANCE_INP_PORT` (`messages.js`); a página manda só `{ inp: { value, interactions } }`. Os outros observadores já pararam. Desconectar (painel fechado, saída do resultado, medição nova, navegação) encerra a coleta.
 
 Localizar reaproveita `HIGHLIGHT_FIELD`.
 

@@ -26,12 +26,12 @@ async function settle(rounds = 25) {
 
 async function setup({ windowType = "sidepanel", url, session, storage, activeTab = TAB, ...options } = {}) {
   samples = options.samples || [performanceSample()];
-  typed = Boolean(options.typed);
+  typed = options.typed || false;
   let reads = 0;
   chromeMock = createChromeMock({
     windowType, activeTab,
     executeScriptResult: (details) => {
-      if (details.args.length === 1) return { typed };
+      if (details.args.length === 1) return typed === "erro" ? undefined : { typed };
       const sample = samples[Math.min(reads, samples.length - 1)];
       reads += 1;
       return { sample };
@@ -162,6 +162,14 @@ describe("medir", () => {
     expect(chromeMock.tabs.reload).toHaveBeenCalledTimes(1);
   });
 
+  it("se não dá para conferir, pergunta também", async () => {
+    await setup({ typed: "erro" });
+    await measure();
+    expect(isConfirmOpen()).toBe(true);
+    expect(confirmTexts().message).toContain("Não deu para conferir");
+    expect(chromeMock.tabs.reload).not.toHaveBeenCalled();
+  });
+
   it("Analisar sem recarregar usa o que já carregou, mesmo com simulação escolhida", async () => {
     await setup({ typed: true });
     await openTab();
@@ -244,6 +252,18 @@ describe("resultado", () => {
     await click("performance-button-again");
     expect(first.connected).toBe(false);
     expect(chromeMock.__testUtils.getPorts()).toHaveLength(2);
+  });
+
+  it.each(["performance-button-results-back", "performance-button-saved"])("sair do resultado (%s) desliga o acompanhamento", async (button) => {
+    await setup();
+    await measure();
+    const [port] = chromeMock.__testUtils.getPorts();
+    await click(button);
+    expect(port.connected).toBe(false);
+    if (button === "performance-button-saved") {
+      await click("performance-button-saved-back");
+      expect(text("performance-item-metric-inp")).not.toContain("aparece aqui na hora");
+    }
   });
 
   it("Localizar e Copiar seletor usam o elemento do item", async () => {

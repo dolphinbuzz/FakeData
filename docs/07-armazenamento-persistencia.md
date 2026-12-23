@@ -149,6 +149,8 @@ Ex: `https://exemplo.com/page::1700000000000::abc123`
 - `fakedata-perf-reports`: índice das medições salvas (id, datas, endereço reduzido, LCP, quantas medições, modo, se teve simulação, tamanho).
 - `fakedata-perf-report-<id>`: a medição (números, até 30 arquivos com endereço reduzido, o que mais pesa, linha do tempo), sem título, texto, HTML nem valor de campo. Limite de 20 medições, 64 KB cada e 1 MB somado; com os 4 MB da Acessibilidade, sobram pelo menos 5 MB dos 10 MB do `storage.local`.
 - `storage.session` `fakedata-open-tab` = `performance`: mesmo pedido do popup usado pela Acessibilidade.
+- Ao listar, medições fora do índice (duas janelas salvando ao mesmo tempo) voltam para ele, e itens sem medição saem (`repairIndex`).
+- `storage.session` `fakedata-perf-simulation`: aba com simulação de rede ou processador ligada; existe só durante a simulação.
 - Endereços: `reduceUrl` (`domain/perf-privacy.js`), mais restrito que `normalizePageUrl`.
 
 ## Normalização de URLs

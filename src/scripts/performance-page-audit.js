@@ -4,6 +4,7 @@
 // ou valor de campo sai daqui; os valores dos campos são lidos só para garantir isso.
 import { createFieldValueCheck, isPlainIdentifier, reduceUrl } from "./domain/perf-privacy.js";
 import { cumulativeLayoutShift, interactionToNextPaint } from "./domain/perf-metrics.js";
+import { dom } from "./performance-dom.js";
 import { PERFORMANCE_INP_PORT } from "./messages.js";
 
 const COLLECTOR_KEY = "__fakedataPerformance";
@@ -16,6 +17,7 @@ const CONNECT_WAIT_MS = 10000;
 const LONG_TASK_MS = 50;
 const MAX_ITEMS = 2000;
 const MAX_IMAGES = 10;
+const EDITABLE = '[contenteditable]:not([contenteditable="false"])';
 const NO_TYPED_VALUE = new Set(["button", "submit", "reset", "image", "checkbox", "radio", "file"]);
 
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
@@ -24,9 +26,10 @@ const round = (value) => Math.round(value);
 function deepRoots(root = document) {
   const roots = [root];
   for (let index = 0; index < roots.length; index += 1) {
-    roots[index].querySelectorAll("*").forEach((element) => {
-      if (element.shadowRoot) roots.push(element.shadowRoot);
-      if (element.localName !== "iframe") return;
+    dom.all(roots[index], "*").forEach((element) => {
+      const shadow = dom.shadowRoot(element);
+      if (shadow) roots.push(shadow);
+      if (dom.localName(element) !== "iframe") return;
       try {
         if (element.contentDocument) roots.push(element.contentDocument);
       } catch {
@@ -40,25 +43,34 @@ function deepRoots(root = document) {
 function fieldValues() {
   return deepRoots().flatMap((root) => {
     const values = [];
-    root.querySelectorAll("input, textarea").forEach((field) => {
+    dom.all(root, "input, textarea").forEach((field) => {
       if (!NO_TYPED_VALUE.has(field.type)) values.push(field.value, field.defaultValue);
     });
-    root.querySelectorAll("select").forEach((select) => {
+    dom.all(root, "select").forEach((select) => {
       [...select.options].filter((option) => option.selected).forEach((option) => values.push(option.value, option.textContent));
     });
-    root.querySelectorAll('[contenteditable]:not([contenteditable="false"])').forEach((element) => values.push(element.textContent));
-    root.querySelectorAll("[aria-valuetext]").forEach((element) => values.push(element.getAttribute("aria-valuetext")));
+    dom.all(root, EDITABLE).forEach((element) => values.push(dom.textContent(element)));
+    dom.all(root, "[aria-valuetext]").forEach((element) => values.push(dom.attribute(element, "aria-valuetext")));
     return values;
   });
 }
 
+function mayBeTyped(field) {
+  if (field.type === "checkbox" || field.type === "radio") return field.checked !== field.defaultChecked;
+  if (field.type === "file") return field.files.length > 0;
+  if (field.type === "hidden" || NO_TYPED_VALUE.has(field.type)) return false;
+  if (field.type === "range" || field.type === "color") return field.value !== field.defaultValue && field.defaultValue !== "";
+  // Igual ao valor inicial não prova nada: React e outros copiam o digitado para o atributo.
+  return field.value !== "" || field.defaultValue !== "";
+}
+
+// Só diz sim ou não. Na dúvida (texto em campo ou editor) diz sim: perguntar à toa custa
+// menos do que apagar o que a pessoa escreveu.
 export function hasTypedContent() {
   return deepRoots().some((root) =>
-    [...root.querySelectorAll("input, textarea")].some((field) => {
-      if (field.type === "checkbox" || field.type === "radio") return field.checked !== field.defaultChecked;
-      if (field.type === "file") return field.files.length > 0;
-      return field.type !== "hidden" && !NO_TYPED_VALUE.has(field.type) && field.value !== field.defaultValue;
-    }) || [...root.querySelectorAll("select")].some((select) => {
+    dom.all(root, "input, textarea").some(mayBeTyped) ||
+    dom.all(root, EDITABLE).some((element) => dom.textContent(element).trim() !== "") ||
+    dom.all(root, "select").some((select) => {
       const initial = [...select.options].filter((option) => option.defaultSelected);
       const chosen = [...select.options].filter((option) => option.selected);
       if (!initial.length && !select.multiple) return select.selectedIndex > 0;
@@ -67,24 +79,26 @@ export function hasTypedContent() {
 }
 
 function isOnly(selector, element) {
-  const matches = document.querySelectorAll(selector);
+  const matches = dom.all(document, selector);
   return matches.length === 1 && matches[0] === element;
 }
 
 // Atributo de teste ou id com cara de nome da equipe; em qualquer dúvida, o caminho por tags.
 function safeSelector(element, isFieldValue) {
-  if (!element || !element.isConnected || element.getRootNode() !== document) return null;
+  if (!element || !dom.isConnected(element) || dom.rootNode(element) !== document) return null;
   for (const name of ["data-cy", "data-test", "data-testid", "id"]) {
-    const value = element.getAttribute(name);
+    const value = dom.attribute(element, name);
     if (!value || !isPlainIdentifier(value) || isFieldValue(value)) continue;
     const selector = name === "id" ? `#${value}` : `[${name}="${value}"]`;
     if (isOnly(selector, element)) return selector;
   }
   const parts = [];
-  for (let node = element; node; node = node.parentElement) {
-    const tag = /^[a-z][a-z-]*\d?$/.test(node.localName) && !isFieldValue(node.localName) ? node.localName : null;
-    const siblings = node.parentElement ? [...node.parentElement.children] : [node];
-    const same = tag ? siblings.filter((item) => item.localName === tag) : siblings;
+  for (let node = element; node; node = dom.parentElement(node)) {
+    const name = dom.localName(node);
+    const tag = /^[a-z][a-z-]*\d?$/.test(name) && !isFieldValue(name) ? name : null;
+    const parent = dom.parentElement(node);
+    const siblings = parent ? dom.children(parent) : [node];
+    const same = tag ? siblings.filter((item) => dom.localName(item) === tag) : siblings;
     const position = same.length > 1 || !tag ? `:nth-${tag ? "of-type" : "child"}(${same.indexOf(node) + 1})` : "";
     parts.unshift((tag || "*") + position);
     const selector = parts.join(" > ");
@@ -93,8 +107,7 @@ function safeSelector(element, isFieldValue) {
   return null;
 }
 
-const isElement = (node) => Boolean(node) && node.nodeType === 1;
-const tagOf = (element) => (/^[a-z][a-z0-9]*$/.test(element.localName) ? element.localName : "componente");
+const tagOf = (element) => (/^[a-z][a-z0-9]*$/.test(dom.localName(element)) ? dom.localName(element) : "componente");
 
 function resourceType(entry) {
   const path = entry.name.split(/[?#]/)[0].toLowerCase();
@@ -145,8 +158,8 @@ function slowScripts(frames, reduce) {
 function oversizedImages(resources, reduce, isFieldValue) {
   const ratio = globalThis.devicePixelRatio || 1;
   const sizes = new Map(resources.map((entry) => [entry.name, sizeOf(entry)]));
-  return [...document.images].map((image) => {
-    const box = image.getBoundingClientRect();
+  return dom.all(document, "img").map((image) => {
+    const box = dom.box(image);
     const source = image.currentSrc || image.src;
     if (!image.naturalWidth || box.width < 1 || box.height < 1 || /\.svg(?:$|[?#])|^data:image\/svg/i.test(source)) return null;
     const needed = [round(box.width * ratio), round(box.height * ratio)];
@@ -163,20 +176,21 @@ function oversizedImages(resources, reduce, isFieldValue) {
 }
 
 function countElements(isFieldValue) {
-  const own = new Set(document.querySelectorAll(OWN_CONTROLS));
-  own.forEach((element) => element.querySelectorAll("*").forEach((child) => own.add(child)));
-  const elements = [...document.querySelectorAll("*")].filter((element) => !own.has(element));
+  const own = new Set(dom.all(document, OWN_CONTROLS));
+  own.forEach((element) => dom.all(element, "*").forEach((child) => own.add(child)));
+  const elements = dom.all(document, "*").filter((element) => !own.has(element));
   const sizes = new Map();
   for (let index = elements.length - 1; index >= 0; index -= 1) {
     const element = elements[index];
     const size = (sizes.get(element) || 0) + 1;
     sizes.set(element, size);
-    if (element.parentElement) sizes.set(element.parentElement, (sizes.get(element.parentElement) || 0) + size);
+    const parent = dom.parentElement(element);
+    if (parent) sizes.set(parent, (sizes.get(parent) || 0) + size);
   }
   // Desce enquanto um único filho concentra mais da metade da página.
   let largest = null;
-  for (let node = document.body; node;) {
-    const next = [...node.children].find((child) => (sizes.get(child) || 0) > elements.length / 2);
+  for (let node = dom.body(); node;) {
+    const next = dom.children(node).find((child) => (sizes.get(child) || 0) > elements.length / 2);
     if (next) largest = next;
     node = next;
   }
@@ -201,7 +215,7 @@ function changedRoute(navigation) {
 
 function hiddenTimes() {
   const times = performance.getEntriesByType("visibility-state").filter((entry) => entry.name === "hidden").map((entry) => entry.startTime);
-  if (!times.length && document.visibilityState === "hidden") times.push(performance.now());
+  if (!times.length && dom.visibility() === "hidden") times.push(performance.now());
   return times;
 }
 
@@ -226,7 +240,7 @@ function currentInp(collector) {
 
 // Mantém só a leitura do INP, enquanto o painel estiver conectado.
 function watchInp(collector) {
-  collector.keepAlive();
+  collector.keepOnlyInteractions();
   const close = () => {
     chrome.runtime.onConnect.removeListener(onConnect);
     collector.stop();
@@ -253,11 +267,11 @@ function buildSample({ data }, reloaded) {
   const duringLoad = (entry) => entry.startTime <= loadLimit;
   const hiddenAt = hiddenTimes();
   const resources = data.resources.filter(duringLoad).slice(0, MAX_ITEMS);
-  const lcpNode = data.lcp && isElement(data.lcp.element) ? data.lcp.element : null;
-  const lcpBox = lcpNode ? lcpNode.getBoundingClientRect() : null;
+  const lcpNode = data.lcp && dom.isElement(data.lcp.element) ? data.lcp.element : null;
+  const lcpBox = lcpNode ? dom.box(lcpNode) : null;
   const shifts = data.shifts.filter((entry) => !entry.hadRecentInput);
   const worstShift = shifts.reduce((worst, entry) => (!worst || entry.value > worst.value ? entry : worst), null);
-  const shiftNode = worstShift ? [...(worstShift.sources || [])].map((source) => source.node).map((node) => (isElement(node) ? node : node && node.parentElement)).find(Boolean) : null;
+  const shiftNode = worstShift ? [...(worstShift.sources || [])].map((source) => source.node).map((node) => (dom.isElement(node) ? node : node && dom.parentElement(node))).find(Boolean) : null;
   return {
     page: { url: reduce(document.location.href) },
     spa: navigation ? changedRoute(navigation) : false,
