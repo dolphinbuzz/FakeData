@@ -302,3 +302,26 @@ que também traz os ADRs 009 e 010. Os módulos citados aqui são anteriores à 
 - Os testes do repositório não dependem de javac: o Java é conferido por um léxico mínimo que aplica a tradução de `\uXXXX` antes (`tests/helpers/java-source.js`); a compilação com o javac 21 e a execução real ficam na verificação manual
 - Valor gerado para `select` pode não existir nas opções da página: o Page Object usa `selectOption` direto, sem a escolha aproximada do preenchimento da extensão
 **Alternatives Considered**: Template literal com escape manual - rejeitado: um escape esquecido executa código no CI. Gerar JavaScript para escapar da checagem de TS - rejeitado: o card pede TS e o oxc já valida a sintaxe. Itens desativados "em breve" no menu - rejeitado pela decisão do usuário (só formatos prontos) e por poluir um menu de ação. Persistir a opção de incluir senhas - rejeitado: o padrão seguro precisa voltar a cada abertura. `cy.xpath` (plugin `@cypress/xpath`) - rejeitado: exigiria dependência no projeto do usuário. Classe de dados tipada em Java ou leitura do JSON no Page Object - rejeitado: obrigaria uma biblioteca JSON específica; o `Map` aceita qualquer uma.
+
+## ADR 022: Aba Performance - APIs do navegador, coleta temporária e resultado reduzido na página
+**Status**: Accepted
+**Date**: 2026-12-23
+**Context**: O card pede medir a página e os endpoints sem sair da extensão, em duas etapas. Esta é a primeira, só Página. O usuário aprovou a aba no nível das outras, a simulação de rede ou celular lento só quando escolhida (com o `debugger` que a Acessibilidade já trouxe), quatro formatos de relatório, salvar e comparar. A Acessibilidade foi bloqueada quatro vezes por vazar valores de campo.
+**Decision**:
+- **Sem biblioteca**: `PerformanceObserver` com `buffered`, Navigation Timing e Resource Timing bastam. CLS (janela de sessão) e INP (percentil 98) são poucas linhas puras em `domain/perf-metrics.js`. A web-vitals não daria a coleta temporária nem a parada.
+- **Coleta temporária**: `performance-collector.js` é registrado só durante a recarga, em `document_start` e no mundo isolado, e sai no fim. Uma coleta abandonada (painel fechado antes da leitura) se desliga em 3 minutos; a do INP termina quando a porta do painel fecha.
+- **Recarga sem cache** (`bypassCache`): todas as medições partem do mesmo ponto. "Analisar sem recarregar" declara que pode ter usado o cache. Antes de recarregar, a página volta ao topo: o Chrome restaura a rolagem, e no ensaio isso zerou o CLS e tirou o LCP.
+- **Mediana** por medida; gráfico, peso e lista vêm da medição com LCP mais perto dela.
+- **Segundo plano** (`visibility-state`): na recarga, qualquer momento escondido descarta tudo; sem recarregar, só se foi antes do fim do carregamento.
+- **O que conta como carregamento**: o que começa até 3 s depois do load ou do LCP. O resto é contado à parte.
+- **Privacidade por construção**: `performance-page-audit.js` reduz tudo dentro da página. Não existe campo para título, texto ou HTML. Endereços passam por `reduceUrl`; seletores usam só `id`/atributo de teste com cara de nome escrito pela equipe e que não repita valor de campo, senão o caminho por tags. O `selectorFor` do `selector-engine` não é usado aqui porque aceita `name`, `aria-label` e `placeholder`.
+- **Simulação** (`services/network-simulation.js`): `Network.emulateNetworkConditions` e `Emulation.setCPUThrottlingRate`, com os números do DevTools. `stop()` é síncrono para funcionar no `pagehide`.
+- **Tarefas longas**: o arquivo vem de `long-animation-frame`. Sem essa API, o texto diz que o navegador não informou o autor.
+**Consequences**:
+- Nenhuma permissão nova e nenhuma rede além da recarga. Três módulos a mais em `web_accessible_resources`
+- A lista de medições salvas mostra endereço e data, porque o título não é guardado
+- Um nome de pessoa no endereço ou num `id`, fora dos padrões e de qualquer campo, não é reconhecido (declarado na política e no aviso ao salvar)
+- O registro usa a origem sem porta: outra aba do mesmo host aberta durante a medição também recebe a coleta, que só fica na memória dela e se desliga sozinha
+- O Chrome não diz depois do fato que uma página voltou do bfcache; o aviso só aparece se a coleta estava ligada na volta
+- Com a mesma aba já depurada (DevTools ou análise de acessibilidade), a simulação falha com mensagem e oferta de medir sem ela
+**Alternatives Considered**: web-vitals - rejeitada (acima). Trace pelo `chrome.debugger` - rejeitado: faixa do Chrome em toda medição. Mascarar no painel, como na Acessibilidade - rejeitado: os dados brutos sairiam da página. Guardar o título para nomear as medições - rejeitado: é texto da página. Dar a escolha de cache frio ou quente - adiado: não está na proposta.
