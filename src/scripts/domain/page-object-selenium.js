@@ -102,7 +102,7 @@ export const seleniumJavaAdapter = Object.freeze({
     const usesSelect = actions.has("select");
     const usesElement = helpers.some((name) => ["fill", "setChecked", "choose"].includes(name));
     const lines = [
-      comment(`Page Object gerado pelo FakeData a partir do mapeamento "${model.mapping}".`),
+      comment(`Page Object gerado pelo QATools a partir do mapeamento "${model.mapping}".`),
       comment(`formato: ${header.format} | formatVersion: ${header.formatVersion} | framework: ${header.framework}`),
       comment(`extensionVersion: ${header.extensionVersion || "desconhecida"}`),
       comment(`exportadoEm: ${header.exportedAt}`),

@@ -8,7 +8,7 @@ import { dom } from "./performance-dom.js";
 import { PERFORMANCE_INP_PORT } from "./messages.js";
 
 const COLLECTOR_KEY = "__fakedataPerformance";
-const OWN_CONTROLS = '[data-fakedata-control], [id^="fakedata-"], [class^="fakedata-"]';
+const OWN_CONTROLS = '[data-qatools-control], [id^="qatools-"], [class^="qatools-"]';
 // Entradas pedidas até este tempo depois do carregamento ainda contam como parte dele.
 const LOAD_MARGIN_MS = 3000;
 const QUIET_MS = 1000;

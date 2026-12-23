@@ -98,7 +98,7 @@ export function reportWarnings(report) {
     warnings.push("Atenção: a página tinha campos demais (ou valores grandes demais) e a limpeza dos valores ficou incompleta. Parte do que foi digitado pode aparecer neste relatório: confira antes de compartilhar.");
   }
   if (report && report.axeFailed) {
-    warnings.push("Atenção: o axe-core não conseguiu analisar esta página (um formulário dela esconde membros do DOM); só as checagens do FakeData rodaram.");
+    warnings.push("Atenção: o axe-core não conseguiu analisar esta página (um formulário dela esconde membros do DOM); só as checagens do QATools rodaram.");
   }
   return warnings;
 }
@@ -110,7 +110,7 @@ export function reportToMarkdown(report, view) {
   const lines = [
     `## Acessibilidade: ${mdText(report.page.title || "Sem título")} (${mdText(report.page.url)})`,
     "",
-    `Analisada em ${formatAnalyzedAt(report.analyzedAt)} pelo FakeData (${engineSentence(report)}). Regras: ${rulesLabel(view)}.`,
+    `Analisada em ${formatAnalyzedAt(report.analyzedAt)} pelo QATools (${engineSentence(report)}). Regras: ${rulesLabel(view)}.`,
     ""
   ];
   reportWarnings(report).forEach((warning) => lines.push(`> ${mdText(warning)}`, ""));
@@ -165,7 +165,7 @@ export function reportToCsv(report, view) {
     node.selector ? spoken.get(node.selector) || "" : "",
     issue.fix
   ]));
-  const warnings = reportWarnings(report).map((warning) => ["Aviso", "", "", "", "FakeData", warning, "", "", ""]);
+  const warnings = reportWarnings(report).map((warning) => ["Aviso", "", "", "", "QATools", warning, "", "", ""]);
   return `\uFEFF${[CSV_HEADERS, ...warnings, ...rows].map((row) => row.map(quoteCsvCell).join(",")).join("\r\n")}`;
 }
 
@@ -186,7 +186,7 @@ export function reportToJson(report, view) {
   const withReader = Boolean(report.withReader && report.reader);
   const level = findLevel(view && view.levelId);
   return JSON.stringify({
-    tool: "FakeData",
+    tool: "QATools",
     page: { title: report.page.title, url: report.page.url },
     analyzedAt: report.analyzedAt,
     durationMs: report.durationMs,
@@ -285,7 +285,7 @@ export function reportToHtml(report, view) {
     `<title>${h(title)}</title><style>${HTML_STYLE}</style></head><body>`,
     `<h1>${h(title)}</h1>`,
     `<p class="meta">${h(report.page.url)}</p>`,
-    `<p class="meta">Analisada em ${h(formatAnalyzedAt(report.analyzedAt))} pelo FakeData (${h(engineSentence(report))}). Regras: ${h(rulesLabel(view))}. Relatório gerado no navegador; nada foi enviado para fora dele.</p>`,
+    `<p class="meta">Analisada em ${h(formatAnalyzedAt(report.analyzedAt))} pelo QATools (${h(engineSentence(report))}). Regras: ${h(rulesLabel(view))}. Relatório gerado no navegador; nada foi enviado para fora dele.</p>`,
     ...reportWarnings(report).map((warning) => `<p class="problem">${h(warning)}</p>`),
     `<h2>Problemas</h2>${body}`,
     reader,

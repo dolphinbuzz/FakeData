@@ -4,7 +4,7 @@
 import { THEME_FILE_MAX_BYTES, exportableTheme, parseThemeFile, serializeTheme, themeFileName } from "../domain/theme-file.js";
 import { saveFile } from "./download.js";
 
-const FILE_TYPE = { mimeType: "application/json", extension: ".json", description: "Tema do FakeData" };
+const FILE_TYPE = { mimeType: "application/json", extension: ".json", description: "Tema do QATools" };
 const READ_ERROR = "não foi possível ler o arquivo.";
 const TOO_LARGE = "O arquivo passa de 4 KB: um tema tem bem menos que isso.";
 

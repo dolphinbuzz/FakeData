@@ -27,7 +27,9 @@ describe("logo - ícones da extensão no manifest", () => {
     expect(manifest.action.default_icon).toEqual(manifest.icons);
     // O resto de action continua como estava.
     expect(manifest.action.default_popup).toBe("src/popup.html");
-    expect(manifest.action.default_title).toBe("FakeData");
+    expect(manifest.action.default_title).toBe("QATools");
+    expect(manifest.name).toBe("QATools");
+    expect(manifest.short_name).toBe("QAT");
   });
 
   ICON_SIZES.forEach((size) => {
@@ -43,8 +45,8 @@ describe("logo - ícones da extensão no manifest", () => {
   });
 
   it("guarda os SVGs-fonte do símbolo ao lado dos PNGs", () => {
-    const main = read("src/icons/fakedata.svg");
-    const pixel = read("src/icons/fakedata-16.svg");
+    const main = read("src/icons/qatools.svg");
+    const pixel = read("src/icons/qatools-16.svg");
     expect(main).toContain('viewBox="0 0 32 32"');
     expect(main).toContain("#e5560b");
     expect(pixel).toContain('viewBox="0 0 16 16"');
@@ -80,8 +82,8 @@ describe("logo - símbolo no cabeçalho", () => {
     });
   });
 
-  it("o nome FakeData continua em texto no cabeçalho do popup", () => {
-    expect(parse("src/popup.html").querySelector("header h1").textContent).toBe("FakeData");
+  it("o nome QATools continua em texto no cabeçalho do popup", () => {
+    expect(parse("src/popup.html").querySelector("header h1").textContent).toBe("QATools");
   });
 
   ["src/styles/popup.css", "src/styles/privacy.css"].forEach((file) => {

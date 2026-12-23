@@ -65,7 +65,7 @@ async function load(appearance) {
 
 const send = (message) => new Promise((resolveMessage) => messageListener(message, {}, resolveMessage));
 const email = () => document.querySelector("#email");
-const controlCss = () => document.querySelector("#fakedata-page-control-style").textContent;
+const controlCss = () => document.querySelector("#qatools-page-control-style").textContent;
 const changeAppearance = (newValue) => storageListeners.forEach((listener) => listener({ appearance: { newValue } }, "local"));
 
 afterEach(() => {

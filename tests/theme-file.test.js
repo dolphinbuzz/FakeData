@@ -35,7 +35,7 @@ describe("theme-file - exportar", () => {
   it("gera um JSON pequeno com formato, versão, nome, base e as quatro cores", () => {
     const content = serializeTheme(praia);
     expect(JSON.parse(content)).toEqual({
-      format: "fakedata-theme",
+      format: "qatools-theme",
       version: 1,
       name: "Praia de Iracema",
       base: "light",
@@ -54,9 +54,9 @@ describe("theme-file - exportar", () => {
   });
 
   it("nomeia o arquivo pelo nome do tema, sem acentos nem caracteres de caminho", () => {
-    expect(themeFileName("Praia de Iracema")).toBe("fakedata-tema-praia-de-iracema.json");
-    expect(themeFileName("../../Ação: ✨")).toBe("fakedata-tema-acao.json");
-    expect(themeFileName("")).toBe("fakedata-tema.json");
+    expect(themeFileName("Praia de Iracema")).toBe("qatools-tema-praia-de-iracema.json");
+    expect(themeFileName("../../Ação: ✨")).toBe("qatools-tema-acao.json");
+    expect(themeFileName("")).toBe("qatools-tema.json");
   });
 });
 
@@ -98,14 +98,18 @@ describe("theme-file - importar arquivo inválido", () => {
     expect(() => parseThemeFile(content)).toThrow(/4 KB/);
   });
 
-  it("recusa JSON que não é um tema do FakeData (mapeamentos, por exemplo)", () => {
-    expect(() => parseThemeFile(JSON.stringify({ version: 1, profiles: [] }))).toThrow("Este arquivo não é um tema do FakeData.");
-    expect(() => parseThemeFile("[]")).toThrow("Este arquivo não é um tema do FakeData.");
-    expect(() => parseThemeFile("null")).toThrow("Este arquivo não é um tema do FakeData.");
+  it("importa um tema exportado antes da troca de nome (formato fakedata-theme)", () => {
+    expect(parseThemeFile(fileWith({ format: "fakedata-theme" }))).toMatchObject(praia);
+  });
+
+  it("recusa JSON que não é um tema do QATools (mapeamentos, por exemplo)", () => {
+    expect(() => parseThemeFile(JSON.stringify({ version: 1, profiles: [] }))).toThrow("Este arquivo não é um tema do QATools.");
+    expect(() => parseThemeFile("[]")).toThrow("Este arquivo não é um tema do QATools.");
+    expect(() => parseThemeFile("null")).toThrow("Este arquivo não é um tema do QATools.");
   });
 
   it("recusa versão mais nova com orientação para atualizar", () => {
-    expect(() => parseThemeFile(fileWith({ version: 2 }))).toThrow("O tema é da versão 2 do formato e esta extensão lê só a versão 1. Atualize o FakeData.");
+    expect(() => parseThemeFile(fileWith({ version: 2 }))).toThrow("O tema é da versão 2 do formato e esta extensão lê só a versão 1. Atualize o QATools.");
   });
 
   it("recusa versão ausente ou que não é número inteiro positivo", () => {

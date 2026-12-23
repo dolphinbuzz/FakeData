@@ -8,7 +8,7 @@ import { byHost, parseQuery, splitByResource, splitUrl } from "./endpoint-parts.
 import { createExamples } from "./endpoint-examples.js";
 import { describeText, describeValue, isDataName, mergeShapes } from "./endpoint-shape.js";
 
-export const DEDUCED_NOTICE = "Documento deduzido pelo FakeData do que a página chamou durante a captura. Pode estar incompleto: endpoints, parâmetros, campos e respostas que não apareceram na captura não estão aqui. Os exemplos são dados falsos gerados pela extensão.";
+export const DEDUCED_NOTICE = "Documento deduzido pelo QATools do que a página chamou durante a captura. Pode estar incompleto: endpoints, parâmetros, campos e respostas que não apareceram na captura não estão aqui. Os exemplos são dados falsos gerados pela extensão.";
 const RESPONSE_SECRET_EXAMPLE = "valor-de-exemplo";
 const PLACEHOLDER = /^\{\{\s*([A-Za-z_][\w.-]*)\s*\}\}$/;
 // Teto de parâmetros de query, headers e campos de formulário por endpoint.
@@ -281,7 +281,7 @@ const timesText = (count) => (count === 1 ? "1 vez" : `${count} vezes`);
 export function describeGroup(group) {
   const status = group.sample.status ? `status ${group.sample.status}, ` : "";
   const truncated = group.sample.bodyTruncated ? " O corpo foi cortado no limite de captura." : "";
-  return `Capturada ${timesText(group.count)} pelo FakeData (${status}${group.sample.durationMs} ms).${truncated}`;
+  return `Capturada ${timesText(group.count)} pelo QATools (${status}${group.sample.durationMs} ms).${truncated}`;
 }
 
 const STATUS_TEXT = {
@@ -390,6 +390,7 @@ function buildWarnings(endpoints) {
 
 /** Exemplos da exportação: dependem só do site, então são os mesmos em todos os formatos. */
 export function exportExamples(options) {
+  // Semente interna: manter o prefixo antigo mantém os mesmos exemplos para o mesmo site.
   return createExamples(`fakedata:${options.baseOrigin || options.name || ""}`);
 }
 

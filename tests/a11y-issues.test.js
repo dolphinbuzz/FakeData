@@ -45,7 +45,7 @@ function rawAudit(overrides = {}) {
         nodes: [{ selector: "#fechar", html: "", summary: "" }]
       },
       {
-        ruleId: "fakedata-placeholder-label", source: "FakeData", outcome: "violation", impact: "moderate",
+        ruleId: "qatools-placeholder-label", source: "QATools", outcome: "violation", impact: "moderate",
         tags: ["wcag2a", "wcag332"], help: "", description: "",
         nodes: [{ selector: "#cpf", html: "<input id=\"cpf\" placeholder=\"000\">", summary: "" }]
       },
@@ -81,11 +81,11 @@ describe("mapAuditToIssues", () => {
     expect(severityLabel(contrast.severity)).toBe("Para conferir");
   });
 
-  it("marca as boas práticas e as checagens próprias do FakeData", () => {
+  it("marca as boas práticas e as checagens próprias do QATools", () => {
     const issues = mapAuditToIssues(rawAudit());
     expect(issues.find((issue) => issue.ruleId === "region").kind).toBe("best-practice");
-    expect(issues.find((issue) => issue.ruleId === "fakedata-placeholder-label")).toMatchObject({
-      source: "FakeData", title: "Rótulo só no placeholder", criteria: ["3.3.2"]
+    expect(issues.find((issue) => issue.ruleId === "qatools-placeholder-label")).toMatchObject({
+      source: "QATools", title: "Rótulo só no placeholder", criteria: ["3.3.2"]
     });
   });
 

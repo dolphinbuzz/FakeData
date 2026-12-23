@@ -40,7 +40,7 @@ export function serializeRecordsAsCsv(records) {
 }
 
 function normalizeTableName(table) {
-  const texto = String(table || "fakedata").trim();
+  const texto = String(table || "qatools").trim();
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(texto)) {
     throw new RangeError("Informe um nome de tabela SQL válido.");
   }
@@ -58,7 +58,7 @@ function quoteSqlIdentifier(name) {
   return `"${String(name).replace(/"/g, '""')}"`;
 }
 
-export function serializeRecordsAsSql(records, { table = "fakedata" } = {}) {
+export function serializeRecordsAsSql(records, { table = "qatools" } = {}) {
   assertRecords(records);
   const nomeTabela = normalizeTableName(table);
   const headers = Object.keys(records[0]);

@@ -1,4 +1,4 @@
-# FakeData
+# QATools
 
 Extensão Chrome/Edge (Manifest V3) que gera dados falsos brasileiros (pessoa, empresa,
 veículo) e mapeia/preenche formulários para testes de QA. JavaScript puro em módulos ES,
@@ -51,6 +51,8 @@ Detalhes em `docs/` (01 a 10 por assunto; `docs/11-registro-decisoes.md` tem os 
   (`querySelectorAll(...).length === 1`).
 - **Storage**: `chrome.storage.local` com callbacks e checagem de `chrome.runtime.lastError`.
   Perfis agrupados por base URL (`getBaseUrl()`), com `pageUrl` normalizada.
+- **Nome antigo**: a extensão se chamava FakeData. As chaves de storage continuam `fakedata-*` de
+  propósito (ADR 023): não renomeie, quem atualiza perderia os dados. O resto usa `qatools`.
 - **Documentos brasileiros**: todo gerador precisa de validador e de teste com valor de
   referência real. Regras oficiais conferidas: CPF, CNPJ (inclusive alfanumérico, valor do
   caractere = ASCII − 48), CNH, PIS, título de eleitor, Renavam (11 dígitos, **sem

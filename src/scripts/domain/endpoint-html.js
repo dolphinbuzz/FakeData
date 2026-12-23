@@ -122,7 +122,7 @@ ${environment}
 ${warnings}
 ${folders.map(({ label, endpoints }) => `<h2>${escapeHtml(label)}</h2>\n${endpoints.map(({ endpoint, id }) => endpointSection(endpoint, id)).join("\n")}`).join("\n")}
 </main>
-<footer>Gerado pelo FakeData.</footer>
+<footer>Gerado pelo QATools.</footer>
 </body>
 </html>
 `;

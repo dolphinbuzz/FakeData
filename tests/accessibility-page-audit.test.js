@@ -31,7 +31,7 @@ const PAGE = `<!doctype html><html><head><title>Cadastro</title><style>
   <input type="radio" name="r" id="r1"><input type="radio" name="r" id="r2" checked>
   <input type="hidden" id="h">
   <button disabled id="off">Off</button>
-  <div data-fakedata-control><button id="nosso"></button></div>
+  <div data-qatools-control><button id="nosso"></button></div>
 </main></body></html>`;
 
 let dom;
@@ -72,7 +72,7 @@ describe("caminho do elemento", () => {
   });
 });
 
-describe("checagens próprias do FakeData", () => {
+describe("checagens próprias do QATools", () => {
   async function own() {
     setupPage(PAGE, { withAxe: false });
     const { audit, selectorEngine } = await loadModules();
@@ -84,40 +84,40 @@ describe("checagens próprias do FakeData", () => {
 
   it("rótulo só no placeholder: acusa o CPF, não o campo que tem aria-label", async () => {
     const { byRule, selectors } = await own();
-    expect(selectors("fakedata-placeholder-label")).toEqual(["#cpf"]);
-    expect(byRule("fakedata-placeholder-label")).toMatchObject({ source: "FakeData", outcome: "violation", impact: "moderate", tags: ["wcag2a", "wcag332"] });
+    expect(selectors("qatools-placeholder-label")).toEqual(["#cpf"]);
+    expect(byRule("qatools-placeholder-label")).toMatchObject({ source: "QATools", outcome: "violation", impact: "moderate", tags: ["wcag2a", "wcag332"] });
   });
 
   it("mensagem de erro solta: acusa o e-mail, não o telefone ligado por aria-describedby", async () => {
     const { byRule, selectors } = await own();
-    expect(selectors("fakedata-error-unlinked")).toEqual(["#email"]);
-    expect(byRule("fakedata-error-unlinked").nodes[0].label).toBe("Digite um e-mail válido");
+    expect(selectors("qatools-error-unlinked")).toEqual(["#email"]);
+    expect(byRule("qatools-error-unlinked").nodes[0].label).toBe("Digite um e-mail válido");
   });
 
   it("campo com aria-invalid sem mensagem ligada", async () => {
     const { selectors } = await own();
-    expect(selectors("fakedata-invalid-without-message")).toEqual(["#cep"]);
+    expect(selectors("qatools-invalid-without-message")).toEqual(["#cep"]);
   });
 
   it("clicável fora do teclado: onclick ou papel interativo sem tabindex; guia com tabindex -1 fica de fora", async () => {
     const { byRule, selectors } = await own();
-    expect(selectors("fakedata-click-no-keyboard")).toEqual(["#continuar", "#fake"]);
-    expect(byRule("fakedata-click-no-keyboard").impact).toBe("critical");
+    expect(selectors("qatools-click-no-keyboard")).toEqual(["#continuar", "#fake"]);
+    expect(byRule("qatools-click-no-keyboard").impact).toBe("critical");
   });
 
   it("cursor de mãozinha em elemento sem foco vai para conferir", async () => {
     const { byRule, selectors } = await own();
-    expect(selectors("fakedata-pointer-no-keyboard")).toEqual(["#ajuda"]);
-    expect(byRule("fakedata-pointer-no-keyboard").impact).toBe("review");
+    expect(selectors("qatools-pointer-no-keyboard")).toEqual(["#ajuda"]);
+    expect(byRule("qatools-pointer-no-keyboard").impact).toBe("review");
   });
 
   it("foco invisível: CSS tira o outline sem compensar; com box-shadow no lugar não acusa", async () => {
     const { byRule, selectors } = await own();
-    expect(selectors("fakedata-focus-invisible")).toEqual(["#olho"]);
-    expect(byRule("fakedata-focus-invisible").tags).toEqual(["wcag2aa", "wcag247"]);
+    expect(selectors("qatools-focus-invisible")).toEqual(["#olho"]);
+    expect(byRule("qatools-focus-invisible").tags).toEqual(["wcag2aa", "wcag247"]);
   });
 
-  it("ignora os controles do próprio FakeData na página", async () => {
+  it("ignora os controles do próprio QATools na página", async () => {
     const { results } = await own();
     expect(results.flatMap((result) => result.nodes.map((node) => node.selector))).not.toContain("#nosso");
   });
@@ -126,12 +126,12 @@ describe("checagens próprias do FakeData", () => {
     setupPage("<!doctype html><html lang=\"pt-BR\"><head><title>Ok</title></head><body><main><p>Oi</p></main></body></html>", { withAxe: false });
     const { audit, selectorEngine } = await loadModules();
     expect(audit.ownChecks(selectorEngine)).toEqual([]);
-    expect(audit.OWN_RULES.map((rule) => rule.id)).toContain("fakedata-focus-invisible");
+    expect(audit.OWN_RULES.map((rule) => rule.id)).toContain("qatools-focus-invisible");
   });
 });
 
 describe("ordem do Tab", () => {
-  it("tabindex positivo primeiro, depois a ordem do documento; um botão de opção por grupo; sem ocultos, desabilitados e controles do FakeData", async () => {
+  it("tabindex positivo primeiro, depois a ordem do documento; um botão de opção por grupo; sem ocultos, desabilitados e controles do QATools", async () => {
     setupPage(PAGE, { withAxe: false });
     const { audit, selectorEngine } = await loadModules();
     const order = audit.tabOrder(selectorEngine).map((item) => item.selector);
@@ -163,9 +163,9 @@ describe("runPageAudit com o axe-core real", () => {
     expect(button).toMatchObject({ source: "axe-core", outcome: "violation", impact: "critical" });
     expect(button.nodes.map((node) => node.selector)).toContain("#olho");
     expect(button.nodes.map((node) => node.selector)).not.toContain("#nosso");
-    expect(raw.results.some((result) => result.ruleId === "fakedata-placeholder-label")).toBe(true);
+    expect(raw.results.some((result) => result.ruleId === "qatools-placeholder-label")).toBe(true);
     expect(raw.rules.find((rule) => rule.id === "button-name").outcome).toBe("violation");
-    expect(raw.rules.some((rule) => rule.id === "fakedata-click-no-keyboard")).toBe(true);
+    expect(raw.rules.some((rule) => rule.id === "qatools-click-no-keyboard")).toBe(true);
     // Caminhos pedidos pelo leitor e os da ordem do Tab; caminho que não existe fica de fora.
     expect(raw.selectorsByPath).toMatchObject({ [cpfPath]: "#cpf" });
     expect(raw.selectorsByPath).not.toHaveProperty("9.9");
@@ -358,13 +358,13 @@ describe("atributos que espelham o valor e URLs com parâmetros nos trechos", ()
   });
 });
 
-describe("caminhos dos controles do FakeData na página", () => {
-  it("devolve os caminhos dos contêineres marcados com data-fakedata-control", async () => {
+describe("caminhos dos controles do QATools na página", () => {
+  it("devolve os caminhos dos contêineres marcados com data-qatools-control", async () => {
     setupPage(PAGE, { withAxe: false });
     const { audit, selectorEngine } = await loadModules();
     const axe = { version: "x", run: async () => ({ violations: [], incomplete: [], passes: [], inapplicable: [] }) };
     const raw = await audit.runPageAudit({ axe, selectorEngine });
-    const own = document.querySelector("[data-fakedata-control]");
+    const own = document.querySelector("[data-qatools-control]");
     expect(raw.ownControlPaths).toEqual([audit.elementPath(own)]);
   });
 });
@@ -392,7 +392,7 @@ const CASES_PAGE = `<!doctype html><html lang="pt-BR"><head><title>Casos</title>
   <input id="fim" aria-label="Curto"><p id="frase">O fim do formulário</p>
   <a id="js" href="javascript:alert('Canario-JS')" onmouseover="steal('Canario-ON')">Link</a>
   <div id="sombra-host"></div>
-  <div data-fakedata-control><input id="nosso-campo"></div>
+  <div data-qatools-control><input id="nosso-campo"></div>
 </main></body></html>`;
 
 const CANARIES = /canario/i;
@@ -448,7 +448,7 @@ describe("fonte única: a página lê o valor de todos os campos", () => {
     expect(secrets).toEqual(expect.arrayContaining(["Medidor-Canario", "Slider-Canario", "42", "73"]));
   });
 
-  it("shadow DOM aberto entra; campos do próprio FakeData não", async () => {
+  it("shadow DOM aberto entra; campos do próprio QATools não", async () => {
     const secrets = await collect();
     expect(secrets).toContain("Sombra-Canario");
     expect(secrets).not.toContain("Nosso-Canario");

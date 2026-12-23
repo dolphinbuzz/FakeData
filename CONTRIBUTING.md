@@ -1,11 +1,11 @@
-# Contributing to FakeData
+# Contributing to QATools
 
-Obrigado por considerar contribuir com o FakeData! Este documento orienta como contribuir efetivamente.
+Obrigado por considerar contribuir com o QATools! Este documento orienta como contribuir efetivamente.
 
 ## Como Contribuir
 
 ### Reportando Bugs
-1. Verifique se o bug já foi reportado nas [Issues](https://github.com/seu-usuario/FakeData/issues)
+1. Verifique se o bug já foi reportado nas [Issues](https://github.com/seu-usuario/QATools/issues)
 2. Crie uma issue com:
    - Descrição clara do problema
    - Passos para reproduzir
@@ -66,7 +66,7 @@ chore: atualiza dependências de desenvolvimento
 ## Estrutura do Projeto
 
 ```
-FakeData/
+QATools/
 ├── src/
 │   ├── popup.html           # Interface principal
 │   ├── privacy.html         # Página de privacidade

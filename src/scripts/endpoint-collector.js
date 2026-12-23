@@ -13,7 +13,7 @@
   window.__fakedataEndpointCollector = true;
 
   // Mesmo identificador usado pelo gravador (endpoint-recorder.js).
-  const SOURCE = "fakedata-endpoint-recorder";
+  const SOURCE = "qatools-endpoint-recorder";
   let modules = null;
   let stored = 0;
   // Fila: processa uma mensagem por vez para manter a ordem e o limite por página.

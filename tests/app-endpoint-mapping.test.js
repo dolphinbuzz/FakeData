@@ -108,7 +108,7 @@ describe("popup app - mapeamento de endpoints", () => {
     expect($("#endpoint-toggle-button").getAttribute("aria-pressed")).toBe("true");
     expect($("#endpoint-status").textContent).toContain("Capturando as requisições de https://sistema.example.test");
     expect(chromeMock.__testUtils.getRegisteredScripts().map((script) => script.id))
-      .toEqual(["fakedata-endpoint-recorder", "fakedata-endpoint-collector"]);
+      .toEqual(["qatools-endpoint-recorder", "qatools-endpoint-collector"]);
 
     await capture({ url: "https://sistema.example.test/api/clientes/1" });
     await capture({ url: "https://sistema.example.test/api/clientes/2" });
@@ -160,7 +160,7 @@ describe("popup app - mapeamento de endpoints", () => {
 
     expect(downloads).toHaveLength(1);
     expect(downloads[0].type).toBe("application/zip");
-    expect(downloads[0].filename).toMatch(/^fakedata-endpoints-sistema\.example\.test-\d{4}-\d{2}-\d{2}-postman\.zip$/);
+    expect(downloads[0].filename).toMatch(/^qatools-endpoints-sistema\.example\.test-\d{4}-\d{2}-\d{2}-postman\.zip$/);
     const files = readZipText(new Uint8Array(await downloads[0].arrayBuffer()));
     const fileBase = downloads[0].filename.replace(/-postman\.zip$/, "");
     expect(Object.keys(files)).toEqual([`${fileBase}.postman_collection.json`, `${fileBase}.postman_environment.json`]);
@@ -197,10 +197,10 @@ describe("popup app - mapeamento de endpoints", () => {
     expect(downloads[0].type).toBe("application/zip");
     expect(downloads[0].filename).toMatch(/-bruno\.zip$/);
     const files = readZipText(new Uint8Array(await downloads[0].arrayBuffer()));
-    expect(Object.keys(files)).toContain("FakeData - sistema.example.test/bruno.json");
-    expect(files["FakeData - sistema.example.test/sistema.example.test/GET api me.bru"]).toContain("url: {{baseUrl}}/api/me");
+    expect(Object.keys(files)).toContain("QATools - sistema.example.test/bruno.json");
+    expect(files["QATools - sistema.example.test/sistema.example.test/GET api me.bru"]).toContain("url: {{baseUrl}}/api/me");
     // No modo remover a credencial não entra nem no request nem no ambiente.
-    expect(files["FakeData - sistema.example.test/environments/sistema.example.test.bru"]).toBe("vars {\n  baseUrl: https://sistema.example.test\n}\n");
+    expect(files["QATools - sistema.example.test/environments/sistema.example.test.bru"]).toBe("vars {\n  baseUrl: https://sistema.example.test\n}\n");
     expect(JSON.stringify(files)).not.toContain("Authorization");
     expect($("#endpoint-status").textContent).toBe("Collection e ambiente do Bruno exportados (descompacte e use Open Collection). A captura foi apagada da extensão.");
   });
@@ -619,7 +619,7 @@ describe("popup app - endpoints: expandir, editar o cURL e ações no topo", () 
     click("#endpoint-export-bruno-button");
     await settle();
     const files = readZipText(new Uint8Array(await downloads[0].arrayBuffer()));
-    const request = files["FakeData - sistema.example.test/sistema.example.test/DELETE api me.bru"];
+    const request = files["QATools - sistema.example.test/sistema.example.test/DELETE api me.bru"];
     expect(request).toContain("delete {\n  url: {{baseUrl}}/api/me");
     expect(request).toContain("headers {\n  X-Motivo: teste\n}");
     expect(editKeys()).toEqual([]);
@@ -720,7 +720,7 @@ describe("popup app - endpoints: Swagger, HTML, nome e descrição", () => {
   });
 
   it.each([
-    ["openapi-yaml", /^fakedata-endpoints-sistema\.example\.test-[\d-]+-openapi\.yaml$/, "application/yaml", 'openapi: "3.0.3"'],
+    ["openapi-yaml", /^qatools-endpoints-sistema\.example\.test-[\d-]+-openapi\.yaml$/, "application/yaml", 'openapi: "3.0.3"'],
     ["openapi-json", /-openapi\.json$/, "application/json", '"openapi": "3.0.3"'],
     ["docs-html", /-documentacao\.html$/, "text/html;charset=utf-8", "<!DOCTYPE html>"]
   ])("exporta %s, apaga a captura e avisa", async (name, filename, mimeType, start) => {

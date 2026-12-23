@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shim de hook do Git para o projeto FakeData.
+# Shim de hook do Git para o projeto QATools.
 #
 # O Git chama este arquivo pelo nome do hook (pre-commit, pre-push, post-merge), e o shim
 # executa, em ordem alfabética, todos os scripts numerados de .githooks/<hook>/,

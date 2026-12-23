@@ -567,7 +567,7 @@ function collectFields(describeField) {
 }
 
 function insideExtensionControl(element) {
-  return Boolean(element.closest("[data-fakedata-control]"));
+  return Boolean(element.closest("[data-qatools-control]"));
 }
 
 function buttonLabel(element) {
@@ -684,10 +684,10 @@ function installNavigationObserver() {
   if (document.body) {
     observer = new MutationObserver((records) => {
       const relevant = records.some((record) => {
-        if (record.target instanceof Element && record.target.closest("[data-fakedata-control]")) return false;
+        if (record.target instanceof Element && record.target.closest("[data-qatools-control]")) return false;
         return Array.from(record.addedNodes).some((node) =>
-          node instanceof Element && !node.closest("[data-fakedata-control]") &&
-          !node.querySelector("[data-fakedata-control]")
+          node instanceof Element && !node.closest("[data-qatools-control]") &&
+          !node.querySelector("[data-qatools-control]")
         );
       });
       if (relevant) schedulePageChangeNotification(true);

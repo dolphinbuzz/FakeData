@@ -46,7 +46,7 @@ describe("batch export", () => {
     ]);
 
     expect(sql).toBe(
-      `INSERT INTO fakedata ("Nome", "Idade", "Observacao") VALUES ('Ana ''QA''', 30, NULL);`
+      `INSERT INTO qatools ("Nome", "Idade", "Observacao") VALUES ('Ana ''QA''', 30, NULL);`
     );
   });
 

@@ -3,7 +3,7 @@
 // pede uma análise. O axe-core já foi injetado no mesmo mundo isolado pela extensão
 // (chrome.scripting.executeScript) e chega aqui como parâmetro: a página não o enxerga.
 //
-// Além do axe-core, faz as checagens que ele não cobre (origem "FakeData"), calcula o seletor
+// Além do axe-core, faz as checagens que ele não cobre (origem "QATools"), calcula o seletor
 // de cada elemento com o selector-engine (regras de seletor do projeto, sem classes CSS) e a
 // ordem do Tab. Tudo volta como dado serializável; nada sai do navegador.
 //
@@ -22,8 +22,8 @@
 // DOM aqui passa pelos protótipos (objeto dom, abaixo), nunca pelo membro do elemento.
 import { buildFieldSecrets, createSecretMatcher, FIELD_SECRET_LIMITS } from "./domain/a11y-field-values.js";
 
-// Elementos do próprio FakeData na página (botões flutuantes, aviso de atalho).
-const OWN_CONTROL = "[data-fakedata-control]";
+// Elementos do próprio QATools na página (botões flutuantes, aviso de atalho).
+const OWN_CONTROL = "[data-qatools-control]";
 const RUN_TAGS = ["wcag2a", "wcag2aa", "wcag2aaa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 const MAX_OWN_NODES = 50;
 const MAX_TAB_ITEMS = 500;
@@ -34,12 +34,12 @@ const MASKED_VALUE = "***";
 const LARGE_ELEMENT = 50;
 
 export const OWN_RULES = Object.freeze([
-  { id: "fakedata-placeholder-label", tags: ["wcag2a", "wcag332"], impact: "moderate" },
-  { id: "fakedata-error-unlinked", tags: ["wcag2a", "wcag331"], impact: "moderate" },
-  { id: "fakedata-invalid-without-message", tags: ["wcag2a", "wcag331"], impact: "moderate" },
-  { id: "fakedata-click-no-keyboard", tags: ["wcag2a", "wcag211"], impact: "critical" },
-  { id: "fakedata-pointer-no-keyboard", tags: ["wcag2a", "wcag211"], impact: "review" },
-  { id: "fakedata-focus-invisible", tags: ["wcag2aa", "wcag247"], impact: "review" }
+  { id: "qatools-placeholder-label", tags: ["wcag2a", "wcag332"], impact: "moderate" },
+  { id: "qatools-error-unlinked", tags: ["wcag2a", "wcag331"], impact: "moderate" },
+  { id: "qatools-invalid-without-message", tags: ["wcag2a", "wcag331"], impact: "moderate" },
+  { id: "qatools-click-no-keyboard", tags: ["wcag2a", "wcag211"], impact: "critical" },
+  { id: "qatools-pointer-no-keyboard", tags: ["wcag2a", "wcag211"], impact: "review" },
+  { id: "qatools-focus-invisible", tags: ["wcag2aa", "wcag247"], impact: "review" }
 ]);
 
 const NATIVE_FOCUSABLE = [
@@ -598,7 +598,7 @@ function focusInvisible(engine) {
 function result(rule, nodes) {
   return {
     ruleId: rule.id,
-    source: "FakeData",
+    source: "QATools",
     outcome: "violation",
     impact: rule.impact,
     tags: rule.tags,
@@ -616,12 +616,12 @@ export function ownChecks(selectorEngine, matcher) {
   const errors = unlinkedErrors(ctx);
   const clicks = clickWithoutKeyboard(ctx);
   const found = [
-    [rule("fakedata-placeholder-label"), placeholderOnly(ctx).map((field) => toNode(ctx, field, dom.getAttribute(field, "placeholder")))],
-    [rule("fakedata-error-unlinked"), errors.map(({ field, text }) => toNode(ctx, field, text))],
-    [rule("fakedata-invalid-without-message"), invalidWithoutMessage(ctx, new Set(errors.map(({ field }) => field))).map((field) => toNode(ctx, field))],
-    [rule("fakedata-click-no-keyboard"), clicks.map((element) => toNode(ctx, element))],
-    [rule("fakedata-pointer-no-keyboard"), pointerWithoutKeyboard(ctx, new Set(clicks)).map((element) => toNode(ctx, element))],
-    [rule("fakedata-focus-invisible"), focusInvisible(ctx).map((element) => toNode(ctx, element))]
+    [rule("qatools-placeholder-label"), placeholderOnly(ctx).map((field) => toNode(ctx, field, dom.getAttribute(field, "placeholder")))],
+    [rule("qatools-error-unlinked"), errors.map(({ field, text }) => toNode(ctx, field, text))],
+    [rule("qatools-invalid-without-message"), invalidWithoutMessage(ctx, new Set(errors.map(({ field }) => field))).map((field) => toNode(ctx, field))],
+    [rule("qatools-click-no-keyboard"), clicks.map((element) => toNode(ctx, element))],
+    [rule("qatools-pointer-no-keyboard"), pointerWithoutKeyboard(ctx, new Set(clicks)).map((element) => toNode(ctx, element))],
+    [rule("qatools-focus-invisible"), focusInvisible(ctx).map((element) => toNode(ctx, element))]
   ];
   const results = found.filter(([, nodes]) => nodes.length).map(([item, nodes]) => result(item, nodes.slice(0, MAX_OWN_NODES)));
   if (ctx !== selectorEngine) finish(ctx, ctx.matcher);
@@ -804,7 +804,7 @@ function clobberedForms() {
 
 // O axe-core lê membros do DOM direto: numa página com formulário que esconde esses membros
 // (DOM clobbering) ele pode quebrar mesmo com o formulário excluído. Aí a análise continua só
-// com as checagens do FakeData, e o relatório diz isso (axeFailed).
+// com as checagens do QATools, e o relatório diz isso (axeFailed).
 async function runAxe(axe) {
   try {
     return await axe.run({ exclude: [[OWN_CONTROL], ...clobberedForms()] }, {
@@ -866,7 +866,7 @@ export async function runPageAudit({ axe, selectorEngine, readerPaths = [], limi
     selectorsByPath,
     // Nomes refeitos sem o conteúdo dos campos (rótulo ou referência com campo dentro).
     namesByPath,
-    // Contêineres do próprio FakeData: a extensão os tira da ordem de leitura.
+    // Contêineres do próprio QATools: a extensão os tira da ordem de leitura.
     ownControlPaths: dom.all(document, OWN_CONTROL)
       .filter((element) => {
         const parent = dom.parentElement(element);

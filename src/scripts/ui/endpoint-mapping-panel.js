@@ -397,10 +397,10 @@ export function initEndpointMappingPanel({ refs, getSelectedTab, downloadFile, c
     const origin = session && session.origin ? session.origin : displayed[0].origin;
     const host = new URL(origin).host;
     return {
-      name: `FakeData - ${host}`,
+      name: `QATools - ${host}`,
       baseOrigin: origin,
       credentialMode: credentialMode(),
-      fileBase: `fakedata-endpoints-${host.replace(/[^\w.-]+/g, "-")}-${today()}`
+      fileBase: `qatools-endpoints-${host.replace(/[^\w.-]+/g, "-")}-${today()}`
     };
   }
 

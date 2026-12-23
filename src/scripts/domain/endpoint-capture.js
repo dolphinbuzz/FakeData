@@ -14,8 +14,8 @@ export const ENDPOINT_COUNT_KEY = "fakedata-endpoint-count";
 export const ENDPOINT_SHAPE_SIZE_KEY = "fakedata-endpoint-shape-size";
 // IDs dos content scripts registrados enquanto o mapeamento está ativo.
 export const ENDPOINT_SCRIPT_IDS = Object.freeze({
-  recorder: "fakedata-endpoint-recorder",
-  collector: "fakedata-endpoint-collector"
+  recorder: "qatools-endpoint-recorder",
+  collector: "qatools-endpoint-collector"
 });
 // Limites: corpo guardado (caracteres), requisições por página carregada e na sessão inteira.
 // 500 x 16 KB somados ao teto das estruturas de resposta (1 MB, em endpoint-shape.js) ficam

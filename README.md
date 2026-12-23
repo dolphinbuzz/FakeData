@@ -1,8 +1,13 @@
-<img src="src/icons/fakedata.svg" alt="" width="64" height="64">
+<img src="src/icons/qatools.svg" alt="" width="64" height="64">
 
-# FakeData
+# QATools
 
-Extensão para Chrome e Microsoft Edge que gera dados fictícios para testes de QA e ajuda a mapear e preencher formulários em aplicações web.
+Kit de ferramentas de QA para Chrome e Microsoft Edge (antes chamado FakeData):
+
+- **Dados de teste**: gera dados fictícios brasileiros de pessoa, empresa e veículo.
+- **Formulários**: mapeia e preenche os campos da página e exporta os seletores e Page Objects.
+- **Acessibilidade e desempenho**: confere a página nas regras WCAG, mostra o que o leitor de tela diz e mede o carregamento.
+- **APIs**: mapeia os endpoints que a página chama e exporta para Postman, Bruno e Swagger.
 
 ## Pré-requisitos
 
@@ -17,7 +22,7 @@ Extensão para Chrome e Microsoft Edge que gera dados fictícios para testes de 
 3. Ative o **Modo do desenvolvedor**.
 4. Clique em **Carregar sem compactação**.
 5. Selecione a pasta raiz deste projeto, a que contém `manifest.json`.
-6. Clique no ícone do FakeData para abrir o popup.
+6. Clique no ícone do QATools para abrir o popup.
 
 A extensão solicita `activeTab`, `scripting`, `storage`, `sidePanel` e `debugger`. Essas permissões permitem ler a aba escolhida, injetar o content script quando necessário, salvar perfis localmente, abrir o painel lateral e, na aba Acessibilidade, ler a árvore de acessibilidade do Chrome (o aviso de instalação diz "Acessar o back-end do depurador de páginas"); na aba Performance, `debugger` só simula rede ou processador lento, quando escolhido. Nenhum dado é enviado para um servidor.
 
@@ -35,7 +40,7 @@ O botão **Aparência** (meio círculo, no cabeçalho) abre um menu com:
 - **Seguir o sistema** acompanha o modo claro/escuro do sistema e, quando o sistema pede mais contraste, usa o alto contraste correspondente. O Alto Contraste do Windows (cores forçadas) sempre vence.
 - **Tamanho do texto** (Normal, Grande, Maior), **Mais espaço entre linhas e botões** e **Animações** (seguir o sistema ou reduzir).
 - **Editar tema personalizado**: escolha fundo, texto, ação e marca-texto; o resto é calculado e ajustado para continuar legível. Abaixo de 4,5:1 o editor avisa e oferece **Ajustar**; abaixo de 3:1 **Salvar tema** fica bloqueado. **Restaurar padrão** volta às cores do tema de base. O editor fica no tema de base e só a prévia muda. O tema pode ter um nome.
-- **Compartilhar tema**: **Exportar tema** salva, onde você escolher, um `.json` pequeno (`fakedata-tema-<nome>.json`) com o tema que está na tela, para mandar a outra pessoa; um tema pronto sai como personalizado com as cores dele. **Importar tema** lê o arquivo, recusa com mensagem clara o que não for um tema válido (JSON malformado, outra versão do formato, cor inválida, mais de 4 KB) e mostra a prévia antes de aplicar, com as mesmas regras de contraste do personalizado. É separado da exportação de mapeamentos e nada sai da máquina.
+- **Compartilhar tema**: **Exportar tema** salva, onde você escolher, um `.json` pequeno (`qatools-tema-<nome>.json`) com o tema que está na tela, para mandar a outra pessoa; um tema pronto sai como personalizado com as cores dele. **Importar tema** lê o arquivo, recusa com mensagem clara o que não for um tema válido (JSON malformado, outra versão do formato, cor inválida, mais de 4 KB) e mostra a prévia antes de aplicar, com as mesmas regras de contraste do personalizado. É separado da exportação de mapeamentos e nada sai da máquina.
 
 Em todos os temas as etiquetas de estado têm ícone e texto (Preenchido, Marcado na página, Seletor frágil). Em Sinais e nos de alto contraste os cartões também mudam de forma: faixa listrada no campo marcado, borda tracejada no seletor frágil e borda dupla no preenchido. A escolha fica em `chrome.storage.local` e vale no popup, no painel lateral, na aba, na página de privacidade e na página testada: a marcação vira um contorno amarelo com anel escuro (4 px no alto contraste) e o botão flutuante usa a cor de ação do tema.
 
@@ -109,7 +114,7 @@ O padrão de **Marcar todos** era `Alt+Shift+M`, que a extensão MetaMask usa pa
 
 Para trocar um atalho (por exemplo, quando ele conflita com o sistema, o navegador ou a página testada), abra **⋯ > Atalhos de teclado** na subaba **Campos**, clique no atalho da ação e pressione a nova combinação. A combinação precisa ter ao menos um modificador (`Alt`, `Ctrl` ou `Shift`) e não pode repetir o atalho de outra ação (o modal avisa qual ação já usa); `Esc` cancela a edição e **Restaurar padrões** volta à tabela acima. A escolha fica salva em `chrome.storage.local` e vale no popup, no painel lateral e na aba; as dicas dos botões passam a mostrar o atalho escolhido.
 
-Os atalhos funcionam com o foco na interface da extensão (exceto dentro de campos de texto, seletores e modais) e também com o foco na página testada, inclusive dentro dos campos dela, desde que o FakeData esteja aberto no **painel lateral** ou numa **aba** monitorando aquela página. Na página, só as combinações do FakeData são interceptadas; as demais continuam com o site. Se nenhuma janela do FakeData estiver aberta, aparece por alguns segundos o aviso "Abra o FakeData no painel lateral para usar os atalhos." (o popup fecha sozinho ao clicar na página, por isso não atende). Na página, os atalhos passam a valer depois que a extensão leu a aba pela primeira vez e não funcionam com o foco dentro de iframes.
+Os atalhos funcionam com o foco na interface da extensão (exceto dentro de campos de texto, seletores e modais) e também com o foco na página testada, inclusive dentro dos campos dela, desde que o QATools esteja aberto no **painel lateral** ou numa **aba** monitorando aquela página. Na página, só as combinações do QATools são interceptadas; as demais continuam com o site. Se nenhuma janela do QATools estiver aberta, aparece por alguns segundos o aviso "Abra o QATools no painel lateral para usar os atalhos." (o popup fecha sozinho ao clicar na página, por isso não atende). Na página, os atalhos passam a valer depois que a extensão leu a aba pela primeira vez e não funcionam com o foco dentro de iframes.
 
 O scan inclui inputs, selects, textareas e componentes customizados como `multi-select` e `role="combobox"`. Botões e links podem ser capturados na subaba **Testar seletor**, mas não entram no scan geral de preenchimento.
 
@@ -165,7 +170,7 @@ Na subaba **Editar seletores** (antes chamada Selector Edition, ao lado de Testa
 4. **Excluir mapeamento**, no fim do cartão aberto e longe do Salvar, apaga o mapeamento inteiro depois de confirmar (não precisa ter alterações).
 5. **Copiar como ▾** copia o mapeamento salvo como **JSON de seletores** (o mesmo que **Copiar JSON dos seletores** da subaba Campos: `{ "locator": "seletor" }`) ou como Page Object **Playwright (TS)**, **Cypress (TS)** ou **Selenium (Java)** (a classe pronta para colar no projeto de testes). Edições ainda não salvas não entram, e campos sem locator ficam de fora.
 6. Use **Marcar**/**Desmarcar**, ao lado do tipo de cada campo, para destacar o elemento na página monitorada, como na subaba Campos. O botão usa o seletor digitado, mesmo antes de salvar, e fica desativado em mapeamentos de outro site.
-7. **Exportar como ▾**, no topo da subaba, baixa os mapeamentos salvos do site monitorado. **Seletores em JSON** baixa um ZIP (`fakedata-seletores-<site>-<data>.zip`) com os seletores de todas as páginas salvas do site monitorado, inclusive as do mapeamento automático: um JSON por mapeamento (ex.: `register-html__cadastro.json`, com `selectors` igual ao Copiar JSON e `meta` com URL, caminho, tipo de cada campo, data e versão) e um `index.json` listando páginas e arquivos. Vai o que está salvo: edições pendentes não entram, e o status avisa. Sem mapeamento salvo do site, o botão fica desativado. **Page Objects Playwright (TS)**, **Cypress (TS)** e **Selenium (Java)** baixam `fakedata-<framework>-<site>-<data>.zip` com uma classe por mapeamento (Playwright em `pages/`, Cypress em `cypress/support/pages/`, Selenium em `src/test/java/pages/`) (cada estado do mapeamento automático vira uma classe), com um `Locator` por campo e o método `preencher(dados)`, e um `fixture.json` com os valores fixados e um registro gerado com a seed de **Gerar dados** (sem seed, a extensão cria uma e a escreve no fixture). Senhas e cartões saem mascarados, a menos que você marque **Incluir senhas e cartões no fixture** no menu. O menu lembra o último formato usado. O próximo framework é o Robot Framework. Formatos completos em `docs/02-mapeamento-campos.md`.
+7. **Exportar como ▾**, no topo da subaba, baixa os mapeamentos salvos do site monitorado. **Seletores em JSON** baixa um ZIP (`qatools-seletores-<site>-<data>.zip`) com os seletores de todas as páginas salvas do site monitorado, inclusive as do mapeamento automático: um JSON por mapeamento (ex.: `register-html__cadastro.json`, com `selectors` igual ao Copiar JSON e `meta` com URL, caminho, tipo de cada campo, data e versão) e um `index.json` listando páginas e arquivos. Vai o que está salvo: edições pendentes não entram, e o status avisa. Sem mapeamento salvo do site, o botão fica desativado. **Page Objects Playwright (TS)**, **Cypress (TS)** e **Selenium (Java)** baixam `qatools-<framework>-<site>-<data>.zip` com uma classe por mapeamento (Playwright em `pages/`, Cypress em `cypress/support/pages/`, Selenium em `src/test/java/pages/`) (cada estado do mapeamento automático vira uma classe), com um `Locator` por campo e o método `preencher(dados)`, e um `fixture.json` com os valores fixados e um registro gerado com a seed de **Gerar dados** (sem seed, a extensão cria uma e a escreve no fixture). Senhas e cartões saem mascarados, a menos que você marque **Incluir senhas e cartões no fixture** no menu. O menu lembra o último formato usado. O próximo framework é o Robot Framework. Formatos completos em `docs/02-mapeamento-campos.md`.
 
 Seletores vazios ou com sintaxe CSS inválida não são salvos. Um seletor editado à mão passa a ter a regra `manual`. Se o mapeamento editado estiver carregado na subaba Campos, ele é atualizado na hora. Como a edição não depende da página aberta, a validação é só de sintaxe: use a subaba Testar seletor para conferir se o seletor encontra o elemento.
 
@@ -177,7 +182,7 @@ Na subaba **Endpoints** (painel lateral e aba; o popup fecha ao clicar na págin
 2. A lista agrupa por domínio e evita duplicatas: a mesma chamada com IDs diferentes (`/api/users/42` e `/api/users/7`) vira `GET /api/users/:userId ×2`. **cURL** copia o cURL daquele endpoint e **×** tira o endpoint da collection. "corpo cortado" indica corpo acima de 16 KB. **Exportar Postman**, **Exportar Bruno**, **Swagger e HTML ▾** e **Descartar** ficam no topo, ao lado de Iniciar mapeamento.
    - **Clique numa requisição** para expandi-la: aparecem método, URL, headers, corpo e o cURL completo (dá para deixar várias abertas).
    - **Nome e descrição**: preencha e clique em **Salvar**. O mesmo texto vai para o Swagger, as collections e o HTML, e o item ganha a etiqueta **documentado**. O que parece credencial é retirado do texto, mas o reconhecimento não é completo: não escreva segredos nesses campos.
-   - **Editar o cURL antes de exportar**: altere o texto e clique em **Salvar**. A versão editada vale para o **cURL** copiado e para as exportações do Postman e do Bruno (inclusive o ambiente: uma variável nova como `{{tenantId}}` entra vazia) e o item ganha a etiqueta **editado**. A edição vale para o endpoint inteiro (todas as chamadas agrupadas nele). **Restaurar capturado** desfaz. Um cURL inválido (sem URL, aspas sem fechar, opção que o FakeData não entende, `$VAR`, `@arquivo`) mostra o erro e não é aplicado. Se você digitar um valor que parece credencial (`Authorization: Bearer …`, `Cookie`, token ou senha na query, no corpo ou no formulário), ele vira `{{variável}}` como na captura e um aviso diz qual; escreva `{{nome}}` para usar a sua própria variável. As edições ficam só em memória e são apagadas ao exportar ou descartar.
+   - **Editar o cURL antes de exportar**: altere o texto e clique em **Salvar**. A versão editada vale para o **cURL** copiado e para as exportações do Postman e do Bruno (inclusive o ambiente: uma variável nova como `{{tenantId}}` entra vazia) e o item ganha a etiqueta **editado**. A edição vale para o endpoint inteiro (todas as chamadas agrupadas nele). **Restaurar capturado** desfaz. Um cURL inválido (sem URL, aspas sem fechar, opção que o QATools não entende, `$VAR`, `@arquivo`) mostra o erro e não é aplicado. Se você digitar um valor que parece credencial (`Authorization: Bearer …`, `Cookie`, token ou senha na query, no corpo ou no formulário), ele vira `{{variável}}` como na captura e um aviso diz qual; escreva `{{nome}}` para usar a sua própria variável. As edições ficam só em memória e são apagadas ao exportar ou descartar.
 3. Em **Filtros e credenciais**: por padrão ficam de fora arquivos estáticos (JS, CSS, imagens, fontes) e serviços de métricas/anúncios; marque para incluí-los ou para ver só o domínio da página. Tokens, cookies e senhas são trocados por variáveis (`Bearer {{authToken}}`, `{{cookie}}`, `{{apiKey}}`…) já na captura; ao exportar, escolha mantê-los como variáveis ou removê-los.
 4. Clique em **Finalizar** e escolha o formato. **Exportar Postman** e **Exportar Bruno** baixam um ZIP já com o **ambiente** pronto para importar:
    - **Postman**: `.postman_collection.json` (Collection v2.1) e `.postman_environment.json`. Descompacte e, no Postman, use **Import** e selecione (ou arraste) os dois arquivos juntos; depois escolha o ambiente com o nome do site no seletor de ambientes.
@@ -202,8 +207,8 @@ Seletores inválidos são sinalizados no próprio campo. O gerador prioriza `id`
 A aba **Acessibilidade** confere a página aberta com o [axe-core](https://github.com/dequelabs/axe-core) (empacotado na extensão, MPL 2.0) e mostra o que o leitor de tela diz, pela árvore de acessibilidade do Chrome.
 
 - Escolha a página e as **regras**: WCAG 2.0, 2.1 ou 2.2, nível A, AA ou AAA (padrão 2.1 AA). As boas práticas do axe aparecem marcadas como "Boa prática" e podem ser filtradas.
-- **Analisar página** só roda no clique. Enquanto lê a árvore, o Chrome mostra a faixa "“FakeData” começou a depurar este navegador"; ao terminar a extensão desconecta e a faixa some. **Parar análise** ou **Cancelar** na faixa encerram antes. **Só as regras WCAG, sem o leitor** não usa o depurador.
-- Cada problema traz gravidade (ícone e palavra), critério WCAG ou "Boa prática", como corrigir, **Localizar** na página e **Copiar seletor**. Além das regras do axe, o FakeData aponta rótulo só no placeholder, mensagem de erro solta do campo, campo inválido sem explicação, clicável fora do teclado e, para conferir, cursor de mão sem foco e foco possivelmente invisível.
+- **Analisar página** só roda no clique. Enquanto lê a árvore, o Chrome mostra a faixa "“QATools” começou a depurar este navegador"; ao terminar a extensão desconecta e a faixa some. **Parar análise** ou **Cancelar** na faixa encerram antes. **Só as regras WCAG, sem o leitor** não usa o depurador.
+- Cada problema traz gravidade (ícone e palavra), critério WCAG ou "Boa prática", como corrigir, **Localizar** na página e **Copiar seletor**. Além das regras do axe, o QATools aponta rótulo só no placeholder, mensagem de erro solta do campo, campo inválido sem explicação, clicável fora do teclado e, para conferir, cursor de mão sem foco e foco possivelmente invisível.
 - **O que o leitor diz**: ordem de leitura e ordem do Tab, com nome, papel e estado.
 - Exporte em Markdown, CSV, JSON ou HTML, copie um resumo ou **salve o relatório** (até 20, só no navegador) para abrir, exportar ou excluir depois.
 - Antes de mostrar, salvar, exportar ou copiar, o relatório inteiro é limpo com os valores atuais dos campos da página: cada ocorrência vira `***`. O texto que a página mostra entra, mesmo quando repete o que foi digitado; confira o relatório antes de compartilhar (detalhes em `PRIVACY_POLICY.md`).
@@ -284,7 +289,7 @@ Use Node.js 22.x e execute `npm ci` antes dos testes. Rode `npm run test:coverag
 ## Estrutura do projeto
 
 ```text
-FakeData/
+QATools/
 ├── .github/
 │   └── workflows/ci.yml
 ├── manifest.json

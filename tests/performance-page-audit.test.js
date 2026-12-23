@@ -204,8 +204,8 @@ describe("imagens e elementos", () => {
     ]);
   });
 
-  it("conta os elementos da página, sem os controles do FakeData, e diz onde estão", async () => {
-    setup(`<div data-fakedata-control><b></b></div><main><ul data-testid="product-grid">${"<li><a></a></li>".repeat(30)}</ul></main>`);
+  it("conta os elementos da página, sem os controles do QATools, e diz onde estão", async () => {
+    setup(`<div data-qatools-control><b></b></div><main><ul data-testid="product-grid">${"<li><a></a></li>".repeat(30)}</ul></main>`);
     const { dom } = await read();
     expect(dom.count).toBe(document.querySelectorAll("*").length - 2);
     expect(dom.largest).toEqual({ tag: "ul", selector: '[data-testid="product-grid"]', count: 61 });

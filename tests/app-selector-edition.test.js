@@ -1124,7 +1124,7 @@ describe("popup app - Editar seletores: Exportar todos os seletores", () => {
     await exportAll();
 
     expect(downloads[0].type).toBe("application/zip");
-    expect(downloads[0].filename).toBe(`fakedata-seletores-sistema.example.test-${formatLocalDate(new Date())}.zip`);
+    expect(downloads[0].filename).toBe(`qatools-seletores-sistema.example.test-${formatLocalDate(new Date())}.zip`);
     const archive = await downloadedZip();
     expect(archive.entries.map((entry) => entry.name)).toEqual([
       "index.json",
@@ -1255,7 +1255,7 @@ describe("popup app - Editar seletores: Exportar todos os seletores", () => {
     await exportAll("playwright");
 
     expect(downloads[0].type).toBe("application/zip");
-    expect(downloads[0].filename).toBe(`fakedata-playwright-sistema.example.test-${formatLocalDate(new Date())}.zip`);
+    expect(downloads[0].filename).toBe(`qatools-playwright-sistema.example.test-${formatLocalDate(new Date())}.zip`);
     const archive = await downloadedZip();
     expect(archive.entries.map((entry) => entry.name)).toEqual([
       "pages/CadastroDeClientePage.ts",
@@ -1358,7 +1358,7 @@ describe("popup app - Editar seletores: Exportar todos os seletores", () => {
     await setupExport();
     document.querySelector("#seed-value").value = "qa-2026";
     await exportAll("cypress");
-    expect(downloads[0].filename).toBe(`fakedata-cypress-sistema.example.test-${formatLocalDate(new Date())}.zip`);
+    expect(downloads[0].filename).toBe(`qatools-cypress-sistema.example.test-${formatLocalDate(new Date())}.zip`);
     const cypress = await downloadedZip();
     expect(cypress.entries.map((entry) => entry.name)).toEqual(["cypress/support/pages/CadastroDeClientePage.ts", "cypress/fixtures/fixture.json"]);
     await compileTypeScript(cypress.text("cypress/support/pages/CadastroDeClientePage.ts"));
@@ -1368,7 +1368,7 @@ describe("popup app - Editar seletores: Exportar todos os seletores", () => {
 
     downloads = [];
     await exportAll("selenium");
-    expect(downloads[0].filename).toBe(`fakedata-selenium-sistema.example.test-${formatLocalDate(new Date())}.zip`);
+    expect(downloads[0].filename).toBe(`qatools-selenium-sistema.example.test-${formatLocalDate(new Date())}.zip`);
     const selenium = await downloadedZip();
     expect(selenium.entries.map((entry) => entry.name)).toEqual(["src/test/java/pages/CadastroDeClientePage.java", "src/test/resources/fixture.json"]);
     expect(selenium.text("src/test/java/pages/CadastroDeClientePage.java")).toContain("public class CadastroDeClientePage {");

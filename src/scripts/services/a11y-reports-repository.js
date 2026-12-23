@@ -1,7 +1,7 @@
 // Relatórios de acessibilidade salvos em chrome.storage.local, com callbacks e checagem de
 // chrome.runtime.lastError. O índice (resumos para a lista) fica numa chave e cada relatório
 // na sua, para a lista abrir sem ler todos os relatórios. Nada sai do navegador.
-import { planSave, removeEntry, sanitizeIndex } from "../domain/a11y-report-store.js";
+import { planSave, removeEntry, sanitizeIndex, upgradeSavedReport } from "../domain/a11y-report-store.js";
 
 export const REPORTS_INDEX_KEY = "fakedata-a11y-reports";
 
@@ -58,7 +58,7 @@ export function loadReport(id, callback) {
       return;
     }
     const report = result && result[key];
-    callback(null, report && typeof report === "object" ? report : null);
+    callback(null, report && typeof report === "object" ? upgradeSavedReport(report) : null);
   });
 }
 

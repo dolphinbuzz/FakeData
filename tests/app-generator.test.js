@@ -550,7 +550,7 @@ describe("popup app - gerador de dados", () => {
   it("exporta o lote atual como arquivos JSON, CSV, SQL e XML", () => {
     const originalCreateObjectURL = URL.createObjectURL;
     const originalRevokeObjectURL = URL.revokeObjectURL;
-    const createObjectURL = vi.fn(() => "blob:fakedata-test");
+    const createObjectURL = vi.fn(() => "blob:qatools-test");
     const revokeObjectURL = vi.fn();
     const downloads = [];
     Object.defineProperty(URL, "createObjectURL", { configurable: true, value: createObjectURL });
@@ -579,10 +579,10 @@ describe("popup app - gerador de dados", () => {
       expect(createObjectURL.mock.calls[2][0].type).toContain("application/sql");
       expect(createObjectURL.mock.calls[3][0].type).toContain("application/xml");
       expect(downloads).toEqual([
-        "fakedata-person-2.json",
-        "fakedata-person-2.csv",
-        "fakedata-person-2.sql",
-        "fakedata-person-2.xml"
+        "qatools-person-2.json",
+        "qatools-person-2.csv",
+        "qatools-person-2.sql",
+        "qatools-person-2.xml"
       ]);
     } finally {
       createElementSpy.mockRestore();
@@ -748,7 +748,7 @@ describe("popup app - feedback da geração", () => {
       expect(status).toContain("Não foi possível gerar os dados");
       expect(status).toContain("falha simulada no gerador");
       expect(errorSpy).toHaveBeenCalledWith(
-        "[FakeData] Falha ao gerar dados",
+        "[QATools] Falha ao gerar dados",
         expect.objectContaining({ message: "falha simulada no gerador" })
       );
       expect(document.querySelector("#result-section").classList.contains("is-hidden")).toBe(false);

@@ -1,4 +1,4 @@
-# Hooks de Git do FakeData
+# Hooks de Git do QATools
 
 Scripts executados pelo Git em `commit`, `push` e `merge`. Valem para qualquer pessoa ou
 ferramenta (terminal, Claude Code, IDE), porque quem os dispara é o próprio Git.

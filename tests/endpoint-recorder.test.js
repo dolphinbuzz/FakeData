@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createContentPageDOM } from "./fixtures/dom-factory.js";
 
-const SOURCE = "fakedata-endpoint-recorder";
+const SOURCE = "qatools-endpoint-recorder";
 
 // XHR falso: o jsdom tentaria ir à rede com o XMLHttpRequest real.
 class FakeXhr {

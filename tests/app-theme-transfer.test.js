@@ -93,7 +93,7 @@ function chooseFile(content, name = "tema.json") {
   input.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
-const themeFile = (colors, extra = {}) => JSON.stringify({ format: "fakedata-theme", version: 1, name: "Recebido", base: "dark", colors, ...extra });
+const themeFile = (colors, extra = {}) => JSON.stringify({ format: "qatools-theme", version: 1, name: "Recebido", base: "dark", colors, ...extra });
 
 afterEach(() => {
   appUtils.cleanup();
@@ -125,14 +125,14 @@ describe("tema - exportar", () => {
     const picker = installSavePicker();
     exportFromMenu();
     await nextTick();
-    expect(picker.calls[0].suggestedName).toBe("fakedata-tema-praia-de-iracema.json");
+    expect(picker.calls[0].suggestedName).toBe("qatools-tema-praia-de-iracema.json");
     expect(statusBox().hidden).toBe(true);
     expect(document.querySelector("#appearance-live").textContent).toBe("");
 
     picker.save("meu-tema.json");
     await vi.waitFor(() => expect(statusBox().hidden).toBe(false));
     expect(statusText()).toBe("Tema “Praia de Iracema” salvo em meu-tema.json.");
-    expect(JSON.parse(picker.written)).toMatchObject({ format: "fakedata-theme", name: "Praia de Iracema" });
+    expect(JSON.parse(picker.written)).toMatchObject({ format: "qatools-theme", name: "Praia de Iracema" });
     // Não baixa uma segunda cópia pelo caminho antigo.
     expect(downloads).toHaveLength(0);
   });
@@ -190,11 +190,11 @@ describe("tema - exportar", () => {
     click("#export-theme-button");
     expect(document.querySelector("#appearance-menu").hidden).toBe(true);
     expect(downloads).toHaveLength(1);
-    expect(downloads[0].name).toBe("fakedata-tema-praia-de-iracema.json");
+    expect(downloads[0].name).toBe("qatools-tema-praia-de-iracema.json");
     expect(downloads[0].blob.type).toContain("application/json");
     const content = JSON.parse(await downloads[0].blob.text());
     expect(content).toEqual({
-      format: "fakedata-theme",
+      format: "qatools-theme",
       version: 1,
       name: "Praia de Iracema",
       base: "light",
@@ -325,12 +325,12 @@ describe("tema - importar arquivo recusado", () => {
   });
 
   it("arquivo de mapeamentos no lugar do tema", async () => {
-    await expectRejected(JSON.stringify({ version: 1, profiles: [] }), "Este arquivo não é um tema do FakeData.");
+    await expectRejected(JSON.stringify({ version: 1, profiles: [] }), "Este arquivo não é um tema do QATools.");
   });
 
   it("outra versão do formato", async () => {
     await expectRejected(themeFile({ background: "#fff8e7", text: "#2b2118", accent: "#0b5d8c", mark: "#ffd23f" }, { version: 3 }),
-      "O tema é da versão 3 do formato e esta extensão lê só a versão 1. Atualize o FakeData.");
+      "O tema é da versão 3 do formato e esta extensão lê só a versão 1. Atualize o QATools.");
   });
 
   it("cor inválida", async () => {
@@ -389,6 +389,6 @@ describe("tema - nome no editor do personalizado", () => {
     await nextTick();
     click("#appearance-button");
     click("#export-theme-button");
-    expect(downloads[0].name).toBe("fakedata-tema-plantao-noturno.json");
+    expect(downloads[0].name).toBe("qatools-tema-plantao-noturno.json");
   });
 });

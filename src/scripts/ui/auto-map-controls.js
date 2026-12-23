@@ -128,7 +128,7 @@ export function initAutoMapControls({ refs, getSelectedTab, sendToPage, refreshS
             if (sendError || !response) {
               setStatus("Mapeamento automático iniciado, mas a página não respondeu. Recarregue a página.");
             } else if (registerError) {
-              setStatus("Mapeamento automático ativo só nesta página: ao navegar, abra o FakeData de novo.");
+              setStatus("Mapeamento automático ativo só nesta página: ao navegar, abra o QATools de novo.");
             } else {
               setStatus(`Mapeamento automático ativo em ${hostOf(origin)}. Navegue normalmente: cada tela é salva sem os valores digitados.`);
             }

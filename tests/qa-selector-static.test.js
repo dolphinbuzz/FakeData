@@ -59,7 +59,7 @@ describe("qa-selector - só para testes", () => {
   it("nenhum CSS e nenhuma lógica da aplicação busca elementos pelo qa-selector", () => {
     const offenders = listFiles(resolve("src"))
       .filter((file) => /\.(css|js)$/.test(file))
-      .filter((file) => /\[qa-selector|getAttribute\(["']qa-selector|dataset\.qa/.test(readFileSync(file, "utf8")));
+      .filter((file) => /\[qa-selector|getAttribute\(["']qa-selector|dataset\.qa(?!tools)/.test(readFileSync(file, "utf8")));
     expect(offenders).toEqual([]);
   });
 

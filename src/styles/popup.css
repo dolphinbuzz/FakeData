@@ -302,7 +302,7 @@ footer {
   color: var(--text);
 }
 
-/* Símbolo do FakeData (ADR 018): SVG inline decorativo, pintado pelos tokens do tema. */
+/* Símbolo do QATools (ADR 018): SVG inline decorativo, pintado pelos tokens do tema. */
 .brand-mark {
   display: block;
   flex: none;
@@ -1659,10 +1659,10 @@ footer {
   border: 2px solid var(--focus-ring);
   border-top-color: transparent;
   border-radius: 50%;
-  animation: fakedata-spin 0.8s linear infinite;
+  animation: qatools-spin 0.8s linear infinite;
 }
 
-@keyframes fakedata-spin {
+@keyframes qatools-spin {
   to { transform: rotate(360deg); }
 }
 

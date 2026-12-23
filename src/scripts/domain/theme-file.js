@@ -7,7 +7,9 @@ import { CUSTOM_KEYS, THEME_NAME_MAX_LENGTH, customFromTheme, normalizeCustom, s
 import { resolveThemeId } from "./appearance.js";
 import { getTheme } from "./themes.js";
 
-export const THEME_FILE_FORMAT = "fakedata-theme";
+export const THEME_FILE_FORMAT = "qatools-theme";
+// Temas exportados quando a extensão se chamava FakeData continuam sendo importados (ADR 023).
+const READABLE_FORMATS = [THEME_FILE_FORMAT, "fakedata-theme"];
 export const THEME_FILE_VERSION = 1;
 // Um tema tem cerca de 250 bytes; 4 KB dá folga e barra arquivos que não são tema.
 export const THEME_FILE_MAX_BYTES = 4096;
@@ -67,13 +69,13 @@ export function parseThemeFile(content) {
   } catch {
     throw new SyntaxError("O arquivo não é um JSON válido.");
   }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || parsed.format !== THEME_FILE_FORMAT) {
-    fail("Este arquivo não é um tema do FakeData.");
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || !READABLE_FORMATS.includes(parsed.format)) {
+    fail("Este arquivo não é um tema do QATools.");
   }
   const { version } = parsed;
   if (!Number.isInteger(version) || version < 1) fail("O arquivo não informa uma versão de formato válida.");
   if (version !== THEME_FILE_VERSION) {
-    fail(`O tema é da versão ${version} do formato e esta extensão lê só a versão ${THEME_FILE_VERSION}. Atualize o FakeData.`);
+    fail(`O tema é da versão ${version} do formato e esta extensão lê só a versão ${THEME_FILE_VERSION}. Atualize o QATools.`);
   }
   if (parsed.name !== undefined && typeof parsed.name !== "string") fail("O nome do tema precisa ser um texto.");
   const colors = readColors(parsed.colors);
@@ -100,5 +102,5 @@ export function themeFileName(name) {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, THEME_NAME_MAX_LENGTH);
-  return slug ? `fakedata-tema-${slug}.json` : "fakedata-tema.json";
+  return slug ? `qatools-tema-${slug}.json` : "qatools-tema.json";
 }
