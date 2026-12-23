@@ -38,6 +38,12 @@ describe("textos de privacidade da análise de acessibilidade", () => {
     expect(text).not.toMatch(/o que não entra\W*valores de campos/);
     expect(text).not.toContain("valores de campos ficam como ***");
     expect(text).not.toMatch(/garant/);
+    // Botões, caixas de seleção e botões de opção ficam fora da leitura (o valor deles é do site): não é "todos".
+    expect(text).not.toMatch(/todos os campos/);
+  });
+
+  it("aviso ao salvar diz que os valores viram *** onde são reconhecidos", () => {
+    expect(TEXTS["aviso ao salvar"]).toContain("viram *** onde são reconhecidos");
   });
 
   it.each(["PRIVACY_POLICY.md", "src/privacy.html"])("%s: declara os limites da procura e o que é lido na memória", (name) => {
@@ -46,5 +52,11 @@ describe("textos de privacidade da análise de acessibilidade", () => {
     expect(text).toContain("shadow dom");
     expect(text).toMatch(/memória/);
     expect(text).toMatch(/limites/);
+    expect(text).toContain("botões, caixas de seleção e botões de opção");
+    expect(text).toContain("iframes");
+    expect(text).toContain("shadow dom fechado");
+    expect(text).toContain("se o leitor anunciar o valor");
+    expect(text).toContain("uma palavra igual a um valor digitado também vira ***");
+    expect(text).toContain("teto");
   });
 });

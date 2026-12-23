@@ -676,3 +676,35 @@ describe("aba Acessibilidade: cada caso da auditoria sai limpo em todas as saíd
     });
   }
 });
+
+describe("aba Acessibilidade: limpeza incompleta e axe que não rodou", () => {
+  it("passou do teto: aviso na tela, ao salvar, ao exportar e no resumo", async () => {
+    await setup({ storage: { "fakedata-a11y-notice-seen": true }, accessibilityResult: { ...ACCESSIBILITY_RESULT, secrets: [], cleaningComplete: false } });
+    await analyze({ withReader: false });
+    const warning = qa("accessibility-text-report-warning");
+    expect(warning.hidden).toBe(false);
+    expect(warning.textContent).toContain("limpeza dos valores ficou incompleta");
+    qa("accessibility-menuitem-export-markdown").click();
+    await settle();
+    expect(qa("accessibility-text-live").textContent).toContain("limpeza dos valores ficou incompleta");
+    expect(await downloads[0].blob.text()).toContain("limpeza dos valores ficou incompleta");
+    qa("accessibility-menuitem-copy-summary").click();
+    await settle();
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(expect.stringContaining("limpeza dos valores ficou incompleta"));
+    qa("accessibility-button-save").click();
+    await settle();
+    expect(qa("accessibility-text-save-status").textContent).toContain("limpeza dos valores ficou incompleta");
+  });
+
+  it("dentro do teto e com o axe rodando, sem aviso", async () => {
+    await setup({ storage: { "fakedata-a11y-notice-seen": true } });
+    await analyze({ withReader: false });
+    expect(qa("accessibility-text-report-warning").hidden).toBe(true);
+  });
+
+  it("axe-core quebrou na página: a tela diz que só as checagens do FakeData rodaram", async () => {
+    await setup({ storage: { "fakedata-a11y-notice-seen": true }, accessibilityResult: { ...ACCESSIBILITY_RESULT, axeFailed: true } });
+    await analyze({ withReader: false });
+    expect(qa("accessibility-text-report-warning").textContent).toContain("o axe-core não conseguiu analisar esta página");
+  });
+});

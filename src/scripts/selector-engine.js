@@ -425,18 +425,30 @@ function selectorFor(element, options = {}) {
   };
 }
 
+// Pai, filhos e tag lidos pelos protótipos: num <form>, um campo com name="parentElement" (ou
+// "children", "tagName") esconde o membro do form (DOM clobbering) e o laço não terminaria.
+function protoGetter(proto, name) {
+  let owner = proto;
+  while (owner && !Object.prototype.hasOwnProperty.call(owner, name)) owner = Object.getPrototypeOf(owner);
+  const descriptor = owner && Object.getOwnPropertyDescriptor(owner, name);
+  return (target) => descriptor.get.call(target);
+}
+
 function fallbackSelector(element) {
+  const parentOf = protoGetter(Node.prototype, "parentElement");
+  const childrenOf = protoGetter(Element.prototype, "children");
+  const tagOf = protoGetter(Element.prototype, "tagName");
   const parts = [];
   let node = element;
   while (node && node.nodeType === Node.ELEMENT_NODE && node !== document.body) {
-    const siblings = node.parentElement
-      ? Array.from(node.parentElement.children).filter((child) => child.tagName === node.tagName)
-      : [];
+    const parent = parentOf(node);
+    const tag = tagOf(node);
+    const siblings = parent ? Array.from(childrenOf(parent)).filter((child) => tagOf(child) === tag) : [];
     const index = siblings.indexOf(node);
-    parts.unshift(`${node.tagName.toLowerCase()}${siblings.length > 1 ? `:nth-of-type(${index + 1})` : ""}`);
+    parts.unshift(`${tag.toLowerCase()}${siblings.length > 1 ? `:nth-of-type(${index + 1})` : ""}`);
     const selector = parts.join(" > ");
     if (uniqueCandidate(element, selector)) return selector;
-    node = node.parentElement;
+    node = parent;
   }
   return parts.join(" > ");
 }

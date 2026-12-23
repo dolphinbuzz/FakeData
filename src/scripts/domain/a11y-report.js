@@ -91,6 +91,18 @@ function mdCode(value) {
   return `${fence} ${text} ${fence}`;
 }
 
+// Avisos que acompanham o relatório em todas as saídas (tela, arquivos e resumo).
+export function reportWarnings(report) {
+  const warnings = [];
+  if (report && report.cleaningIncomplete) {
+    warnings.push("Atenção: a página tinha campos demais (ou valores grandes demais) e a limpeza dos valores ficou incompleta. Parte do que foi digitado pode aparecer neste relatório: confira antes de compartilhar.");
+  }
+  if (report && report.axeFailed) {
+    warnings.push("Atenção: o axe-core não conseguiu analisar esta página (um formulário dela esconde membros do DOM); só as checagens do FakeData rodaram.");
+  }
+  return warnings;
+}
+
 export function reportToMarkdown(report, view) {
   const issues = visibleIssues(report, view);
   const spoken = spokenBySelector(report);
@@ -101,6 +113,7 @@ export function reportToMarkdown(report, view) {
     `Analisada em ${formatAnalyzedAt(report.analyzedAt)} pelo FakeData (${engineSentence(report)}). Regras: ${rulesLabel(view)}.`,
     ""
   ];
+  reportWarnings(report).forEach((warning) => lines.push(`> ${mdText(warning)}`, ""));
   if (!issues.length) {
     lines.push("Nenhum problema nas regras automáticas. Regras automáticas pegam só parte dos problemas: confira também com o teclado e um leitor de tela.");
     return `${lines.join("\n")}\n`;
@@ -125,7 +138,8 @@ export function reportSummaryMarkdown(report, view) {
   const { head, detail, review } = countsSentence(issues);
   const lines = [
     `**Acessibilidade: ${mdText(report.page.title || "Sem título")}** (${mdText(report.page.url)})`,
-    `${head}${detail ? `: ${detail}` : "."}${review} ${rulesLabel(view)}.`
+    `${head}${detail ? `: ${detail}` : "."}${review} ${rulesLabel(view)}.`,
+    ...reportWarnings(report)
   ];
   issues.forEach((issue) => {
     const count = issue.nodes.length;
@@ -151,7 +165,8 @@ export function reportToCsv(report, view) {
     node.selector ? spoken.get(node.selector) || "" : "",
     issue.fix
   ]));
-  return `\uFEFF${[CSV_HEADERS, ...rows].map((row) => row.map(quoteCsvCell).join(",")).join("\r\n")}`;
+  const warnings = reportWarnings(report).map((warning) => ["Aviso", "", "", "", "FakeData", warning, "", "", ""]);
+  return `\uFEFF${[CSV_HEADERS, ...warnings, ...rows].map((row) => row.map(quoteCsvCell).join(",")).join("\r\n")}`;
 }
 
 // ---------- JSON ----------
@@ -179,6 +194,7 @@ export function reportToJson(report, view) {
     standardLabel: level.label,
     bestPractices: !(view && view.showBestPractices === false),
     engines: withReader ? [`axe-core ${report.axeVersion}`, "chrome-accessibility-tree"] : [`axe-core ${report.axeVersion}`],
+    warnings: reportWarnings(report),
     summary: countBySeverity(issues),
     totals: totals(issues.filter((issue) => issue.severity !== "review")),
     issues: issues.map((issue) => ({
@@ -270,6 +286,7 @@ export function reportToHtml(report, view) {
     `<h1>${h(title)}</h1>`,
     `<p class="meta">${h(report.page.url)}</p>`,
     `<p class="meta">Analisada em ${h(formatAnalyzedAt(report.analyzedAt))} pelo FakeData (${h(engineSentence(report))}). Regras: ${h(rulesLabel(view))}. Relatório gerado no navegador; nada foi enviado para fora dele.</p>`,
+    ...reportWarnings(report).map((warning) => `<p class="problem">${h(warning)}</p>`),
     `<h2>Problemas</h2>${body}`,
     reader,
     "</body></html>",

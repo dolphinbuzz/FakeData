@@ -8,14 +8,18 @@
 //    arredondado em float32 pela árvore do Chrome, em notação científica, com separadores
 //    locais; CPF, CNPJ, telefone e CEP com e sem pontuação; datas e horas como o navegador
 //    mostra; cada linha de um texto longo; a forma escapada em HTML).
-// 2. createSecretMatcher: troca cada ocorrência por "***", sem diferenciar maiúsculas. Valores
-//    de até 3 caracteres só contam como palavra inteira ("fim" não vira "***m").
+//    Também NFC e NFD, a forma codificada em URL e as formas que o outerHTML escreve.
+// 2. createSecretMatcher: troca cada ocorrência por "***", sem diferenciar maiúsculas e com
+//    qualquer sequência de espaços no texto valendo como um espaço. Valores de até 3
+//    caracteres só contam como palavra inteira ("fim" não vira "***m"). Usa uma árvore de
+//    prefixos compactada: o custo por posição do texto é o tamanho do trecho que casa.
 // 3. sanitizeReport: percorre o relatório inteiro e limpa todo texto, menos as chaves
 //    estruturais (ids, seletores, papéis, gravidade) e os textos fixos do catálogo. Campo novo
 //    no relatório é limpo sem ninguém precisar lembrar dele.
 //
 // A lista de segredos nunca vai para o relatório, o storage nem para log: o relatório é
-// montado, limpo, e a lista é descartada.
+// montado, limpo, e a lista é descartada. buildFieldSecrets tem teto de campos e de tamanho;
+// passou do teto, a limpeza fica incompleta e a interface avisa (report.cleaningIncomplete).
 
 export const MASK = "***";
 
@@ -39,6 +43,27 @@ function pageLocales() {
   return locales;
 }
 
+// Formatadores reaproveitados: criar um Intl.*Format por número custa caro (20.000 campos).
+const formatters = new Map();
+function formatter(kind, locale, options) {
+  const key = `${kind}|${locale}|${JSON.stringify(options)}`;
+  if (!formatters.has(key)) {
+    let created = null;
+    try {
+      created = kind === "number" ? new Intl.NumberFormat(locale, options) : new Intl.DateTimeFormat(locale, options);
+    } catch (_error) {
+      created = null;
+    }
+    formatters.set(key, created);
+  }
+  return formatters.get(key);
+}
+
+function formatWith(kind, locale, options, value) {
+  const format = formatter(kind, locale, options);
+  return format ? safeFormat(() => format.format(value)) : "";
+}
+
 function safeFormat(callback) {
   try {
     return callback();
@@ -60,8 +85,8 @@ function numberVariants(text) {
   [number, Math.fround(number)].forEach((value) => {
     forms.push(String(value), value.toExponential(), shortGeneral(value));
     pageLocales().forEach((locale) => {
-      forms.push(safeFormat(() => value.toLocaleString(locale, { maximumFractionDigits: 20 })));
-      forms.push(safeFormat(() => value.toLocaleString(locale, { maximumFractionDigits: 20, useGrouping: false })));
+      forms.push(formatWith("number", locale, { maximumFractionDigits: 20 }, value));
+      forms.push(formatWith("number", locale, { maximumFractionDigits: 20, useGrouping: false }, value));
     });
   });
   return forms;
@@ -74,9 +99,9 @@ function dateForms(year, month, day) {
     `${Number(day)}/${Number(month)}/${year}`, `${Number(month)}/${Number(day)}/${year}`
   ];
   pageLocales().forEach((locale) => {
-    forms.push(safeFormat(() => date.toLocaleDateString(locale, { timeZone: "UTC" })));
-    forms.push(safeFormat(() => date.toLocaleDateString(locale, { timeZone: "UTC", dateStyle: "long" })));
-    forms.push(safeFormat(() => date.toLocaleDateString(locale, { timeZone: "UTC", dateStyle: "medium" })));
+    forms.push(formatWith("date", locale, { timeZone: "UTC" }, date));
+    forms.push(formatWith("date", locale, { timeZone: "UTC", dateStyle: "long" }, date));
+    forms.push(formatWith("date", locale, { timeZone: "UTC", dateStyle: "medium" }, date));
   });
   return forms;
 }
@@ -86,8 +111,8 @@ function timeForms(hours, minutes, seconds) {
   const forms = [`${hours}:${minutes}`];
   if (seconds) forms.push(`${hours}:${minutes}:${seconds}`);
   pageLocales().forEach((locale) => {
-    forms.push(safeFormat(() => date.toLocaleTimeString(locale, { timeZone: "UTC", hour: "numeric", minute: "2-digit" })));
-    forms.push(safeFormat(() => date.toLocaleTimeString(locale, { timeZone: "UTC", hour: "numeric", minute: "2-digit", hour12: true })));
+    forms.push(formatWith("date", locale, { timeZone: "UTC", hour: "numeric", minute: "2-digit" }, date));
+    forms.push(formatWith("date", locale, { timeZone: "UTC", hour: "numeric", minute: "2-digit", hour12: true }, date));
   });
   return forms;
 }
@@ -96,8 +121,8 @@ function monthForms(year, month) {
   const date = new Date(Date.UTC(Number(year), Number(month) - 1, 1));
   const forms = [`${year}-${month}`, `${month}/${year}`, `${Number(month)}/${year}`];
   pageLocales().forEach((locale) => {
-    forms.push(safeFormat(() => date.toLocaleDateString(locale, { timeZone: "UTC", month: "long", year: "numeric" })));
-    forms.push(safeFormat(() => date.toLocaleDateString(locale, { timeZone: "UTC", month: "short", year: "numeric" })));
+    forms.push(formatWith("date", locale, { timeZone: "UTC", month: "long", year: "numeric" }, date));
+    forms.push(formatWith("date", locale, { timeZone: "UTC", month: "short", year: "numeric" }, date));
   });
   return forms;
 }
@@ -148,8 +173,23 @@ function digitVariants(text) {
   return forms;
 }
 
-function escapeHtml(text) {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+// Como o outerHTML escreve o valor: em atributo só &, " e NBSP (as versões novas do Chrome
+// escapam também < e >); em texto, &, < , > e NBSP. O apóstrofo nunca é escapado.
+function htmlForms(text) {
+  const amp = text.replace(/&/g, "&amp;");
+  const nbsp = (value) => value.replace(/\u00A0/g, "&nbsp;");
+  const attribute = nbsp(amp.replace(/"/g, "&quot;"));
+  const angles = (value) => value.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return [attribute, angles(attribute), nbsp(angles(amp))];
+}
+
+function urlForms(text) {
+  const forms = [];
+  const component = safeFormat(() => encodeURIComponent(text));
+  if (component) forms.push(component, component.replace(/%20/g, "+"));
+  const uri = safeFormat(() => encodeURI(text));
+  if (uri) forms.push(uri);
+  return forms;
 }
 
 function variantsOfValue(raw) {
@@ -161,96 +201,183 @@ function variantsOfValue(raw) {
   if (NUMBER_TEXT.test(text)) forms.push(...numberVariants(text));
   forms.push(...calendarVariants(text));
   forms.push(...digitVariants(text));
+  const base = forms.slice();
+  base.forEach((form) => {
+    ["NFC", "NFD"].forEach((normal) => {
+      const normalized = form.normalize(normal);
+      if (normalized !== form) forms.push(normalized);
+    });
+  });
   forms.slice().forEach((form) => {
-    const escaped = escapeHtml(form);
-    if (escaped !== form) forms.push(escaped);
+    htmlForms(form).forEach((escaped) => { if (escaped !== form) forms.push(escaped); });
+    urlForms(form).forEach((encoded) => { if (encoded !== form) forms.push(encoded); });
   });
   return forms;
 }
 
-// entries: [{ type, value }] lidos pela página. Devolve a lista única de textos a esconder.
-export function secretVariants(entries) {
+// Teto da coleta: mais campos ou valores maiores do que isso deixam a limpeza incompleta (e a
+// interface avisa), em vez de travar a página.
+export const FIELD_SECRET_LIMITS = Object.freeze({ maxEntries: 20000, maxValueLength: 20000, maxTotalChars: 4000000 });
+
+// entries: [{ type, value }] lidos pela página. Devolve as formas únicas e se coube tudo.
+export function buildFieldSecrets(entries, limits = FIELD_SECRET_LIMITS) {
   const found = new Set();
-  (Array.isArray(entries) ? entries : []).forEach((entry) => {
-    if (!entry || entry.value == null) return;
-    variantsOfValue(entry.value).forEach((form) => {
-      const text = collapse(form);
-      if (text) found.add(text);
-    });
-  });
-  return [...found];
+  let complete = true;
+  let total = 0;
+  const list = Array.isArray(entries) ? entries : [];
+  if (list.length > limits.maxEntries) complete = false;
+  for (const entry of list.slice(0, limits.maxEntries)) {
+    if (!entry || entry.value == null) continue;
+    const value = String(entry.value);
+    if (value.length > limits.maxValueLength) {
+      complete = false;
+      continue;
+    }
+    for (const form of variantsOfValue(value)) {
+      // Sem collapse aqui: o casador já trata espaços; o &nbsp; das formas HTML precisa ficar.
+      const text = form.trim();
+      if (!text || found.has(text)) continue;
+      total += text.length;
+      if (total > limits.maxTotalChars) return { secrets: [...found], complete: false };
+      found.add(text);
+    }
+  }
+  return { secrets: [...found], complete };
+}
+
+export function secretVariants(entries) {
+  return buildFieldSecrets(entries, { maxEntries: Infinity, maxValueLength: Infinity, maxTotalChars: Infinity }).secrets;
 }
 
 // ---------- casador ----------
 
-function normalizeForMatch(text) {
-  return text.toLowerCase().replace(/[\u00A0\u202F]/g, " ");
+const SPACE = /[\s\u00A0\u202F]/;
+
+// Texto em minúsculas, com cada sequência de espaços virando um espaço, e o mapa de volta para
+// as posições do texto original (a troca para minúsculas pode mudar o tamanho, como em "İ").
+function normalizeWithMap(text) {
+  let out = "";
+  const starts = [];
+  const ends = [];
+  let index = 0;
+  while (index < text.length) {
+    if (SPACE.test(text[index])) {
+      let end = index;
+      while (end < text.length && SPACE.test(text[end])) end += 1;
+      out += " ";
+      starts.push(index);
+      ends.push(end);
+      index = end;
+      continue;
+    }
+    const code = text.codePointAt(index);
+    const size = code > 0xFFFF ? 2 : 1;
+    const lower = String.fromCodePoint(code).toLowerCase();
+    for (let unit = 0; unit < lower.length; unit += 1) {
+      starts.push(index);
+      ends.push(index + size);
+    }
+    out += lower;
+    index += size;
+  }
+  return { out, starts, ends };
+}
+
+function normalizeSecret(secret) {
+  return normalizeWithMap(String(secret == null ? "" : secret)).out.trim();
+}
+
+// Árvore de prefixos compactada (radix): cada aresta guarda um trecho de texto.
+function createNode() {
+  return { edges: new Map(), size: 0 };
+}
+
+function insert(root, text) {
+  let node = root;
+  let rest = text;
+  while (rest) {
+    const edge = node.edges.get(rest[0]);
+    if (!edge) {
+      const leaf = createNode();
+      node.edges.set(rest[0], { label: rest, node: leaf });
+      node = leaf;
+      break;
+    }
+    let common = 0;
+    while (common < edge.label.length && common < rest.length && edge.label[common] === rest[common]) common += 1;
+    if (common < edge.label.length) {
+      const middle = createNode();
+      middle.edges.set(edge.label[common], { label: edge.label.slice(common), node: edge.node });
+      edge.label = edge.label.slice(0, common);
+      edge.node = middle;
+    }
+    node = edge.node;
+    rest = rest.slice(common);
+  }
+  node.size = text.length;
 }
 
 export function createSecretMatcher(secrets) {
-  const long = new Map();
-  const short = new Set();
-  (Array.isArray(secrets) ? secrets : []).forEach((secret) => {
-    const text = normalizeForMatch(collapse(secret == null ? "" : secret));
+  const root = createNode();
+  let count = 0;
+  new Set((Array.isArray(secrets) ? secrets : []).map(normalizeSecret)).forEach((text) => {
     if (!text) return;
-    if ([...text].length <= SHORT_LIMIT) {
-      short.add(text);
-      return;
-    }
-    const key = text.slice(0, SHORT_LIMIT + 1);
-    const bucket = long.get(key) || [];
-    bucket.push(text);
-    long.set(key, bucket);
+    insert(root, text);
+    count += 1;
   });
-  long.forEach((bucket) => bucket.sort((a, b) => b.length - a.length));
 
   const isWordAt = (text, index) => index >= 0 && index < text.length && WORD_CHAR.test(text[index]);
 
-  // Tamanho do segredo que começa em `index` (0 se nenhum), o mais longo primeiro.
-  function matchAt(lower, index) {
-    const bucket = long.get(lower.slice(index, index + SHORT_LIMIT + 1));
-    if (bucket) {
-      const found = bucket.find((secret) => lower.startsWith(secret, index));
-      if (found) return found.length;
-    }
-    if (short.size && !isWordAt(lower, index - 1)) {
-      for (let size = SHORT_LIMIT; size >= 1; size -= 1) {
-        const piece = lower.slice(index, index + size);
-        if (piece.length === size && short.has(piece) && !isWordAt(lower, index + size)) return size;
+  // Tamanho do segredo mais longo que começa em `index` (0 se nenhum). Segredos de até 3
+  // caracteres só valem entre limites de palavra.
+  function matchAt(text, index) {
+    let node = root;
+    let depth = 0;
+    let best = 0;
+    for (;;) {
+      const edge = node.edges.get(text[index + depth]);
+      if (!edge || !text.startsWith(edge.label, index + depth)) break;
+      depth += edge.label.length;
+      node = edge.node;
+      if (node.size) {
+        const short = [...text.slice(index, index + depth)].length <= SHORT_LIMIT;
+        if (!short || (!isWordAt(text, index - 1) && !isWordAt(text, index + depth))) best = depth;
       }
     }
-    return 0;
+    return best;
   }
 
   function mask(value) {
     const text = String(value == null ? "" : value).replace(BULLETS, MASK);
-    if (!long.size && !short.size) return text;
-    const lower = normalizeForMatch(text);
-    // Se a troca para minúsculas mudou o tamanho (caracteres raros), o resultado sai em minúsculas.
-    const source = lower.length === text.length ? text : lower;
+    if (!count) return text;
+    const { out, starts, ends } = normalizeWithMap(text);
     let output = "";
     let last = 0;
     let index = 0;
-    while (index < lower.length) {
-      const size = matchAt(lower, index);
+    while (index < out.length) {
+      const size = matchAt(out, index);
       if (size) {
-        output += `${source.slice(last, index)}${MASK}`;
+        const from = starts[index];
+        const to = ends[index + size - 1];
+        if (from >= last) {
+          output += `${text.slice(last, from)}${MASK}`;
+          last = to;
+        }
         index += size;
-        last = index;
       } else {
         index += 1;
       }
     }
-    return output + source.slice(last);
+    return output + text.slice(last);
   }
 
   function contains(value) {
-    const lower = normalizeForMatch(String(value == null ? "" : value));
-    for (let index = 0; index < lower.length; index += 1) if (matchAt(lower, index)) return true;
+    const { out } = normalizeWithMap(String(value == null ? "" : value));
+    for (let index = 0; index < out.length; index += 1) if (matchAt(out, index)) return true;
     return false;
   }
 
-  return { mask, contains, size: long.size + short.size };
+  return { mask, contains, size: count };
 }
 
 // ---------- relatório ----------
@@ -276,13 +403,30 @@ function isCatalog(path) {
   return CATALOG_PATHS.some((pattern) => pattern.test(joined));
 }
 
+// Valores de atributo e ids citados num seletor, sem os escapes de CSS.
+function selectorTexts(selector) {
+  const unescape = (text) => text.replace(/\\([0-9a-f]{1,6}) ?/gi, (_match, hex) => String.fromCodePoint(parseInt(hex, 16))).replace(/\\(.)/g, "$1");
+  const texts = [...selector.matchAll(/="((?:\\.|[^"\\])*)"/g)].map((match) => unescape(match[1]));
+  [...selector.matchAll(/#((?:\\.|[^\s#.[\]>+~:,()"'])+)/gu)].forEach((match) => texts.push(unescape(match[1])));
+  return texts;
+}
+
+// Rede de segurança: a página já recalcula o seletor que levaria um valor (e, em último caso,
+// usa o caminho por tags). Se mesmo assim um seletor com valor chegar aqui, ele sai como nulo:
+// nunca mascarado (um seletor com *** acharia outro elemento ou nenhum).
+function safeSelector(selector, matcher) {
+  if (typeof selector !== "string") return selector;
+  return selectorTexts(selector).some((text) => matcher.contains(text)) ? null : selector;
+}
+
 function walk(value, path, matcher) {
   if (typeof value === "string") return isCatalog(path) ? value : matcher.mask(value);
   if (Array.isArray(value)) return value.map((item, index) => walk(item, [...path, String(index)], matcher));
   if (value && typeof value === "object") {
     const clean = {};
     Object.entries(value).forEach(([key, item]) => {
-      clean[key] = STRUCTURAL_KEYS.has(key) ? item : walk(item, [...path, key], matcher);
+      if (key === "selector") clean[key] = safeSelector(item, matcher);
+      else clean[key] = STRUCTURAL_KEYS.has(key) ? item : walk(item, [...path, key], matcher);
     });
     return clean;
   }

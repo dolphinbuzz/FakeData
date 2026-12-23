@@ -12,7 +12,8 @@ import {
   reportToCsv,
   reportToHtml,
   reportToJson,
-  reportToMarkdown
+  reportToMarkdown,
+  reportWarnings
 } from "../domain/a11y-report.js";
 import {
   renderDetail,
@@ -56,7 +57,7 @@ export function initAccessibilityResults({ root, ctx, downloadFile }) {
     status: $("a11y-status"), issuesCount: $("a11y-issues-count"), tabIssues: $("a11y-tab-issues"), tabReader: $("a11y-tab-reader"),
     issuesPanel: $("a11y-issues-panel"), readerPanel: $("a11y-reader-panel"), stale: $("a11y-stale"), staleText: $("a11y-stale-text"),
     savedBanner: $("a11y-saved-banner"), savedBannerText: $("a11y-saved-banner-text"), save: $("a11y-save"),
-    optionsButton: $("a11y-options-button"), optionsMenu: $("a11y-options-menu")
+    optionsButton: $("a11y-options-button"), optionsMenu: $("a11y-options-menu"), warning: $("a11y-report-warning")
   };
   const ui = { severities: new Set(ALL_SEVERITIES), showBestPractices: true, subtab: "issues", selectedKey: null, readerMode: "reading", onlyProblems: false };
   initActionMenu(els.optionsButton, els.optionsMenu);
@@ -81,6 +82,9 @@ export function initAccessibilityResults({ root, ctx, downloadFile }) {
     els.status.textContent = source
       ? `Analisada em ${formatAnalyzedAt(report.analyzedAt)}${report.withReader ? "" : ", só com as regras WCAG"}.`
       : `Analisada às ${clockOf(report.analyzedAt)}, em ${durationText(report.durationMs)}${report.withReader ? "" : ", só com as regras WCAG"}. Nada saiu do seu navegador.`;
+    const warnings = reportWarnings(report);
+    els.warning.textContent = warnings.join(" ");
+    els.warning.hidden = !warnings.length;
     els.save.hidden = source;
     els.savedBanner.hidden = !source;
     if (source) els.savedBannerText.textContent = `Relatório salvo: ${report.page.title || report.page.url}, ${formatAnalyzedAt(report.analyzedAt)}.`;
@@ -185,7 +189,7 @@ export function initAccessibilityResults({ root, ctx, downloadFile }) {
     const kind = EXPORTS[format];
     if (!kind || !ctx.report) return;
     downloadFile(kind.build(ctx.report, view()), exportFilename(ctx.report, kind.extension), kind.mime);
-    ctx.announce(`Relatório em ${kind.label} exportado.`);
+    ctx.announce([`Relatório em ${kind.label} exportado.`, ...reportWarnings(ctx.report)].join(" "));
   }
 
   root.addEventListener("click", (event) => {

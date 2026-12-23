@@ -5390,6 +5390,13 @@ h1 {
   display: none;
 }
 
+/* Aviso de limpeza incompleta ou de axe que não rodou: borda de perigo, texto comum (o aviso
+   começa com "Atenção:", não depende só da cor). */
+.a11y-report-warning {
+  border-color: var(--danger);
+  border-left-width: 4px;
+}
+
 .a11y-filters {
   display: flex;
   flex-wrap: wrap;

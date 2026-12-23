@@ -53,7 +53,11 @@ export function buildReport({ raw, tree, id, analyzedAt, durationMs }) {
     axeVersion: String(raw.axeVersion || ""),
     rules: Array.isArray(raw.rules) ? raw.rules : [],
     issues,
-    reader
+    reader,
+    // Passou do teto de campos ou de tamanho na página: parte dos valores pode ter ficado.
+    cleaningIncomplete: raw.cleaningComplete === false,
+    // O axe-core quebrou na página (DOM clobbering): só as checagens do FakeData rodaram.
+    axeFailed: raw.axeFailed === true
   };
   return sanitizeReport(report, createSecretMatcher(raw.secrets));
 }
