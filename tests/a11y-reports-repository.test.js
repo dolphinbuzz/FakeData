@@ -57,6 +57,17 @@ describe("repositório de relatórios de acessibilidade", () => {
     expect(chrome.__testUtils.getStorageData()[reportStorageKey("a")]).toBeUndefined();
   });
 
+  it("abre um relatório salvo como FakeData já com o nome e as regras do QATools", async () => {
+    const old = report("antigo");
+    old.issues.push({ ...old.issues[0], key: "FakeData:fakedata-placeholder-label:violation", ruleId: "fakedata-placeholder-label", source: "FakeData" });
+    await call(saveReport, old, view);
+    const [, opened] = await call(loadReport, "antigo");
+    expect(opened.issues[0]).toEqual(old.issues[0]);
+    expect(opened.issues[1]).toEqual({
+      ...old.issues[1], key: "QATools:qatools-placeholder-label:violation", ruleId: "qatools-placeholder-label", source: "QATools"
+    });
+  });
+
   it("relatório que não existe abre como null", async () => {
     const [error, opened] = await call(loadReport, "nenhum");
     expect(error).toBe(null);

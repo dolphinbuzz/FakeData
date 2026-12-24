@@ -50,7 +50,7 @@ header {
   margin-bottom: 48px;
 }
 
-/* Símbolo do FakeData (ADR 018), pintado pelos tokens do tema. */
+/* Símbolo do QATools (ADR 018), pintado pelos tokens do tema. */
 .brand-mark {
   display: block;
   flex: none;

@@ -33,7 +33,7 @@ const ACCESSIBILITY_RESULT = {
     { ruleId: "button-name", source: "axe-core", outcome: "violation", impact: "critical", tags: ["wcag2a", "wcag412"], help: "", description: "", nodes: [node("#olho")] },
     { ruleId: "region", source: "axe-core", outcome: "violation", impact: "moderate", tags: ["best-practice"], help: "", description: "", nodes: [node("#cookies")] },
     { ruleId: "color-contrast-enhanced", source: "axe-core", outcome: "violation", impact: "serious", tags: ["wcag2aaa", "wcag146"], help: "", description: "", nodes: [node("#ajuda")] },
-    { ruleId: "fakedata-placeholder-label", source: "FakeData", outcome: "violation", impact: "moderate", tags: ["wcag2a", "wcag332"], help: "", description: "", nodes: [node("#cpf")] }
+    { ruleId: "qatools-placeholder-label", source: "QATools", outcome: "violation", impact: "moderate", tags: ["wcag2a", "wcag332"], help: "", description: "", nodes: [node("#cpf")] }
   ],
   selectorsByPath: { "1.0": "#olho" },
   tabOrder: [{ path: "1.0", selector: "#olho", label: "", tag: "button" }]
@@ -177,7 +177,7 @@ describe("aba Acessibilidade: análise com o leitor", () => {
     qa("accessibility-button-analyze").click();
     await settle();
     expect(qa("accessibility-panel-notice").hidden).toBe(false);
-    expect(qa("accessibility-panel-notice").textContent).toContain("“FakeData” começou a depurar este navegador");
+    expect(qa("accessibility-panel-notice").textContent).toContain("“QATools” começou a depurar este navegador");
     expect(chromeMock.debugger.attach).not.toHaveBeenCalled();
     qa("accessibility-button-confirm-analyze").click();
     await settle(30);
@@ -716,7 +716,7 @@ describe("aba Acessibilidade: limpeza incompleta e axe que não rodou", () => {
     expect(qa("accessibility-text-report-warning").hidden).toBe(true);
   });
 
-  it("axe-core quebrou na página: a tela diz que só as checagens do FakeData rodaram", async () => {
+  it("axe-core quebrou na página: a tela diz que só as checagens do QATools rodaram", async () => {
     await setup({ storage: { "fakedata-a11y-notice-seen": true }, accessibilityResult: { ...ACCESSIBILITY_RESULT, axeFailed: true } });
     await analyze({ withReader: false });
     expect(qa("accessibility-text-report-warning").textContent).toContain("o axe-core não conseguiu analisar esta página");

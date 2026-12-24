@@ -53,7 +53,7 @@ const requests = [
   })
 ];
 const groups = groupRequests(requests);
-const options = { name: "FakeData - app.example.test", baseOrigin: "https://app.example.test" };
+const options = { name: "QATools - app.example.test", baseOrigin: "https://app.example.test" };
 
 function findItem(items, name) {
   for (const item of items) {
@@ -121,7 +121,7 @@ describe("buildPostmanCollection", () => {
   });
 
   it("gera uma collection v2.1 com pasta por domínio e subpasta por recurso", () => {
-    expect(collection.info).toMatchObject({ name: "FakeData - app.example.test", schema: POSTMAN_SCHEMA_URL });
+    expect(collection.info).toMatchObject({ name: "QATools - app.example.test", schema: POSTMAN_SCHEMA_URL });
     expect(collection.item.map((folder) => folder.name)).toEqual(["app.example.test", "cdn.outra.test:8443"]);
     expect(collection.item[0].item.map((folder) => folder.name)).toEqual(["auth", "users"]);
     expect(JSON.parse(JSON.stringify(collection))).toEqual(collection);
@@ -199,27 +199,27 @@ describe("buildBrunoFiles", () => {
 
   it("gera a pasta da collection com bruno.json, ambiente e um .bru por endpoint", () => {
     expect(Object.keys(byPath).sort()).toEqual([
-      "FakeData - app.example.test/app.example.test/auth/POST api auth login.bru",
-      "FakeData - app.example.test/app.example.test/auth/folder.bru",
-      "FakeData - app.example.test/app.example.test/folder.bru",
-      "FakeData - app.example.test/app.example.test/users/GET api users userId.bru",
-      "FakeData - app.example.test/app.example.test/users/folder.bru",
-      "FakeData - app.example.test/bruno.json",
-      "FakeData - app.example.test/cdn.outra.test-8443/POST upload.bru",
-      "FakeData - app.example.test/cdn.outra.test-8443/folder.bru",
-      "FakeData - app.example.test/collection.bru",
-      "FakeData - app.example.test/environments/app.example.test.bru"
+      "QATools - app.example.test/app.example.test/auth/POST api auth login.bru",
+      "QATools - app.example.test/app.example.test/auth/folder.bru",
+      "QATools - app.example.test/app.example.test/folder.bru",
+      "QATools - app.example.test/app.example.test/users/GET api users userId.bru",
+      "QATools - app.example.test/app.example.test/users/folder.bru",
+      "QATools - app.example.test/bruno.json",
+      "QATools - app.example.test/cdn.outra.test-8443/POST upload.bru",
+      "QATools - app.example.test/cdn.outra.test-8443/folder.bru",
+      "QATools - app.example.test/collection.bru",
+      "QATools - app.example.test/environments/app.example.test.bru"
     ]);
-    expect(JSON.parse(byPath["FakeData - app.example.test/bruno.json"])).toEqual({
+    expect(JSON.parse(byPath["QATools - app.example.test/bruno.json"])).toEqual({
       version: "1",
-      name: "FakeData - app.example.test",
+      name: "QATools - app.example.test",
       type: "collection",
       ignore: ["node_modules", ".git"]
     });
   });
 
   it("ambiente com as URLs base, os IDs do path e as credenciais como variáveis secretas vazias", () => {
-    expect(byPath["FakeData - app.example.test/environments/app.example.test.bru"]).toBe([
+    expect(byPath["QATools - app.example.test/environments/app.example.test.bru"]).toBe([
       "vars {",
       "  baseUrl: https://app.example.test",
       "  baseUrlCdnOutraTest8443: https://cdn.outra.test:8443",
@@ -235,7 +235,7 @@ describe("buildBrunoFiles", () => {
   });
 
   it("escreve o .bru com meta, método, query, path, headers e testes", () => {
-    const file = byPath["FakeData - app.example.test/app.example.test/users/GET api users userId.bru"];
+    const file = byPath["QATools - app.example.test/app.example.test/users/GET api users userId.bru"];
     // A documentação (bloco docs, sempre o último) é conferida em endpoint-docs.test.js.
     expect(file.slice(0, file.indexOf("docs {"))).toBe([
       "meta {",
@@ -276,11 +276,11 @@ describe("buildBrunoFiles", () => {
       "",
       ""
     ].join("\n"));
-    expect(file).toMatch(/\ndocs \{\n[\s\S]*Capturada 2 vezes pelo FakeData \(status 200, 150 ms\)\.[\s\S]*\n\}\n$/);
+    expect(file).toMatch(/\ndocs \{\n[\s\S]*Capturada 2 vezes pelo QATools \(status 200, 150 ms\)\.[\s\S]*\n\}\n$/);
   });
 
   it("login ganha corpo JSON indentado e script que guarda o token no ambiente", () => {
-    const login = byPath["FakeData - app.example.test/app.example.test/auth/POST api auth login.bru"];
+    const login = byPath["QATools - app.example.test/app.example.test/auth/POST api auth login.bru"];
     expect(login).toContain("post {\n  url: {{baseUrl}}/api/auth/login\n  body: json\n  auth: none\n}");
     expect(login).toContain('body:json {\n  {\n    "email": "qa@teste.com",\n    "password": "{{password}}"\n  }\n}');
     expect(login).toContain("script:post-response {");
@@ -289,7 +289,7 @@ describe("buildBrunoFiles", () => {
   });
 
   it("multipart usa body:multipart-form com @file()", () => {
-    const upload = byPath["FakeData - app.example.test/cdn.outra.test-8443/POST upload.bru"];
+    const upload = byPath["QATools - app.example.test/cdn.outra.test-8443/POST upload.bru"];
     expect(upload).toContain("url: {{baseUrlCdnOutraTest8443}}/upload\n  body: multipartForm");
     expect(upload).toContain("body:multipart-form {\n  nome: Ana\n  arquivo: @file()\n}");
   });
@@ -410,10 +410,10 @@ describe("buildPostmanEnvironment e buildPostmanFiles", () => {
   });
 
   it("empacota collection e ambiente com os nomes que o Postman reconhece, em JSON válido", () => {
-    const files = buildPostmanFiles(groups, { ...options, fileBase: "fakedata-endpoints-app" });
+    const files = buildPostmanFiles(groups, { ...options, fileBase: "qatools-endpoints-app" });
     expect(files.map((file) => file.path)).toEqual([
-      "fakedata-endpoints-app.postman_collection.json",
-      "fakedata-endpoints-app.postman_environment.json"
+      "qatools-endpoints-app.postman_collection.json",
+      "qatools-endpoints-app.postman_environment.json"
     ]);
     expect(JSON.parse(files[0].content)).toEqual(buildPostmanCollection(groups, options));
     expect(JSON.parse(files[1].content)).toEqual(buildPostmanEnvironment(groups, options));

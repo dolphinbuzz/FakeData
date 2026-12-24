@@ -17,8 +17,8 @@ import { playwrightTsAdapter } from "./page-object-playwright.js";
 import { cypressTsAdapter } from "./page-object-cypress.js";
 import { seleniumJavaAdapter } from "./page-object-selenium.js";
 
-export const PAGE_OBJECT_FORMAT = "fakedata-page-object";
-export const FIXTURE_FORMAT = "fakedata-fixture";
+export const PAGE_OBJECT_FORMAT = "qatools-page-object";
+export const FIXTURE_FORMAT = "qatools-fixture";
 export const PAGE_OBJECT_FORMAT_VERSION = 1;
 export const MASKED_VALUE = "********";
 
@@ -212,7 +212,7 @@ export function buildPageObjectExport({ format, baseUrl, profiles, exportedAt, e
   const fixture = buildFixture(models, { seed, seedSource, revealSensitive, extensionVersion, site: baseUrl, exportedAt });
   const maskedCount = Object.values(fixture.masked || {}).reduce((sum, list) => sum + list.length, 0);
   return {
-    fileName: `fakedata-${adapter.id.split("-")[0]}-${siteSlug(baseUrl)}-${formatLocalDate(exportedAt)}.zip`,
+    fileName: `qatools-${adapter.id.split("-")[0]}-${siteSlug(baseUrl)}-${formatLocalDate(exportedAt)}.zip`,
     pageCount: models.length,
     maskedCount,
     // Cada framework põe o fixture onde ele é lido (Playwright: raiz; Cypress: cypress/fixtures;

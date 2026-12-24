@@ -38,7 +38,7 @@ Leva de uma vez, para a automação de testes, os seletores de todas as páginas
 - **Botão**: desativado, com a dica ao lado (e no `title`) explicando, quando não há página HTTP(S) monitorada ou quando o site não tem mapeamento salvo. Ativo, a dica diz quantos mapeamentos vão no ZIP.
 - **O que vai**: o que está salvo no storage, relido no clique (inclui o que o mapeamento automático gravou com a subaba aberta). **Edições não salvas não entram**: se o mapeamento aberto tem alteração pendente, o ZIP sai mesmo assim e o status avisa para clicar em Salvar alterações e exportar de novo; a edição continua na tela.
 - **Status**: `N página(s) de <site> exportada(s) em <arquivo>.`; falha ao ler o storage ou ao gerar/baixar o ZIP mostra uma mensagem de erro, sem quebrar a tela.
-- **Nome do ZIP**: `fakedata-seletores-<host do site>-<AAAA-MM-DD>.zip`, com a data **local** (não `toISOString`) e a porta trocada por hífen (`localhost-8080`).
+- **Nome do ZIP**: `qatools-seletores-<host do site>-<AAAA-MM-DD>.zip`, com a data **local** (não `toISOString`) e a porta trocada por hífen (`localhost-8080`).
 - **Nome de cada arquivo**: `<caminho>__<nome do mapeamento>.json` (ex.: `register-html__cadastro.json`). O caminho é o `autoMap.path` nos automáticos (com `:id` e rota de hash) ou o `pathname` da URL salva; a raiz vira `root` e nome vazio vira `mapeamento`. Cada parte é ASCII minúsculo (acentos removidos), com tudo que não é letra ou dígito virando hífen (nada de `/ \ : * ? " < > |`) e no máximo 50 caracteres. Repetidos ganham `-2`, `-3`… (`index.json` é reservado).
 
 Arquivo de cada mapeamento (campos na mesma ordem do mapeamento):
@@ -50,7 +50,7 @@ Arquivo de cada mapeamento (campos na mesma ordem do mapeamento):
     "register-countries-select": "#countries"
   },
   "meta": {
-    "format": "fakedata-selectors",
+    "format": "qatools-selectors",
     "formatVersion": 1,
     "mapping": "Cadastro",
     "mappingId": "https://demo.automationtesting.in/Register.html::1766340000000::k3j9x2",
@@ -76,7 +76,7 @@ Arquivo de cada mapeamento (campos na mesma ordem do mapeamento):
 
 ```json
 {
-  "format": "fakedata-selectors",
+  "format": "qatools-selectors",
   "formatVersion": 1,
   "site": "https://automationtesting.in",
   "exportedAt": "2026-12-21T20:40:05.000Z",
@@ -91,15 +91,15 @@ Arquivo de cada mapeamento (campos na mesma ordem do mapeamento):
 
 ### Exportar como Page Object (Playwright, Cypress, Selenium) e Copiar como (ADR 020)
 
-Para quem automatiza: em vez de copiar o JSON de seletores e reescrever tudo como código, o FakeData gera o Page Object. Lógica pura em `domain/page-object-export.js` (modelo, identificadores, fixture e arquivos do ZIP), com **um adaptador por framework** (`domain/page-object-playwright.js`) e as regras de literal seguro em `domain/code-literals.js`. O ZIP sai do mesmo `createZip` (`domain/zip.js`) e o download do mesmo `ui/download.js`. Nada sai da máquina e não há permissão nova.
+Para quem automatiza: em vez de copiar o JSON de seletores e reescrever tudo como código, o QATools gera o Page Object. Lógica pura em `domain/page-object-export.js` (modelo, identificadores, fixture e arquivos do ZIP), com **um adaptador por framework** (`domain/page-object-playwright.js`) e as regras de literal seguro em `domain/code-literals.js`. O ZIP sai do mesmo `createZip` (`domain/zip.js`) e o download do mesmo `ui/download.js`. Nada sai da máquina e não há permissão nova.
 
 - **Onde**: o botão do topo de Editar seletores virou o menu **Exportar como ▾** (Seletores em JSON, o formato de sempre, ou Page Objects Playwright (TS), Cypress (TS) e Selenium (Java)), e o antigo Copiar JSON do cartão aberto virou **Copiar como ▾** (JSON de seletores ou o Page Object de um desses frameworks, só daquele mapeamento, sem fixture). O último formato usado fica em `chrome.storage.local` (`fakedata-export-format`) e recebe o foco quando qualquer um dos dois menus abre.
 - **Ordem dos frameworks** (decisão do usuário): Playwright, depois Cypress, depois Selenium e depois Robot Framework (`FRAMEWORK_ORDER`). Playwright, Cypress e Selenium estão prontos; o Robot Framework ainda não, e não aparece desativado no menu.
-- **ZIP** `fakedata-playwright-<host>-<AAAA-MM-DD>.zip`: `pages/<Classe>.ts`, um por mapeamento do site (cada estado do mapeamento automático é um mapeamento e vira uma classe), e `fixture.json` na raiz. Vai o que está salvo, como no JSON: edições pendentes não entram e o status avisa.
+- **ZIP** `qatools-playwright-<host>-<AAAA-MM-DD>.zip`: `pages/<Classe>.ts`, um por mapeamento do site (cada estado do mapeamento automático é um mapeamento e vira uma classe), e `fixture.json` na raiz. Vai o que está salvo, como no JSON: edições pendentes não entram e o status avisa.
 - **Classe**: nome do mapeamento em PascalCase + `Page` (`Cadastro de cliente` → `CadastroDeClientePage`; repetidos ganham `2`, `3`…). Um `Locator` por campo com seletor e locator (os mesmos do Copiar JSON), nomeado pelo rótulo em camelCase (`Nome completo` → `nomeCompleto`), `static url`, `goto()` e `preencher(dados)`, tipado por uma interface `<Classe>Dados`. Botões entram só como locator; upload de arquivo entra como locator e um comentário com `setInputFiles`.
 - **API certa por elemento**: texto → `fill(String(valor))`; `select` → `selectOption`; caixa de seleção → `setChecked(Boolean(valor))`; botão de opção → `check()` só quando o valor é verdadeiro. XPath (começa com `/` ou `(`) vai para o mesmo `page.locator()` com o prefixo `xpath=`; CSS vai direto.
-- **Cabeçalho** de cada arquivo: `formato: fakedata-page-object | formatVersion: 1 | framework: playwright-ts`, `extensionVersion`, data da exportação, mapeamento e página. Seletor frágil (status diferente de estável) ganha o comentário `// Aviso: seletor frágil (regra: …). Sugestão: …` acima do locator.
-- **fixture.json**: `format: "fakedata-fixture"`, `formatVersion`, `extensionVersion`, `site`, `exportedAt`, `seed`, `seedSource` e `pages: { <Classe>: { <campo>: valor } }`, com as mesmas chaves do `preencher`. Valor fixado no mapeamento entra como está; os demais são gerados dentro de `withSeed` no domínio, com uma pessoa só para todas as telas (nome, e-mail e CPF batem entre cadastro e login). A seed é a digitada em **Gerar dados** (`seedSource: "generator"`); sem ela, a extensão gera uma (`fd-` + 12 hexadecimais, `seedSource: "random"`) e a escreve no fixture para reproduzir. Mesma seed, mesmos mapeamentos e mesma versão: o mesmo fixture. `<input type="date">` recebe `AAAA-MM-DD`.
+- **Cabeçalho** de cada arquivo: `formato: qatools-page-object | formatVersion: 1 | framework: playwright-ts`, `extensionVersion`, data da exportação, mapeamento e página. Seletor frágil (status diferente de estável) ganha o comentário `// Aviso: seletor frágil (regra: …). Sugestão: …` acima do locator.
+- **fixture.json**: `format: "qatools-fixture"`, `formatVersion`, `extensionVersion`, `site`, `exportedAt`, `seed`, `seedSource` e `pages: { <Classe>: { <campo>: valor } }`, com as mesmas chaves do `preencher`. Valor fixado no mapeamento entra como está; os demais são gerados dentro de `withSeed` no domínio, com uma pessoa só para todas as telas (nome, e-mail e CPF batem entre cadastro e login). A seed é a digitada em **Gerar dados** (`seedSource: "generator"`); sem ela, a extensão gera uma (`fd-` + 12 hexadecimais, `seedSource: "random"`) e a escreve no fixture para reproduzir. Mesma seed, mesmos mapeamentos e mesma versão: o mesmo fixture. `<input type="date">` recebe `AAAA-MM-DD`.
 - **Mascarado por padrão**: senha (tipo Senha ou `input type=password`), cartão (número, validade, CVV), JWT e chave de API saem como `********`, listados em `masked` com uma nota. A opção **Incluir senhas e cartões no fixture** (item marcável no fim do menu, desmarcada a cada abertura da extensão) inclui os valores.
 - **Segurança do código gerado** (seletores, rótulos, URLs e nomes vêm da página e o arquivo roda no CI): strings sempre por `JSON.stringify` (com U+2028/U+2029 escapados), nunca template literal; identificadores só da allowlist `[A-Za-z_][A-Za-z0-9_]*`, com acento removido, deduplicados e com fuga de palavras reservadas de JS/TS e dos membros da classe (`class` → `class_`, `page` → `page_`); comentários sem quebra de linha (nem as Unicode) e sem `*/`. Os testes compilam o TS gerado (oxc do vite e espree), provam que não há template literal e executam a classe contra uma página falsa com seletores hostis.
 - **Elemento de cada campo**: pelo `tagName`/`inputType` salvos com o mapeamento; em perfis salvos antes desta versão (sem esses dados), pelo fim do `locatorName` (`-select`, `-checkbox`, `-radio`, `-password`, `-file`, `-submit`…).
@@ -137,7 +137,7 @@ Mesmo modelo, mesma seed e o **mesmo `fixture.json`** (as chaves são os identif
 | | Playwright (TS) | Cypress (TS) | Selenium (Java) |
 |---|---|---|---|
 | Adaptador | `page-object-playwright.js` | `page-object-cypress.js` | `page-object-selenium.js` |
-| ZIP | `fakedata-playwright-…zip` | `fakedata-cypress-…zip` | `fakedata-selenium-…zip` |
+| ZIP | `qatools-playwright-…zip` | `qatools-cypress-…zip` | `qatools-selenium-…zip` |
 | Classe | `pages/<Classe>.ts` | `cypress/support/pages/<Classe>.ts` | `src/test/java/pages/<Classe>.java` (`package pages;`, arquivo = classe pública) |
 | Fixture | `fixture.json` | `cypress/fixtures/fixture.json` (`cy.fixture("fixture")`) | `src/test/resources/fixture.json` |
 | Elemento | `readonly x: Locator` | `get x(): Cypress.Chainable` (`cy.get`) | `public final By x` (`By.cssSelector`/`By.xpath`) |
@@ -146,9 +146,9 @@ Mesmo modelo, mesma seed e o **mesmo `fixture.json`** (as chaves são os identif
 | `select` | `selectOption` | `select` | `Select.selectByVisibleText`, senão `selectByValue` |
 | Caixa de seleção | `setChecked` | `check`/`uncheck` | clica só se `isSelected()` for diferente do pedido |
 | Botão de opção | `check()` se verdadeiro | `check()` se verdadeiro | clica se verdadeiro e ainda não marcado |
-| XPath | `page.locator("xpath=…")` | helper `fakedataXPath` (sem plugin) | `By.xpath` |
+| XPath | `page.locator("xpath=…")` | helper `qatoolsXPath` (sem plugin) | `By.xpath` |
 
-- **Cypress e XPath**: o Cypress não tem XPath nativo e `cy.xpath` depende de plugin. O arquivo traz, só quando o mapeamento tem XPath, a função `fakedataXPath`: `cy.document().should(...)` com `document.evaluate(..., FIRST_ORDERED_NODE_TYPE)`, que o Cypress repete até o elemento aparecer (mesmo retry do `cy.get`), e devolve o elemento como assunto da cadeia. Os valores são digitados como texto literal (`{enter}` não vira tecla).
+- **Cypress e XPath**: o Cypress não tem XPath nativo e `cy.xpath` depende de plugin. O arquivo traz, só quando o mapeamento tem XPath, a função `qatoolsXPath`: `cy.document().should(...)` com `document.evaluate(..., FIRST_ORDERED_NODE_TYPE)`, que o Cypress repete até o elemento aparecer (mesmo retry do `cy.get`), e devolve o elemento como assunto da cadeia. Os valores são digitados como texto literal (`{enter}` não vira tecla).
 - **Selenium e os dados**: `preencher(Map<String, ?> dados)`. Chave ausente = campo não mexido. O fixture entra com a biblioteca JSON que o projeto já usa (Jackson, Gson…), sem dependência gerada: `Map<String, Object> dados = (Map) ((Map) fixture.get("pages")).get("CadastroPage")`. Depende só de `selenium-java` (`By`, `WebDriver`, `WebElement`, `Select`). A linguagem fica isolada no adaptador `selenium-java`: outra linguagem do Selenium é outro adaptador.
 - **Java e `\uXXXX`**: o javac traduz todo `\uXXXX` do fonte antes de analisá-lo, até em comentários e strings: um rótulo com o texto `\u000a` quebraria um comentário de linha, e `\u002a\u002f` fecharia um de bloco. Por isso o Java usa `javaStringLiteral` (barra invertida dobrada, controles em octal, fora do ASCII em `\uXXXX`; nunca `JSON.stringify`) e `javaComment` (sem barra invertida, sem quebra de linha e sem `*/`). Palavras do Java, métodos de `Object` (`getClass`, `wait`, `notify`…) e membros da classe gerada (`driver`, `abrir`, `fill`…) ganham `_` no fim; nas classes, `By`, `WebDriver`, `Select`, `Map`.
 - **Botões de opção do mesmo grupo**: o valor gerado é sempre verdadeiro; com dois radios do mesmo grupo no mapeamento, o último marcado vale. Ajuste o fixture.
@@ -222,7 +222,7 @@ Formato: `rota-contexto-tipo` (ex: `cadastro-email-email`)
 ## Observação de Navegação (SPA) — Atualizada A2
 - `history.pushState`/`replaceState` interceptados (wrappers restaurados no cleanup)
 - `popstate`, `hashchange` listeners (removidos no cleanup)
-- `MutationObserver` no body (ignora `data-fakedata-control`)
+- `MutationObserver` no body (ignora `data-qatools-control`)
 - Debounce 250ms → notifica `PAGE_CONTENT_CHANGED`
 - **Cleanup**: `installNavigationObserver()` retorna função que desconecta observer, remove listeners, restaura `history.pushState`/`replaceState` originais, limpa timer
 
@@ -231,13 +231,13 @@ Formato: `rota-contexto-tipo` (ex: `cadastro-email-email`)
 Com a função ativa, o usuário navega normalmente pelo site e a extensão salva sozinha os elementos de cada tela (campos e botões). Cada estado vira um **mapeamento normal** no grupo do site (`fakedata-field-mappings[baseUrl].pages`), que aparece no select Mapeamento, em Campos e em Editar seletores.
 
 - **Iniciar**: botão **Mapear automaticamente** na barra de Campos, ao lado de Escanear (um balão explica a função ao passar o mouse ou focar com o teclado), com a página do site aberta. Vale só para a **origem** (protocolo + host + porta) da página monitorada naquele momento.
-- **Indicador**: na extensão, uma barra abaixo da barra de ferramentas ("Mapeando *host* automaticamente", com **Pausar/Retomar** e **Finalizar**); na página, uma pílula discreta no canto inferior esquerdo ("FakeData mapeando · estado N · M elementos") com os mesmos botões. Pausar ou finalizar por um lado reflete no outro (via `storage.onChanged`).
+- **Indicador**: na extensão, uma barra abaixo da barra de ferramentas ("Mapeando *host* automaticamente", com **Pausar/Retomar** e **Finalizar**); na página, uma pílula discreta no canto inferior esquerdo ("QATools mapeando · estado N · M elementos") com os mesmos botões. Pausar ou finalizar por um lado reflete no outro (via `storage.onChanged`).
 - **Finalizar**: tira o registro do content script e mostra quantos estados e caminhos foram gravados durante a sessão.
 
 ### O que é capturado
 - Campos: os mesmos do Escanear (inputs, selects, textareas, selects customizados) visíveis e habilitados.
 - Botões: `button`, `input[type=submit|button|reset]` e `[role=button]` visíveis, inclusive desabilitados (costumam ser habilitados depois do preenchimento). `[role=button]` em elemento não nativo só entra com seletor estável, para cabeçalhos de grade não virarem cadeias `nth-of-type`. Botões ficam com `kind: "button"` e tipo **Botão (só seletor)** (`dataType: "button"`): aparecem na lista, mas **nunca** são preenchidos, limpos, clicados nem recebem botão flutuante (o content script recusa preencher botões).
-- Controles da própria extensão (`[data-fakedata-control]`) são ignorados.
+- Controles da própria extensão (`[data-qatools-control]`) são ignorados.
 - **Nada digitado é salvo**: cada elemento passa por uma lista de permissão (`sanitizeAutoMapElement`: seletor, rótulo, tipo inferido, tag, `inputType`, obrigatório, regra/status/sugestão do seletor, `locatorName`). No modo automático, o seletor também não usa o atributo `value` de campos de texto (alguns frameworks espelham o valor digitado nesse atributo) nem `aria-labelledby` com ID gerado; `value` continua valendo em checkbox, radio e botões, onde identifica a opção.
 
 ### Caminho normalizado (URL dinâmica)
@@ -273,7 +273,7 @@ Captura com espera de **800 ms** sem mudanças no DOM (`MutationObserver` em `ch
 ```
 - Perfis sem `autoMap` continuam casando com a página pela URL normalizada; perfis com `autoMap` casam por qualquer URL do mesmo caminho normalizado (`profileMatchesPage`). Não há migração: o campo é opcional e exportar/importar o preserva.
 - Os estados podem ser renomeados, editados e excluídos como qualquer mapeamento. Um novo estado recebe o número seguinte ao maior existente.
-- Se o grupo do site ainda estiver no formato antigo (lista), o content script não grava e pede para abrir o FakeData uma vez no site (a migração roda na abertura).
+- Se o grupo do site ainda estiver no formato antigo (lista), o content script não grava e pede para abrir o QATools uma vez no site (a migração roda na abertura).
 
 ### Sobrevivência à navegação
 Ao iniciar, a extensão grava a sessão em `chrome.storage.local` (`fakedata-auto-map`: `{ active, paused, origin, startedAt }`) e registra `content.js` com `chrome.scripting.registerContentScripts` (id `fakedata-auto-map`, `matches: ["<protocolo>://<host>/*"]`, `document_idle`, só frame principal, `persistAcrossSessions: false`). A cada carregamento de página da origem, o content script é injetado, lê a sessão e continua, mesmo com o popup fechado. Navegação SPA não recarrega o content script: o `MutationObserver` segue ativo e a nova rota entra pelo caminho normalizado. Ao abrir a extensão com sessão ativa, o registro é refeito (não sobrevive ao reinício do navegador); com sessão finalizada, um registro que tenha sobrado é removido.

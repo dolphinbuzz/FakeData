@@ -49,12 +49,12 @@ describe("formatLocalDate", () => {
 
 describe("selectorExportZipName", () => {
   it("junta o host do site e a data local", () => {
-    expect(selectorExportZipName(SITE, EXPORTED_AT)).toBe("fakedata-seletores-automationtesting.in-2026-12-21.zip");
+    expect(selectorExportZipName(SITE, EXPORTED_AT)).toBe("qatools-seletores-automationtesting.in-2026-12-21.zip");
   });
 
   it("troca a porta e qualquer caractere inseguro por hífen", () => {
-    expect(selectorExportZipName("http://localhost:8080", EXPORTED_AT)).toBe("fakedata-seletores-localhost-8080-2026-12-21.zip");
-    expect(selectorExportZipName("", EXPORTED_AT)).toBe("fakedata-seletores-site-2026-12-21.zip");
+    expect(selectorExportZipName("http://localhost:8080", EXPORTED_AT)).toBe("qatools-seletores-localhost-8080-2026-12-21.zip");
+    expect(selectorExportZipName("", EXPORTED_AT)).toBe("qatools-seletores-site-2026-12-21.zip");
   });
 });
 
@@ -101,7 +101,7 @@ describe("buildSelectorExport", () => {
   const exported = buildSelectorExport({ baseUrl: SITE, profiles: [register, autoState], exportedAt: EXPORTED_AT, extensionVersion: "3.0.0" });
 
   it("gera o nome do ZIP, a contagem e um index.json seguido de um arquivo por mapeamento", () => {
-    expect(exported.fileName).toBe("fakedata-seletores-automationtesting.in-2026-12-21.zip");
+    expect(exported.fileName).toBe("qatools-seletores-automationtesting.in-2026-12-21.zip");
     expect(exported.pageCount).toBe(2);
     expect(exported.files.map((file) => file.path)).toEqual([
       "index.json",

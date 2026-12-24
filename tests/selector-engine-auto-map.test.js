@@ -40,7 +40,7 @@ describe("scanAutoMapElements", () => {
         <button data-invisivel id="escondido">Escondido</button>
         <input type="hidden" name="token" value="abc">
       </form>
-      <div data-fakedata-control="true"><button id="controle-extensao">Preencher</button></div>
+      <div data-qatools-control="true"><button id="controle-extensao">Preencher</button></div>
     `);
   });
 

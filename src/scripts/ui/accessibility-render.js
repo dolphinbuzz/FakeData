@@ -73,7 +73,7 @@ function issueButton(issue, selectedKey) {
   const pills = [
     `<span class="a11y-pill${issue.kind === "best-practice" ? " is-bp" : ""}">${h(issueTag(issue))}</span>`,
     `<span class="a11y-pill">${h(plural(issue.nodes.length + (issue.omittedNodes || 0), "elemento", "elementos"))}</span>`,
-    issue.source === "FakeData" ? '<span class="a11y-pill">FakeData</span>' : ""
+    issue.source === "QATools" ? '<span class="a11y-pill">QATools</span>' : ""
   ].join("");
   return `<li><button class="a11y-issue${selected ? " is-selected" : ""}" type="button" data-a11y-issue="${h(issue.key)}"` +
     `${selected ? ' aria-current="true"' : ""}${qaSelectorAttr("accessibility-item-button-details", issue.ruleId, issue.outcome === "incomplete" ? "review" : "")}>` +
@@ -136,8 +136,8 @@ export function renderDetail(issue, { spoken = new Map(), showBack = true } = {}
   const omitted = issue.omittedNodes
     ? `<p class="a11y-muted">Mais ${h(plural(issue.omittedNodes, "elemento ficou", "elementos ficaram"))} de fora do relatório salvo.</p>`
     : "";
-  const source = issue.source === "FakeData"
-    ? "Encontrado por uma checagem própria do FakeData."
+  const source = issue.source === "QATools"
+    ? "Encontrado por uma checagem própria do QATools."
     : `Encontrado pela regra ${issue.ruleId} do axe-core.`;
   return `<div class="a11y-detail"${qaSelectorAttr("accessibility-panel-detail")}>` +
     (showBack ? `<button class="a11y-back" type="button" data-a11y-back${qaSelectorAttr("accessibility-button-back")}>${BACK}Problemas</button>` : "") +

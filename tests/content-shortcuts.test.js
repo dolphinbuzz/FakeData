@@ -1,4 +1,4 @@
-// Atalhos do FakeData com o foco na página testada: o content script escuta keydown na
+// Atalhos do QATools com o foco na página testada: o content script escuta keydown na
 // página, lê os atalhos configurados e pede à extensão aberta que execute a ação.
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACTIONS } from "../src/scripts/messages.js";
 
 const STORAGE_KEY = "fakedata-shortcuts";
-const NOTICE_SELECTOR = "#fakedata-shortcut-notice";
+const NOTICE_SELECTOR = "#qatools-shortcut-notice";
 
 let dom;
 let storageData;
@@ -135,7 +135,7 @@ describe("atalhos na página - interceptação", () => {
     expect(pageHandler).not.toHaveBeenCalled();
   });
 
-  it("não intercepta combinações que não são do FakeData", () => {
+  it("não intercepta combinações que não são do QATools", () => {
     const pageHandler = vi.fn();
     document.addEventListener("keydown", pageHandler);
     const combos = [
@@ -211,7 +211,7 @@ describe("atalhos na página - resposta da extensão e aviso", () => {
     const notice = document.querySelector(NOTICE_SELECTOR);
     expect(notice).not.toBeNull();
     expect(notice.getAttribute("role")).toBe("status");
-    expect(notice.shadowRoot.textContent).toBe("Abra o FakeData no painel lateral para usar os atalhos.");
+    expect(notice.shadowRoot.textContent).toBe("Abra o QATools no painel lateral para usar os atalhos.");
     // Fica fora do fluxo da página (não empurra o layout) e acima de tudo.
     expect(notice.style.getPropertyValue("position")).toBe("fixed");
     expect(notice.style.getPropertyPriority("position")).toBe("important");
@@ -236,7 +236,7 @@ describe("atalhos na página - resposta da extensão e aviso", () => {
     runtimeResponder = (message, callback) => callback({ received: true, executed: false });
     press(document.body, { key: "L", code: "KeyL", altKey: true, shiftKey: true });
     expect(document.querySelector(NOTICE_SELECTOR).shadowRoot.textContent)
-      .toBe("Essa ação não está disponível agora no FakeData.");
+      .toBe("Essa ação não está disponível agora no QATools.");
   });
 
   it("o texto do aviso não interpreta HTML", async () => {

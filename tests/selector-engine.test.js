@@ -723,7 +723,7 @@ describe("selector engine", () => {
   it("ignora mutações em controles da extensão e notifica mutações reais do DOM", async () => {
     installNavigationObserver();
 
-    document.body.insertAdjacentHTML("beforeend", '<div data-fakedata-control="true"><input></div>');
+    document.body.insertAdjacentHTML("beforeend", '<div data-qatools-control="true"><input></div>');
     await wait(300);
     expect(sendMessage).not.toHaveBeenCalled();
 

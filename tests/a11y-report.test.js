@@ -70,7 +70,7 @@ describe("reportToMarkdown", () => {
   it("traz cabeçalho, contagem e cada problema com critério, regra, seletor e correção", () => {
     const md = reportToMarkdown(report(), view);
     expect(md).toContain("## Acessibilidade: Crie sua conta (https://homolog.loja.test/cadastro)");
-    expect(md).toContain("Analisada em 21/12/2026 às 14:32 pelo FakeData (axe-core 4.14.1 e árvore de acessibilidade do Chrome). Regras: WCAG 2.1 AA e boas práticas.");
+    expect(md).toContain("Analisada em 21/12/2026 às 14:32 pelo QATools (axe-core 4.14.1 e árvore de acessibilidade do Chrome). Regras: WCAG 2.1 AA e boas práticas.");
     expect(md).toContain("**2 problemas em 2 elementos**: 1 crítico, 1 moderado.");
     expect(md).toContain("### Crítico: Botão sem nome (WCAG 4.1.2, regra button-name)");
     expect(md).toContain("- `#fechar`: o leitor diz \"botão\"");
@@ -106,7 +106,7 @@ describe("reportToMarkdown", () => {
 
   it("sem o leitor, não menciona a árvore de acessibilidade", () => {
     const md = reportToMarkdown(report({ withReader: false, reader: null }), view);
-    expect(md).toContain("pelo FakeData (axe-core 4.14.1).");
+    expect(md).toContain("pelo QATools (axe-core 4.14.1).");
   });
 });
 
@@ -138,7 +138,7 @@ describe("reportToJson", () => {
   it("estrutura para automação com resumo, problemas filtrados e ordens do leitor", () => {
     const data = JSON.parse(reportToJson(report(), view));
     expect(data).toMatchObject({
-      tool: "FakeData",
+      tool: "QATools",
       page: { title: "Crie sua conta", url: "https://homolog.loja.test/cadastro" },
       standard: "wcag21aa",
       standardLabel: "WCAG 2.1 AA",

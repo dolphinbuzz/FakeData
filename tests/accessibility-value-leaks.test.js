@@ -204,7 +204,7 @@ describe("DOM clobbering: formulário com campos que escondem membros do própri
 
   // parentElement fica de fora aqui: o closest do próprio JSDOM sobe pelo parentElement público e
   // não termina. Esse nome é conferido no Chromium real (a11y-e2e.mjs).
-  it("membros que só o FakeData lê (closest, matches, id, children…): análise completa, com o axe", async () => {
+  it("membros que só o QATools lê (closest, matches, id, children…): análise completa, com o axe", async () => {
     const { raw, outputs } = await clobbered(["closest", "matches", "id", "name", "value", "tagName", "children",
       "textContent", "querySelectorAll", "querySelector", "labels", "getRootNode", "type", "elements", "tabIndex", "disabled", "style"]);
     expect(raw.axeFailed).toBe(false);
@@ -213,7 +213,7 @@ describe("DOM clobbering: formulário com campos que escondem membros do própri
     expect(leaksIn(outputs, ["ClobberKnr"])).toEqual([]);
   });
 
-  it("membros que o axe-core lê (getAttribute, cloneNode…): a análise termina só com as checagens do FakeData e diz isso", async () => {
+  it("membros que o axe-core lê (getAttribute, cloneNode…): a análise termina só com as checagens do QATools e diz isso", async () => {
     const { raw, report, outputs } = await clobbered(["getAttribute", "hasAttribute", "attributes", "cloneNode"]);
     expect(raw.axeFailed).toBe(true);
     expect(report.axeFailed).toBe(true);

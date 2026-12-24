@@ -44,10 +44,10 @@
   let pageTokens = FALLBACK_TOKENS;
   let pageHighContrast = false;
   const controlStyle = document.createElement("style");
-  controlStyle.id = "fakedata-page-control-style";
+  controlStyle.id = "qatools-page-control-style";
   // Botão flutuante na cor de ação do tema; a borda clara/escura o separa de qualquer fundo.
   const controlCss = () => `
-    .fakedata-page-fill {
+    .qatools-page-fill {
       position: absolute;
       z-index: 2147483647;
       width: 28px;
@@ -61,10 +61,10 @@
       cursor: pointer;
       font: 16px/26px sans-serif;
     }
-    .fakedata-page-fill:hover { filter: brightness(.9); }
-    .fakedata-page-fill:focus-visible { outline: 3px solid ${pageTokens.mark}; outline-offset: 2px; }
-    .fakedata-page-fill:disabled { opacity: .6; cursor: wait; }
-    .fakedata-page-fill svg {
+    .qatools-page-fill:hover { filter: brightness(.9); }
+    .qatools-page-fill:focus-visible { outline: 3px solid ${pageTokens.mark}; outline-offset: 2px; }
+    .qatools-page-fill:disabled { opacity: .6; cursor: wait; }
+    .qatools-page-fill svg {
       width: 17px;
       height: 17px;
       fill: none;
@@ -725,16 +725,16 @@
   };
   window.__fakedataContentInstalled = installationProbe;
 
-  // Atalhos do FakeData com o foco na página testada. O keydown é escutado na fase de
+  // Atalhos do QATools com o foco na página testada. O keydown é escutado na fase de
   // captura da janela; quando a combinação é de um atalho configurado (fakedata-shortcuts,
   // com os padrões quando ausente), a página não recebe a tecla e a extensão aberta (painel
-  // lateral ou aba) executa a ação. Combinações que não são do FakeData seguem para a página.
+  // lateral ou aba) executa a ação. Combinações que não são do QATools seguem para a página.
   // Todos os atalhos exigem modificador, então valem mesmo com o foco num campo.
   const SHORTCUTS_STORAGE_KEY = "fakedata-shortcuts";
-  const SHORTCUT_NOTICE_ID = "fakedata-shortcut-notice";
+  const SHORTCUT_NOTICE_ID = "qatools-shortcut-notice";
   const SHORTCUT_NOTICE_MS = 3500;
-  const NO_VIEW_NOTICE = "Abra o FakeData no painel lateral para usar os atalhos.";
-  const UNAVAILABLE_NOTICE = "Essa ação não está disponível agora no FakeData.";
+  const NO_VIEW_NOTICE = "Abra o QATools no painel lateral para usar os atalhos.";
+  const UNAVAILABLE_NOTICE = "Essa ação não está disponível agora no QATools.";
   let shortcutsModule = null;
   let pageShortcuts = null;
   let shortcutNoticeTimer = null;
@@ -783,7 +783,7 @@
     if (!notice) {
       notice = document.createElement("div");
       notice.id = SHORTCUT_NOTICE_ID;
-      notice.dataset.fakedataControl = "true";
+      notice.dataset.qatoolsControl = "true";
       notice.setAttribute("role", "status");
       notice.setAttribute("aria-live", "polite");
       const styles = {
@@ -928,7 +928,7 @@
   // Nada do que é digitado é lido ou salvo: só seletores e metadados.
   const AUTO_MAP_SESSION_KEY = "fakedata-auto-map";
   const MAPPINGS_STORAGE_KEY = "fakedata-field-mappings";
-  const AUTO_MAP_INDICATOR_ID = "fakedata-auto-map-indicator";
+  const AUTO_MAP_INDICATOR_ID = "qatools-auto-map-indicator";
   const AUTO_MAP_WATCHED_ATTRIBUTES = ["style", "class", "hidden", "open", "aria-hidden", "aria-expanded", "disabled"];
   let autoMapModule = null;
   let autoMapSession = null;
@@ -1002,7 +1002,7 @@
   }
 
   function isOwnControlNode(node) {
-    return node instanceof Element && Boolean(node.closest("[data-fakedata-control]"));
+    return node instanceof Element && Boolean(node.closest("[data-qatools-control]"));
   }
 
   function isRelevantAutoMapMutation(record) {
@@ -1010,7 +1010,7 @@
     if (record.type !== "childList") return true;
     const nodes = Array.from(record.addedNodes).concat(Array.from(record.removedNodes))
       .filter((node) => node instanceof Element);
-    return nodes.some((node) => !node.matches("[data-fakedata-control]"));
+    return nodes.some((node) => !node.matches("[data-qatools-control]"));
   }
 
   function startAutoMapObserver() {
@@ -1081,7 +1081,7 @@
         const stored = (result && result[MAPPINGS_STORAGE_KEY]) || {};
         if (Array.isArray(stored[siteKey])) {
           // Formato antigo (lista): a migração roda quando a extensão é aberta; não sobrescreve.
-          finish({ status: "legacy", warning: "Abra o FakeData uma vez neste site para atualizar os mapeamentos antigos." }, false);
+          finish({ status: "legacy", warning: "Abra o QATools uma vez neste site para atualizar os mapeamentos antigos." }, false);
           return;
         }
         const application = stored[siteKey] && Array.isArray(stored[siteKey].pages) ? stored[siteKey] : { pages: [] };
@@ -1107,14 +1107,14 @@
   }
 
   function autoMapStatusText() {
-    if (autoMapSession && autoMapSession.paused) return "FakeData: mapeamento pausado";
+    if (autoMapSession && autoMapSession.paused) return "QATools: mapeamento pausado";
     const outcome = autoMapLastOutcome;
     if (outcome && outcome.state && outcome.elementCount) {
       const elements = `${outcome.elementCount} ${outcome.elementCount === 1 ? "elemento" : "elementos"}`;
-      return `FakeData mapeando · estado ${outcome.state} · ${elements}`;
+      return `QATools mapeando · estado ${outcome.state} · ${elements}`;
     }
-    if (outcome && outcome.warning) return `FakeData: ${outcome.warning}`;
-    return "FakeData mapeando esta tela…";
+    if (outcome && outcome.warning) return `QATools: ${outcome.warning}`;
+    return "QATools mapeando esta tela…";
   }
 
   function styleIndicatorPart(element, styles) {
@@ -1157,7 +1157,7 @@
     if (!host) {
       host = document.createElement("div");
       host.id = AUTO_MAP_INDICATOR_ID;
-      host.dataset.fakedataControl = "true";
+      host.dataset.qatoolsControl = "true";
       host.setAttribute("role", "status");
       host.setAttribute("aria-live", "polite");
       styleIndicatorPart(host, {
@@ -1194,7 +1194,7 @@
     root.querySelector('[data-auto-map-action="pause"]').textContent = paused ? "Retomar" : "Pausar";
     const warning = extraWarning || (autoMapLastOutcome && autoMapLastOutcome.warning) || "";
     const route = autoMapModule.normalizeRoute(window.location.href);
-    host.title = [`Mapeamento automático do FakeData${route ? ` em ${route.path}` : ""}`, warning].filter(Boolean).join("\n");
+    host.title = [`Mapeamento automático do QATools${route ? ` em ${route.path}` : ""}`, warning].filter(Boolean).join("\n");
   }
 
   function removeAutoMapIndicator() {
@@ -1277,8 +1277,8 @@
       const target = visualTarget(element) || element;
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "fakedata-page-fill";
-      button.dataset.fakedataControl = "true";
+      button.className = "qatools-page-fill";
+      button.dataset.qatoolsControl = "true";
       button.title = `Preencher ${field.label || "campo"}`;
       button.setAttribute("aria-label", button.title);
       button.innerHTML = `

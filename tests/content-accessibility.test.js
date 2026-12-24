@@ -53,7 +53,7 @@ describe("content script: ACCESSIBILITY_ANALYZE", () => {
       expect(response.error).toBeUndefined();
       const rules = response.result.results.map((item) => item.ruleId);
       expect(rules).toContain("button-name");
-      expect(rules).toContain("fakedata-placeholder-label");
+      expect(rules).toContain("qatools-placeholder-label");
       expect(response.result.page.title).toBe("Cadastro");
     });
   });

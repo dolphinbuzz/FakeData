@@ -87,7 +87,7 @@ afterEach(() => {
 
 describe("endpoint-collector (content script)", () => {
   it("grava a requisição mascarada numa chave própria do storage.session", async () => {
-    postFromPage({ source: "fakedata-endpoint-recorder", request: rawRequest() });
+    postFromPage({ source: "qatools-endpoint-recorder", request: rawRequest() });
     await settle();
     const [saved] = storedRequests();
     expect(saved).toMatchObject({
@@ -101,34 +101,34 @@ describe("endpoint-collector (content script)", () => {
   });
 
   it("ignora mensagens de outra janela, de outra origem de dados ou com formato inválido", async () => {
-    postFromPage({ source: "fakedata-endpoint-recorder", request: rawRequest() }, null);
+    postFromPage({ source: "qatools-endpoint-recorder", request: rawRequest() }, null);
     postFromPage({ source: "outra-coisa", request: rawRequest() });
     postFromPage("texto");
-    postFromPage({ source: "fakedata-endpoint-recorder", request: rawRequest({ method: "HACK" }) });
+    postFromPage({ source: "qatools-endpoint-recorder", request: rawRequest({ method: "HACK" }) });
     await settle();
     expect(storedRequests()).toHaveLength(0);
   });
 
   it("não grava quando o mapeamento não está ativo ou é de outra origem", async () => {
     sessionData[ENDPOINT_SESSION_KEY] = { active: false, origin: "https://app.example.test" };
-    postFromPage({ source: "fakedata-endpoint-recorder", request: rawRequest() });
+    postFromPage({ source: "qatools-endpoint-recorder", request: rawRequest() });
     await settle();
     sessionData[ENDPOINT_SESSION_KEY] = { active: true, origin: "https://outra.test" };
-    postFromPage({ source: "fakedata-endpoint-recorder", request: rawRequest() });
+    postFromPage({ source: "qatools-endpoint-recorder", request: rawRequest() });
     await settle();
     delete sessionData[ENDPOINT_SESSION_KEY];
-    postFromPage({ source: "fakedata-endpoint-recorder", request: rawRequest() });
+    postFromPage({ source: "qatools-endpoint-recorder", request: rawRequest() });
     await settle();
     expect(storedRequests()).toHaveLength(0);
   });
 
   it("descarta sem erro quando o storage recusa a gravação e segue funcionando", async () => {
     failWrites = true;
-    postFromPage({ source: "fakedata-endpoint-recorder", request: rawRequest() });
+    postFromPage({ source: "qatools-endpoint-recorder", request: rawRequest() });
     await settle();
     expect(storedRequests()).toHaveLength(0);
     failWrites = false;
-    postFromPage({ source: "fakedata-endpoint-recorder", request: rawRequest({ url: "https://app.example.test/b" }) });
+    postFromPage({ source: "qatools-endpoint-recorder", request: rawRequest({ url: "https://app.example.test/b" }) });
     await settle();
     expect(storedRequests().map((item) => item.url)).toEqual(["https://app.example.test/b"]);
   });
@@ -137,15 +137,15 @@ describe("endpoint-collector (content script)", () => {
     chrome.storage.session.get.mockImplementationOnce(() => {
       throw new Error("Extension context invalidated.");
     });
-    postFromPage({ source: "fakedata-endpoint-recorder", request: rawRequest() });
-    postFromPage({ source: "fakedata-endpoint-recorder", request: rawRequest({ url: "https://app.example.test/c" }) });
+    postFromPage({ source: "qatools-endpoint-recorder", request: rawRequest() });
+    postFromPage({ source: "qatools-endpoint-recorder", request: rawRequest({ url: "https://app.example.test/c" }) });
     await settle();
     expect(storedRequests().map((item) => item.url)).toEqual(["https://app.example.test/c"]);
   });
 
   it("respeita o limite de requisições por página carregada", async () => {
     for (let index = 0; index < MAX_REQUESTS_PER_PAGE + 3; index += 1) {
-      postFromPage({ source: "fakedata-endpoint-recorder", request: rawRequest({ url: `https://app.example.test/r/${index}` }) });
+      postFromPage({ source: "qatools-endpoint-recorder", request: rawRequest({ url: `https://app.example.test/r/${index}` }) });
     }
     await settle();
     await vi.waitFor(() => expect(storedRequests().length).toBe(MAX_REQUESTS_PER_PAGE));
@@ -156,7 +156,7 @@ describe("endpoint-collector (content script)", () => {
   it("conta as requisições gravadas e para no teto da sessão inteira (várias páginas)", async () => {
     sessionData[ENDPOINT_COUNT_KEY] = MAX_TOTAL_REQUESTS - 2;
     for (let index = 0; index < 5; index += 1) {
-      postFromPage({ source: "fakedata-endpoint-recorder", request: rawRequest({ url: `https://app.example.test/t/${index}` }) });
+      postFromPage({ source: "qatools-endpoint-recorder", request: rawRequest({ url: `https://app.example.test/t/${index}` }) });
     }
     await settle();
     expect(storedRequests()).toHaveLength(2);
@@ -169,7 +169,7 @@ describe("endpoint-collector (content script)", () => {
       props: [["cpf", { types: ["string"], valor: "CANARIO-VALOR" }], ["529.982.247-25", { types: ["integer"] }]],
       exemplo: "CANARIO-VALOR"
     };
-    postFromPage({ source: "fakedata-endpoint-recorder", request: rawRequest({ responseShape, resposta: "CANARIO-VALOR" }) });
+    postFromPage({ source: "qatools-endpoint-recorder", request: rawRequest({ responseShape, resposta: "CANARIO-VALOR" }) });
     await settle();
     expect(storedRequests()[0].responseShape).toEqual({ types: ["object"], props: [["cpf", { types: ["string"] }]], extra: { types: ["integer"] } });
     expect(JSON.stringify(sessionData)).not.toMatch(/CANARIO|529/);
@@ -178,7 +178,7 @@ describe("endpoint-collector (content script)", () => {
 
   it("no teto das estruturas, grava a requisição sem a estrutura", async () => {
     sessionData[ENDPOINT_SHAPE_SIZE_KEY] = TOTAL_SHAPE_BYTES_LIMIT - 5;
-    postFromPage({ source: "fakedata-endpoint-recorder", request: rawRequest({ responseShape: { types: ["string"] } }) });
+    postFromPage({ source: "qatools-endpoint-recorder", request: rawRequest({ responseShape: { types: ["string"] } }) });
     await settle();
     expect(storedRequests()).toHaveLength(1);
     expect(storedRequests()[0].responseShape).toBeNull();
@@ -187,7 +187,7 @@ describe("endpoint-collector (content script)", () => {
 
   it("não instala dois ouvintes na mesma página", async () => {
     await loadCollector();
-    postFromPage({ source: "fakedata-endpoint-recorder", request: rawRequest() });
+    postFromPage({ source: "qatools-endpoint-recorder", request: rawRequest() });
     await settle();
     expect(storedRequests()).toHaveLength(1);
   });

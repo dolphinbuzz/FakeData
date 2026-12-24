@@ -56,7 +56,7 @@ export function buildReport({ raw, tree, id, analyzedAt, durationMs }) {
     reader,
     // Passou do teto de campos ou de tamanho na página: parte dos valores pode ter ficado.
     cleaningIncomplete: raw.cleaningComplete === false,
-    // O axe-core quebrou na página (DOM clobbering): só as checagens do FakeData rodaram.
+    // O axe-core quebrou na página (DOM clobbering): só as checagens do QATools rodaram.
     axeFailed: raw.axeFailed === true
   };
   return sanitizeReport(report, createSecretMatcher(raw.secrets));

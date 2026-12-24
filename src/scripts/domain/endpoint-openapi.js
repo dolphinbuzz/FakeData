@@ -31,7 +31,7 @@ function toSchema(shape, options = { name: "", isSecret: () => false }) {
   if (!shape) return {};
   const nullable = shape.types.includes("null") ? { nullable: true } : {};
   const types = shape.types.filter((type) => type !== "null");
-  const cut = shape.cut ? { description: "Estrutura cortada no limite de captura do FakeData: pode haver mais campos." } : {};
+  const cut = shape.cut ? { description: "Estrutura cortada no limite de captura do QATools: pode haver mais campos." } : {};
   // Sem "type" o nullable não vale nada no OpenAPI 3.0: o esquema fica aberto.
   if (!types.length) return { description: "Só veio null nas chamadas observadas." };
   if (types.length === 1) return { ...typeSchema(types[0], shape, options), ...nullable, ...cut };

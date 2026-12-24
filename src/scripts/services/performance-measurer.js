@@ -8,11 +8,11 @@ import { isSimulated } from "../domain/perf-analysis.js";
 import { isManifestOutdated } from "./manifest-check.js";
 import { releaseOrphanSimulation, startSimulation } from "./network-simulation.js";
 
-export const COLLECTOR_SCRIPT_ID = "fakedata-performance-collector";
+export const COLLECTOR_SCRIPT_ID = "qatools-performance-collector";
 const COLLECTOR_FILE = "src/scripts/performance-collector.js";
 const AUDIT_FILE = "src/scripts/performance-page-audit.js";
 // Presa enquanto alguma janela da extensão mede; o navegador solta se o processo morrer.
-const LOCK_NAME = "fakedata-performance";
+const LOCK_NAME = "qatools-performance";
 const LOAD_TIMEOUT_MS = 120000;
 const READ_ATTEMPTS = 4;
 const RETRY_MS = 500;

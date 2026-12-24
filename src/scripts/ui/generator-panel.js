@@ -468,7 +468,7 @@ export function initGeneratorPanel({ state, refs, copyText }) {
       const message = `Não foi possível gerar os dados: ${error && error.message ? error.message : error}`;
       if (batchStatus) batchStatus.textContent = message;
       if (typeof console !== "undefined" && typeof console.error === "function") {
-        console.error("[FakeData] Falha ao gerar dados", error);
+        console.error("[QATools] Falha ao gerar dados", error);
       }
       if (resultSection) resultSection.classList.remove("is-hidden");
       return;
@@ -521,7 +521,7 @@ export function initGeneratorPanel({ state, refs, copyText }) {
     };
     try {
       const content = config.serialize(currentBatch);
-      downloadFile(content, `fakedata-${state.selectedType}-${currentBatch.length}.${config.extension}`, config.mimeType);
+      downloadFile(content, `qatools-${state.selectedType}-${currentBatch.length}.${config.extension}`, config.mimeType);
     } catch (error) {
       console.error("Não foi possível exportar os registros.", error);
       if (batchStatus) batchStatus.textContent = "Não foi possível exportar os registros.";

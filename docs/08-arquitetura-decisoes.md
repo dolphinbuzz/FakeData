@@ -104,7 +104,7 @@ createGeneratorData({ getState, getCpfFormatted, ... }). Zero deps externas.
 Lazy load modules via dynamic import. modulesReady Promise evita race condition.
 
 ### ADR 007: Floating Controls no documentElement
-z-index 2147483647, position absolute. data-fakedata-control para MutationObserver ignorar. Click -> PAGE_FIELD_FILL_REQUEST -> popup responde.
+z-index 2147483647, position absolute. data-qatools-control para MutationObserver ignorar. Click -> PAGE_FIELD_FILL_REQUEST -> popup responde.
 
 ### ADR 008: Testes - Vitest + jsdom + 90% Coverage
 Funções puras = alta cobertura (95%+). Integração = mocks complexos (90%+).

@@ -212,10 +212,10 @@ describe("nome refeito pela página substitui o da árvore", () => {
   });
 });
 
-describe("controles do próprio FakeData fora da leitura", () => {
+describe("controles do próprio QATools fora da leitura", () => {
   it("pula o nó (e os filhos) cujo caminho está nos controles da extensão", () => {
     const index = buildPathIndex(domRoot);
-    // "1.1.2" é o botão Enviar; tratado como controle do FakeData.
+    // "1.1.2" é o botão Enviar; tratado como controle do QATools.
     const rows = buildReadingRows(axNodes, index, { excludePaths: ["1.1.2"] });
     expect(rows.some((row) => row.name === "Enviar")).toBe(false);
     expect(rows.some((row) => row.name === "E-mail")).toBe(true);

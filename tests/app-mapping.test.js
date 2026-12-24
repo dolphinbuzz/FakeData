@@ -480,7 +480,7 @@ describe("popup app - salvamento de mapeamentos", () => {
       await nextTick();
 
       expect(createObjectURL).toHaveBeenCalledTimes(1);
-      expect(downloads[0]).toMatch(/^fakedata-perfis-.*\.json$/);
+      expect(downloads[0]).toMatch(/^qatools-perfis-.*\.json$/);
       expect(getPageFieldsStatus()).toContain("perfil(is) exportado(s)");
     } finally {
       spy.mockRestore();

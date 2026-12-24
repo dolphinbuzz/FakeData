@@ -32,12 +32,12 @@ const ERRORS = Object.freeze({
   },
   outdated: {
     title: "Recarregue a extensão",
-    message: "O FakeData foi atualizado, mas o Chrome ainda usa as permissões da versão anterior. Abra chrome://extensions, clique em Recarregar no cartão do FakeData, recarregue a página testada e analise de novo.",
+    message: "O QATools foi atualizado, mas o Chrome ainda usa as permissões da versão anterior. Abra chrome://extensions, clique em Recarregar no cartão do QATools, recarregue a página testada e analise de novo.",
     rules: false
   },
   attach: {
     title: "Não deu para conectar ao depurador",
-    message: "O Chrome não deixou o FakeData depurar esta aba. Isso acontece quando o DevTools ou outra extensão já está depurando a página. Feche o DevTools e analise de novo, ou continue só com as regras WCAG.",
+    message: "O Chrome não deixou o QATools depurar esta aba. Isso acontece quando o DevTools ou outra extensão já está depurando a página. Feche o DevTools e analise de novo, ou continue só com as regras WCAG.",
     rules: true
   },
   command: {
@@ -242,7 +242,7 @@ export function initAccessibilityPanel({ root, confirmDialog, downloadFile }) {
     running = null;
     runCounter += 1;
     showView(viewBeforeRun === "progress" ? "empty" : viewBeforeRun);
-    announce("Análise parada. O FakeData desconectou do depurador.");
+    announce("Análise parada. O QATools desconectou do depurador.");
     focusCurrentView();
   }
 
